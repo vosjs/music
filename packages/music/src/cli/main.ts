@@ -9,20 +9,22 @@ import { notesCheck } from './notes-check.ts'
 import { reference } from './reference.ts'
 import { render } from './render.ts'
 import { sounds } from './sounds.ts'
+import { tempo } from './tempo.ts'
 
 export const NAME = 'vos-music'
-export const COMMANDS: readonly Command[] = [render, check, cards, reference, sounds, notesCheck, arrangementCheck, clarityCheck]
+export const COMMANDS: readonly Command[] = [render, check, cards, reference, sounds, tempo, notesCheck, arrangementCheck, clarityCheck]
 
-export const overview = () => `${NAME} ${pkg.version}: music written as code, rendered to a mastered WAV
+/** the list of commands, as the program `name` (another command line that hosts these says its own) */
+export const overview = (name: string = NAME) => `${name} ${pkg.version}: music written as code, rendered to a mastered WAV
 
-usage: ${NAME} <command> [arguments]
+usage: ${name} <command> [arguments]
 
 ${COMMANDS.map((c) => `  ${c.name.padEnd(18)} ${c.summary}`).join('\n')}
 
-  ${NAME} <command> --help   what a command takes
-  ${NAME} --version          the version of the engine
+  ${name} <command> --help   what a command takes
+  ${name} --version          the version of the engine
 
-A render needs two things beside this package. The sound files: \`${NAME} sounds fetch <dir>\` downloads them
+A render needs two things beside this package. The sound files: \`${name} sounds fetch <dir>\` downloads them
 once (about 1.1 GB), and VOS_MUSIC_SOUNDS names that folder. A browser, through the playwright package: the
 installed Google Chrome, or with --pinned (or VOS_MUSIC_BROWSER=chromium) the Chromium that
 \`playwright install chromium\` downloads.
@@ -37,29 +39,31 @@ function hint(e: Error): string | undefined {
   return undefined
 }
 
-/** runs the command line and answers the exit code: 0, 1 when the command failed, 2 when it was not understood */
-export async function main(argv: string[], cwd: string = process.cwd()): Promise<number> {
-  const [name, ...rest] = argv
-  if (name === '--version' || name === '-v' || name === '-V') { console.log(pkg.version); return 0 }
-  if (name === undefined || name === '--help' || name === '-h' || name === 'help') {
-    const asked = name === 'help' ? COMMANDS.find((c) => c.name === rest[0]) : undefined
-    if (asked) { console.log(helpOf(asked, { prog: `${NAME} ${asked.name}`, cwd })); return 0 }
-    if (name === undefined) { console.error(overview()); return 2 }
-    console.log(overview())
+/** Runs the command line and answers the exit code: 0, 1 when the command failed, 2 when it was not understood.
+ *  `name` is what the person typed to get here: `vos-music`, or the words of a command line that hosts these
+ *  commands as its own. */
+export async function main(argv: string[], cwd: string = process.cwd(), name: string = NAME): Promise<number> {
+  const [first, ...rest] = argv
+  if (first === '--version' || first === '-v' || first === '-V') { console.log(pkg.version); return 0 }
+  if (first === undefined || first === '--help' || first === '-h' || first === 'help') {
+    const asked = first === 'help' ? COMMANDS.find((c) => c.name === rest[0]) : undefined
+    if (asked) { console.log(helpOf(asked, { prog: `${name} ${asked.name}`, cwd })); return 0 }
+    if (first === undefined) { console.error(overview(name)); return 2 }
+    console.log(overview(name))
     return 0
   }
-  const command = COMMANDS.find((c) => c.name === name)
+  const command = COMMANDS.find((c) => c.name === first)
   if (!command) {
-    console.error(`${NAME}: no command "${name}". The commands are ${COMMANDS.map((c) => c.name).join(', ')}. Try ${NAME} --help.`)
+    console.error(`${name}: no command "${first}". The commands are ${COMMANDS.map((c) => c.name).join(', ')}. Try ${name} --help.`)
     return 2
   }
-  const at = { prog: `${NAME} ${command.name}`, cwd }
+  const at = { prog: `${name} ${command.name}`, cwd }
   if (wantsHelp(rest)) { console.log(helpOf(command, at)); return 0 }
   try {
     return await command.run(rest, at)
   } catch (e) {
     const err = e instanceof Error ? e : new Error(String(e))
-    console.error(`${NAME} ${command.name}: ${process.env.VOS_MUSIC_DEBUG ? err.stack : err.message}`)
+    console.error(`${name} ${command.name}: ${process.env.VOS_MUSIC_DEBUG ? err.stack : err.message}`)
     const say = hint(err)
     if (say) console.error(say)
     return 1

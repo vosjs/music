@@ -16,3 +16,4 @@ export {
   SOURCES as CLARITY_SOURCES, STEREO_BANDS, STOCK_GROUPS, STOCK_LOWMID, STOCK_STEREO, STOCK_STEREO_ALL, stockWindow,
   type ClarityInput, type ClarityReport, type ClarityRow, type StockGroup,
 } from './clarity.ts'
+export { pieceFacts, type PieceFacts, type PieceSection } from './facts.ts'

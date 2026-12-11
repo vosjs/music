@@ -19,7 +19,7 @@ describe('vos-music', () => {
   test('the commands are the ones the repository scripts run', () => {
     const scripts = Object.keys(pkg.scripts)
     for (const c of COMMANDS) expect(scripts).toContain(c.name)
-    expect(COMMANDS.map((c) => c.name)).toEqual(['render', 'check', 'cards', 'reference', 'sounds', 'notes-check', 'arrangement-check', 'clarity-check'])
+    expect(COMMANDS.map((c) => c.name)).toEqual(['render', 'check', 'cards', 'reference', 'sounds', 'tempo', 'notes-check', 'arrangement-check', 'clarity-check'])
   })
 
   test('--help lists every command and exits 0', async () => {
@@ -81,5 +81,40 @@ describe('vos-music', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('the commands under a host', () => {
+  test('a host that names itself gets its own words in the list, in a command\'s usage and in what went wrong', async () => {
+    expect(await main(['--help'], process.cwd(), 'vos music')).toBe(0)
+    expect(out[0]).toContain('usage: vos music <command> [arguments]')
+    expect(out[0]).toContain('`vos music sounds fetch <dir>`')
+    expect(out[0]).not.toContain('vos-music')
+    out.length = 0
+    expect(await main(['tempo', '--help'], process.cwd(), 'vos music')).toBe(0)
+    expect(out[0]).toContain('usage: vos music tempo <cue>')
+    expect(await main(['nope'], process.cwd(), 'vos music')).toBe(2)
+    expect(err[0]).toContain('vos music: no command "nope"')
+  })
+})
+
+describe('vos-music tempo', () => {
+  test('the tempos that put a cue on a bar line, as words and as data', async () => {
+    expect(await main(['tempo', '31:payoff!,12.5:cut', '--bpm', '100-124'])).toBe(0)
+    expect(out[0].split('\n')[0]).toMatch(/^123\.87 bpm \(setcpm\(123\.87 \/ 4\); a bar is 1\.938 s\), fit 0\.\d\d$/)
+    expect(out[0]).toContain('payoff (main) at 31.00 s: a bar line, after a whole number of 8-bar blocks (the downbeat of bar 17, ')
+    out.length = 0
+    expect(await main(['tempo', '31:payoff!', '--bpm', '100-124', '--top', '2', '--json'])).toBe(0)
+    const fits = JSON.parse(out[0])
+    expect(fits).toHaveLength(2)
+    expect(fits[0]).toMatchObject({ bpm: 123.87, cues: [{ name: 'payoff', main: true, on: 'seam8', bars: 16 }] })
+  })
+
+  test('what it cannot read is exit code 2 and the usage line', async () => {
+    expect(await main(['tempo', '31'])).toBe(2)
+    expect(await main(['tempo', 'soon', '--bpm', '100-124'])).toBe(2)
+    expect(await main(['tempo', '31', '--bpm', '124-100'])).toBe(2)
+    expect(err[0]).toContain('usage: vos-music tempo <cue>')
+    expect(err.at(-1)).toContain('lowest, highest')
   })
 })

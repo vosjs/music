@@ -27,7 +27,7 @@ from it, show it, and compose from the brief.
 | `bpmRange` | the lowest and highest tempo allowed. Pick one tempo inside it |
 | `genre` | the genre in plain words. Two words joined by a slash are fine |
 | `mood` | two to four mood words |
-| `cues` | named moments in seconds that the video needs marked, such as a scene change or a reveal. Start a section on each. Usually empty |
+| `cues` | named moments in seconds that the video needs marked, such as a scene change or a reveal: `{ "payoff": 31, "cut": 12.5 }`. Start a section on each. Usually empty |
 | `set` | `cc0` when the piece is for a CC0 release, so it may play CC0 sounds alone. Leave it out, or write `cc-by`, when credited sounds are allowed |
 
 A brief for a blind test adds the test's name and the human tracks the piece will be heard beside. Those tracks are
@@ -41,8 +41,19 @@ Do this on paper, in the notes, before writing code.
    the last downbeat lands 2 to 3.5 s before `duration`, and let the last hit ring through that tail. Nothing
    fades the end for you. Examples: 48 s at 120 BPM is 23 bars and a hit on bar 24 at 46.0 s. 45 s at 96 BPM is
    17 bars and a hit on bar 18 at 42.5 s.
-2. **Cues.** If the brief has cues, place a seam on each. Nudge the tempo inside the range until the seams fall on
-   bar lines, 8-bar seams where you can.
+2. **Cues.** If the brief has cues, the tempo is not yours to pick by taste: a piece keeps one tempo and starts
+   at zero, so the tempo decides where every bar line falls. Ask for the tempos that put the cues on bar lines,
+   with `!` after the one that matters most:
+
+   ```bash
+   pnpm --filter @vosjs/music tempo 31:payoff!,12.5:cut --bpm 110-122
+   ```
+
+   Take the first tempo unless the brief gives a reason not to, and write it as it is printed
+   (`setcpm(123.87 / 4)`): a tempo rounded to a whole number moves a line 30 s in by a tenth of a second. The
+   answer says which bar each cue opens. Place a seam of the arrangement on each: the biggest entry on the main
+   cue's bar line, since that is the moment the video opens up. After a render, `<out.wav>.facts.json` lists the
+   bar lines where parts come in and go out, in seconds; check the cue's second is one of them.
 3. **Mood to means.** Translate each mood word into something you can write: a register, a kit, a harmonic
    rhythm, a level of contrast. "Classy" is clean playing and restraint, not a string pad. "Minimal" is few
    parts, not quiet ones.
