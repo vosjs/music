@@ -61,7 +61,9 @@
     "test:render": "vitest run --config vitest.render.config.ts",
     "render": "tsx scripts/render.ts",
     "notes-check": "tsx scripts/notes-check.ts",
-    "arrangement-check": "tsx scripts/arrangement-check.ts"
+    "arrangement-check": "tsx scripts/arrangement-check.ts",
+    "check": "tsx scripts/check.ts",
+    "cards": "tsx scripts/cards.ts"
   },
   "dependencies": {
     "acorn": "^8.15.0"

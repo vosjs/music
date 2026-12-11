@@ -10,6 +10,7 @@
 // `playwright install chromium`) instead of the installed Chrome: the build a release is made on, since
 // it is the same on every machine. The render's provenance is written beside the audio, as <out>.provenance.json.
 import { readFileSync, writeFileSync } from 'node:fs'
+import { fromCaller } from './caller.ts'
 import { dirname, resolve } from 'node:path'
 import { encodeWav24 } from '../src/master/index.ts'
 import { launchBrowser, renderPiece, SoundSetError } from '../src/node/index.ts'
@@ -21,7 +22,8 @@ const soundsDir = flag('--sounds')
 const set = flag('--set') as SoundSet | undefined
 const pinned = args.includes('--pinned')
 if (pinned) args.splice(args.indexOf('--pinned'), 1)
-const [file, secs, out] = args
+const [fileArg, secs, outArg] = args
+const file = fileArg && fromCaller(fileArg), out = outArg && fromCaller(outArg)
 if (!file || !secs || !out || (set && !SOUND_SETS.includes(set))) { console.error('usage: render.ts <piece.js> <seconds> <out.wav> [--set cc0|cc-by] [--sounds <dir>] [--pinned]'); process.exit(2) }
 const browser = await launchBrowser({ channel: pinned ? 'chromium' : undefined })
 const r = await renderPiece(readFileSync(file, 'utf8'), { seconds: Number(secs), sounds: set, soundsDir, browser, packsDir: dirname(resolve(file)) }).catch((e) => {

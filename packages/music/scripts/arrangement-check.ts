@@ -10,12 +10,14 @@
 // --drop leaves out the targets measured on the named corpora (stock, id4, ours, gmd, rule).
 // Exits 0 whatever the rows say: the report is for reading.
 import { readFileSync } from 'node:fs'
+import { fromCaller } from './caller.ts'
 import { ARRANGEMENT_TARGETS, checkArrangement, compareToReference, formatArrangementReport, type ArrangementLane } from '../src/checks/index.ts'
 
 const args = process.argv.slice(2)
 const VALUED = ['--lanes', '--card', '--drop']
 const opt = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined }
-const [file, sec] = args.filter((a, i) => !a.startsWith('--') && !VALUED.includes(args[i - 1]))
+const [fileArg, sec] = args.filter((a, i) => !a.startsWith('--') && !VALUED.includes(args[i - 1]))
+const file = fileArg && fromCaller(fileArg)
 if (!file || !sec) {
   console.error('usage: tsx scripts/arrangement-check.ts <piece.js> <seconds> [--lanes lane=part+part,...] [--card card.json] [--exact-card] [--drop id4,...] [--md] [--json]')
   process.exit(2)
