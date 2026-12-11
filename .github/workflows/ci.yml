@@ -33,7 +33,7 @@ jobs:
 
   # The render tests: every golden piece, the stems and the voice laws, rendered
   # in a headless browser and held to their recorded numbers. A job of its own,
-  # so the fast job above answers in a minute whatever happens here, and it is
+  # so the fast job above answers as it did whatever happens here, and it is
   # not one of the checks main requires.
   render:
     runs-on: ubuntu-latest
@@ -82,6 +82,12 @@ jobs:
       # libraries it needs: the same browser on every run of a commit.
       - name: Install Chromium
         run: pnpm --filter @vosjs/music exec playwright install --with-deps chromium
-      - run: pnpm test:render
+      # A render test file skips itself when it finds no sounds directory, so
+      # the folder is looked at first: a run that rendered nothing must not
+      # pass.
+      - name: Render tests
+        run: |
+          test -d "$VOS_MUSIC_SOUNDS/drums" || { echo "::error::no sound files in $VOS_MUSIC_SOUNDS"; exit 1; }
+          pnpm test:render
         env:
           VOS_MUSIC_BROWSER: chromium
