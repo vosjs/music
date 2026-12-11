@@ -66,6 +66,8 @@ export interface RenderStemsOptions extends RenderPieceOptions {
   returns?: boolean
   /** how many renders run at once (default 4) */
   concurrency?: number
+  /** called as each render finishes (the full mix, each stem, the returns): how many are done, of how many */
+  onRender?: (done: number, total: number) => void
 }
 
 export interface Stem {
@@ -185,7 +187,7 @@ export async function renderStems(code: string, opts: RenderStemsOptions): Promi
     ...(opts.returns ? [() => renderEvents(events, { ...base, mix: dryMix() })] : []),
   ]
   try {
-    const done = await pool(jobs, Math.max(1, opts.concurrency ?? 4))
+    const done = await pool(jobs, Math.max(1, opts.concurrency ?? 4), opts.onRender)
     const full = done[0]
     const premaster: Stereo = [full.audio[0].slice(), full.audio[1].slice()]
     const result = finishPiece(code, full, { events, cps: piece.cps, mix, seed, seconds: opts.seconds, evaluateMs })
@@ -209,11 +211,11 @@ export async function renderStems(code: string, opts: RenderStemsOptions): Promi
   }
 }
 
-/** runs the jobs, at most `n` at a time, and gives their results in order */
-async function pool<T>(jobs: (() => Promise<T>)[], n: number): Promise<T[]> {
+/** runs the jobs, at most `n` at a time, and gives their results in order; `each` hears of every job that ends */
+export async function pool<T>(jobs: (() => Promise<T>)[], n: number, each?: (done: number, total: number) => void): Promise<T[]> {
   const out = new Array<T>(jobs.length)
-  let next = 0
-  const worker = async () => { while (next < jobs.length) { const i = next++; out[i] = await jobs[i]() } }
+  let next = 0, done = 0
+  const worker = async () => { while (next < jobs.length) { const i = next++; out[i] = await jobs[i](); each?.(++done, jobs.length) } }
   await Promise.all(Array.from({ length: Math.min(n, jobs.length) }, worker))
   return out
 }
