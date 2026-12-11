@@ -13,19 +13,21 @@ The method below was learned from blind tests. It is not a style guide. Follow t
 
 ## Before you start
 
-Work in the engine repo. Set the sounds folder once, and use absolute paths for your files (the commands run
-inside the package folder).
+Work in the engine repo. Set the sounds folder once. A path is read from the folder you type the command in;
+an absolute path always works.
 
 ```bash
 export VOS_MUSIC_SOUNDS=/path/to/the/sound/files
 pnpm --filter @vosjs/music render /abs/piece.js 45 /abs/piece.wav --set cc0   # render; stops at a sound that is not CC0
-pnpm --filter @vosjs/music check /abs/piece.js 45 --card <slug>               # loudness, clarity, note checks, arrangement measures
-pnpm --filter @vosjs/music cards --genre <word>                               # list reference cards; also --mood <word>
+pnpm --filter @vosjs/music check /abs/piece.js 45 --card <slug> --set cc0     # the gate: render, clarity, note checks, arrangement, the card
+pnpm --filter @vosjs/music cards --mood <word>                                # list reference cards; also --genre, --bpm 100-120
+pnpm --filter @vosjs/music cards <slug>                                       # one card in short; the file holds the rest
 pnpm --filter @vosjs/music notes-check /abs/piece.js 45                       # the note checks alone
 ```
 
 A render takes the piece, its length in seconds and the output file. It writes `<out.wav>.provenance.json` beside
-the wav: the sounds played, their licences and credits. Add `--stems` to write each bus alone.
+the wav: the sounds played, their licences and credits. Add `--stems groups` to also write
+the drums, the bass and everything else as separate files (`parts`: one per `$:`; `orbits`: one per bus).
 
 Read these before the first piece, in this order:
 

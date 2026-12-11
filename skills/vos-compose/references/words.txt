@@ -7,3 +7,5 @@ _ c3 eb3 a t dur
 RolandTR909 RolandTR808 LinnDrum accordclean
 maj9
 count up down seconds
+parts
+orbits

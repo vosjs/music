@@ -5,22 +5,26 @@ Every row is advice with a number. None blocks a piece. You decide, and you writ
 
 ## The commands
 
-Run them from the engine repo root with `VOS_MUSIC_SOUNDS` set to the folder of sound files. Pass absolute paths:
-the commands run inside the package folder, so a relative path is read from there.
+Run them from the engine repo root with `VOS_MUSIC_SOUNDS` set to the folder of sound files. A path is read from
+the folder you type the command in; an absolute path always works.
 
 ```bash
 export VOS_MUSIC_SOUNDS=/path/to/sounds
 
 # render: writes the wav and <out.wav>.provenance.json beside it
 pnpm --filter @vosjs/music render /abs/piece.js 45 /abs/piece.wav --set cc0
-pnpm --filter @vosjs/music render /abs/piece.js 45 /abs/piece.wav --set cc0 --stems
+pnpm --filter @vosjs/music render /abs/piece.js 45 /abs/piece.wav --set cc0 --stems groups
 
-# the gate: loudness, clarity, the note checks, the arrangement measures
-pnpm --filter @vosjs/music check /abs/piece.js 45 --card <slug>
+# the gate: the render, clarity, the note checks, the arrangement measures, the piece beside a card
+# (it renders the piece five times side by side, about 15 s; --genre names the stock group for clarity,
+#  --no-render skips the audio rows, --all prints every measure of the card)
+pnpm --filter @vosjs/music check /abs/piece.js 45 --card <slug> --set cc0
 
 # the reference cards
-pnpm --filter @vosjs/music cards --genre house
-pnpm --filter @vosjs/music cards --mood chill
+pnpm --filter @vosjs/music cards --mood chill          # moods: upbeat, chill, groove, cinematic, minimal
+pnpm --filter @vosjs/music cards --genre funk          # matches a model's guess at what is heard, and titles
+pnpm --filter @vosjs/music cards --test x9             # leaves out the opponents of that blind test
+pnpm --filter @vosjs/music cards <slug>                # one card in short
 
 # the note checks alone
 pnpm --filter @vosjs/music notes-check /abs/piece.js 45
@@ -37,7 +41,8 @@ printed and read the card file itself. Do not write a parser around either.
   name. It is never acceptable in a delivered piece.
 - With `--set cc0` the render stops at a sound that is not CC0 and names it. A piece for a CC0 release is always
   rendered this way. Replace the sound (see `sounds.md`), do not drop the flag.
-- With `--stems` it also writes each bus alone, for level and balance checks.
+- With `--stems groups` it also writes drums, bass and everything else as separate files (`parts`: one per `$:`,
+  `orbits`: one per bus), for level and balance checks. The stems add up to the mix as it stood before the limiter.
 
 The render does not fade the end. Whatever is sounding at the last second is cut.
 
@@ -53,17 +58,21 @@ Add nothing else to the master unless a row tells you to.
 
 ## 2. Clarity
 
-Four checks guard the listener's first preference without a listen. They were set on pieces the listener called
+Five checks guard the listener's first preference without a listen. They were set on pieces the listener called
 clear.
 
 | check | range | what it catches |
 |---|---|---|
 | reverb return 50 to 300 ms after onsets | 20 dB or more under the onset | a wash. Much more than 30 dB under is dead: raise the sends |
-| share of energy at 200 to 500 Hz | no higher than the human median of the genre (about 9 % in upbeat genres, about 16 % in chill and groove) | mud. Cut the buses that crowd it, by 2 to 6 dB near 250 to 400 Hz |
+| share of energy at 200 to 500 Hz | no higher than the human median of the genre (measured medians: upbeat 14.5 %, groove 14.9 %, chill 16.2 %, minimal 13.4 %, cinematic 9.6 %) | mud. Cut the buses that crowd it, by 2 to 6 dB near 250 to 400 Hz |
 | drum crest | 15 dB or more | drums squashed by compression, saturation or a room |
 | 4 to 16 kHz floor between events | under about -40 dB in genres without a noise bed | hiss, ringing hats, a reverb on noise |
+| left to right correlation of the mids and highs | no more alike than the widest fifth of human tracks in the genre | a narrow mix: get width from pairs of parts panned apart, which keeps a mix clear, before chorus and reverb, which cost it |
 
 Where they mislead:
+
+- The drum crest limit was set on drums separated from a finished mix. Measured on the engine's own drum stem
+  the same piece reads up to about 1 dB lower, so a miss by a decibel is not a finding.
 
 - A matched band share can come from hiss as easily as from transients. That is why the floor is measured between
   events.
