@@ -9,3 +9,4 @@ maj9
 count up down seconds
 parts
 orbits
+reftrack barmap compare read fetch reference ready drums bass other vocals VOS_MUSIC_REFERENCE VOS_MUSIC_SPLIT

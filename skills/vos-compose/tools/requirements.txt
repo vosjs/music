@@ -1,0 +1,7 @@
+# What the reference tools import. Every other package is pulled in by these and pinned in constraints.txt.
+# No stem splitter is listed here, on purpose: see README.md.
+basic-pitch==0.4.0
+librosa==0.11.0
+numpy==2.0.2
+scipy==1.13.1
+soundfile==0.13.1

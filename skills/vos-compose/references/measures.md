@@ -28,6 +28,13 @@ pnpm --filter @vosjs/music cards <slug>                # one card in short
 
 # the note checks alone
 pnpm --filter @vosjs/music notes-check /abs/piece.js 45
+
+# the reference track itself, and your render beside it (tools/README.md has the setup)
+pnpm --filter @vosjs/music reference fetch <slug>                        # CC0 only, into ~/vos-music-reference
+skills/vos-compose/tools/reftrack read <slug> --stems <dir>              # a track, from its stems
+skills/vos-compose/tools/reftrack read /abs/piece.wav --bpm 120          # your render, from the engine's stems
+skills/vos-compose/tools/reftrack barmap <name>
+skills/vos-compose/tools/reftrack compare <yours> <slug> --map 1-4=1-4,5-12=5-8
 ```
 
 The exact layout of what `check` and `cards` print, and the exact fields of a card file, may change. Read what is
@@ -176,10 +183,44 @@ given, and the target.
 - **A stereo measure rewards widening.** A part widened to pass a check can sound seasick. Widen by doubling a
   part as two takes, not by an effect.
 
-## 5. How to use a round of numbers
+## 5. The bar map and the compare
+
+The bar map is a reading of audio, yours or the reference's, by one method: so the two can be laid side by side.
+Its legend says what each mark means. What each part is for:
+
+| part | read it for | where it misleads |
+|---|---|---|
+| levels per bar (mix, drums, bass, music) | sections, entries, the size of a move | on separated stems a stem reads about -40 dB where it is silent: bleed |
+| the four bands of the music stem | layers inside "everything else": a band that comes or goes is an instrument entering or leaving | a cymbal wash can light the high band on separated stems |
+| chord per bar | how long a chord holds | the name is a fitted triad: a 7th or a sus chord gets the nearest one |
+| kick, snare, hat patterns | the drum loop, where it changes, fills | the snare lane is snares, claps and rims together; quiet 16th hats are missed |
+| bass and music patterns | rhythm: which slots, how busy, where it rests | a mark can sit a 16th off on separated stems; a held note has no mark |
+| sections, where each layer plays, moves | the form, in bar numbers | a one-bar hole in a band is not counted as an exit |
+| form | whether there is anything to copy | it reads from bar 3 on: a pickup is not a form |
+
+The rows of the compare, and when a gap matters:
+
+| row | a gap that matters | what to do |
+|---|---|---|
+| bars with every stem and band on | yours 20 points or more above the reference's | take whole parts out where it rests them |
+| a stem or band plays in | 20 points apart | the same, for that layer or register |
+| a stem enters at | a tenth of the length apart | move the entry, or say why not |
+| bars where a stem or band enters or leaves, per 8 | under half the reference's, or over twice | change by whole layers at seams; or stop toggling |
+| 4-bar blocks of the mix span | 3 dB apart | more or less contrast between sections |
+| bass or music against drums | 4 dB apart | a mix move, if the genre agrees |
+| level range of the music over its bars | the reference's 6 dB or more, yours under half | the bed is one level throughout: let it step |
+| bars a chord | a factor of 1.5 apart | check your written harmony first: short turnarounds are not read |
+| hits or onsets a bar, per lane | a factor of 1.5 apart | a busier or sparser part; never fill to reach a count |
+| bass notes that start with a kick | yours 20 points above | move bass notes off the kick's slots, unless the genre puts them there |
+| ending | different | a choice: say which and why |
+
+Rows marked `~` are blurred when one side is true stems and the other separated. The reference is one track: a
+gap is a question to answer in the notes, not an order.
+
+## 6. How to use a round of numbers
 
 1. Read every row once.
-2. Mark the rows far outside the human range, or far from the card. Ignore rows that are a little out.
+2. Mark the rows far outside the human range, or far from the reference. Ignore rows that are a little out.
 3. For each marked row, find the cause in the code: which part, which bars.
 4. Change that. Do not touch what is in range.
 5. Render and check again. A fix often moves another row: if a row that was in range left it, look at whether the

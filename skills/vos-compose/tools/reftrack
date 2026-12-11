@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Runs reftrack.py in the tools environment (setup.sh builds it), isolated from the caller's Python settings.
+# barmap, compare and where need no packages, so they fall back to any python3 when the environment is not built.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+py="${VOS_MUSIC_REFERENCE:-$HOME/vos-music-reference}/venv/bin/python"
+if [ ! -x "$py" ]; then
+  case "${1:-}" in
+    barmap|compare|where|-h|--help|"") py="$(command -v python3 || true)"; [ -n "$py" ] || { echo "no python3 on this machine" >&2; exit 1; } ;;
+    *) echo "the tools environment is not built. Run: skills/vos-compose/tools/setup.sh" >&2; exit 1 ;;
+  esac
+fi
+exec "$py" -I "$here/reftrack.py" "$@"

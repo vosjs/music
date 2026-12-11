@@ -46,11 +46,23 @@ Do this on paper, in the notes, before writing code.
 3. **Mood to means.** Translate each mood word into something you can write: a register, a kit, a harmonic
    rhythm, a level of contrast. "Classy" is clean playing and restraint, not a string pad. "Minimal" is few
    parts, not quiet ones.
-4. **The card.** Pick the reference card (see `method.md`). Its map decides the form. The brief decides the
-   length the map is scaled to.
+4. **The reference.** Choose the reference track from the cards and read it bar by bar (see `method.md`). Its
+   bar map decides the form. The brief decides the length the map is scaled to.
 5. **Key and chords.** Choose a key on purpose. Do not default to the one you used last time. Choose chord
    qualities after the durations are fixed.
 6. **Each part's job.** One line per part: its role, its sound, its register, its rhythm slots.
+
+## What every brief asks, said or not
+
+- **The stakes.** The piece is heard unlabelled beside human-made tracks. It must pass as the work of an
+  experienced producer, be usable as library music, and be clearly produced.
+- **A reference read from the track.** Two or three candidates fetched and read, the flat ones refused in words,
+  one chosen.
+- **A loop round, then at least three full rounds.** Each with a render, the check, a reading of your own render
+  and the compare beside the reference.
+- **Honesty about listening.** You cannot listen. Where a number and taste disagree, choose as a top producer
+  would and write down the number, the choice and the reason.
+- **Notes as part of the work**, ending with what you are least sure about.
 
 ## What a brief does not say
 
@@ -62,4 +74,4 @@ Do this on paper, in the notes, before writing code.
 ## The first second matters
 
 Background music is often cut at 0 s. Something should sound in the first beat, and a listener should know the
-genre within two bars. A long thin intro is a cost: note it as a doubt if the card asks for one.
+genre within two bars. A long thin intro is a cost: note it as a doubt if the reference has one.

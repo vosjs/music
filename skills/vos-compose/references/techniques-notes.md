@@ -2,8 +2,8 @@
 
 ## How to use this page
 
-1. Write the loop from a reference card's structure before you open this page: its chord durations, its bar-by-bar map
-   of which parts play, its rhythm profile.
+1. Write the loop from the reference track's structure, as you read it from its bar map, before you open this page:
+   its chord durations, its bar-by-bar map of which layers play, the rhythm of each part.
 2. Use this page for two jobs: writing each part well inside that structure, and fixing one measured gap ("the top
    voice of the chords jumps", "the lead plays in 63 % of bars", "the bass starts a note on 80 % of kicks").
 3. The notes checker (`notes-check`) is advice. Pieces whose notes were rewritten until every row said PASS were the
@@ -312,7 +312,7 @@ $: chord("<Am9!2 Fmaj9!2>").lead({ rootless: true, range: "g3:d5" }).arp("0 2 1 
 
 ## Hooks and leads
 
-Decide from the reference card and the genre whether the cue has a hook. Funk, pop, house and garage want one: a
+Decide from the reference track and the genre whether the cue has a hook. Funk, pop, house and garage want one: a
 synth-funk piece fell from 4/5 to 2/5 when its hook was dropped. An underscore or an ambient bed may have none.
 
 | decision | default | limit |
