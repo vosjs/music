@@ -25,7 +25,7 @@ export type NotesReport = { file: string; seconds: number; bars: number; cps: nu
 // ------------------------------------------------------------------ parts and labels
 
 /** Evaluates the piece and returns, per `$:` statement, its pattern(s) and a label. */
-function partsOf(code: string, seconds: number) {
+export function partsOf(code: string, seconds: number) {
   const comments: acorn.Comment[] = []
   const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true, locations: true, onComment: comments }) as any
   const stmts: any[] = []

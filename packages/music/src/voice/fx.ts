@@ -46,7 +46,8 @@ class Coarse extends AudioWorkletProcessor {
 registerProcessor('voice-coarse', Coarse)
 
 // feed-forward compressor: peak detector on the key (input 1, or the main input), soft knee,
-// attack/release smoothing of the gain reduction in dB, makeup, parallel mix
+// attack/release smoothing of the gain reduction in dB, makeup, parallel mix. A node made with a second
+// output writes the gain it applies there (a stem render reads it)
 class Comp extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [
@@ -59,6 +60,7 @@ class Comp extends AudioWorkletProcessor {
   process(inputs, outputs, p) {
     const inp = inputs[0], out = outputs[0]
     const key = inputs[1] && inputs[1].length ? inputs[1] : inp
+    const tap = outputs[1] ? outputs[1][0] : null
     const n = out[0].length
     const at = (a, i) => (a.length > 1 ? a[i] : a[0])
     for (let i = 0; i < n; i++) {
@@ -77,6 +79,7 @@ class Comp extends AudioWorkletProcessor {
       const m = at(p.mix, i)
       const gg = m * g + (1 - m)
       for (let c = 0; c < out.length; c++) { const s = inp.length ? (inp[c] ?? inp[0])[i] : 0; out[c][i] = s * gg }
+      if (tap) tap[i] = gg
     }
     return true
   }
@@ -169,9 +172,10 @@ export function saturation(ctx: BaseAudioContext, input: AudioNode, P: Params, t
 }
 
 /** compressor worklet: comp = threshold dB; ratio, attack, release (s), knee (dB), makeup (dB), compmix;
- *  key = a node feeding the detector (sidechain), optionally high-passed at schpf Hz */
-export function compressor(ctx: BaseAudioContext, input: AudioNode, P: Params, key?: AudioNode, t0 = 0): AudioNode {
-  const w = new AudioWorkletNode(ctx, 'accord-comp', { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2] })
+ *  key = a node feeding the detector (sidechain), optionally high-passed at schpf Hz;
+ *  tap = the node gets a second output, mono, that carries the gain it applies (a held stem render) */
+export function compressor(ctx: BaseAudioContext, input: AudioNode, P: Params, key?: AudioNode, t0 = 0, tap = false): AudioNode {
+  const w = new AudioWorkletNode(ctx, 'accord-comp', tap ? { numberOfInputs: 2, numberOfOutputs: 2, outputChannelCount: [2, 1] } : { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2] })
   const prm = (n: string) => w.parameters.get(n)!
   setParam(prm('threshold'), P.comp, t0)
   if (has(P, 'ratio')) setParam(prm('ratio'), P.ratio, t0)
