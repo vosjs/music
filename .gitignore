@@ -8,3 +8,5 @@ out/
 *.wav
 *.mp3
 *.flac
+# the studio's takes of a project folder
+.vos-music/

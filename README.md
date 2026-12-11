@@ -29,6 +29,7 @@ built in. Nothing is published to npm yet and the interfaces will move.
 | `packages/music/src/node` | rendering from Node through a headless browser |
 | `packages/music/src/checks` | checks of a piece's notes and of its arrangement, read from its events |
 | `packages/music/sounds` | the sound manifests, with a source and a licence per sound |
+| `apps/studio` | the music studio: a local page that renders a folder of pieces and shows, plays and compares the takes |
 
 ## Render a piece
 
@@ -109,6 +110,21 @@ The sound files are not in git. Hosting them is on the way.
 
 A piece's code is JavaScript and `evaluate` runs it. Render only code you
 would run yourself.
+
+## The studio
+
+The music studio is a room for directing what an agent writes. It opens a
+folder on your machine, renders every save of a piece into a take, and shows
+each take as a map of its parts and bars beside its code, with the checks
+and the sounds it played. Solo a part, loop some bars, compare two takes at
+the same place, blind if you like.
+
+```bash
+pnpm --filter @vosjs/music-studio studio <folder>
+```
+
+It is local: no account, no server but the one on your loopback address, and
+nothing made anywhere else. See [apps/studio](apps/studio/README.md).
 
 ## Clean room
 

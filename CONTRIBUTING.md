@@ -14,6 +14,10 @@ packages/music     @vosjs/music
   src/node           rendering from Node, through a headless browser
   src/checks         checks of a piece's notes, read from its events (pure, no audio)
   sounds/            the manifests: every sound, its source and its licence
+apps/studio        the music studio (private, not published)
+  src/server         the local server; a render runs in a process of its own
+  src/shared         what the server and the page both read: the map from events, what changed
+  src/page           the page
 ```
 
 ## Commands
