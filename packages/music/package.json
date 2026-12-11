@@ -84,6 +84,7 @@
     "arrangement-check": "tsx scripts/arrangement-check.ts",
     "check": "tsx scripts/check.ts",
     "cards": "tsx scripts/cards.ts",
+    "reference": "tsx scripts/reference.ts",
     "clarity-check": "tsx scripts/clarity-check.ts"
   },
   "dependencies": {

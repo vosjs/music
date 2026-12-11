@@ -68,6 +68,7 @@ machine.
 | `vos-music render <piece.js> <seconds> <out.wav>` | the piece as a mastered 24-bit WAV, with what made it written beside it |
 | `vos-music check <piece.js> <seconds>` | everything that can be measured about a piece without ears, in one report |
 | `vos-music cards` | the reference cards: the measured structure of CC0 tracks, to list, filter and open |
+| `vos-music reference fetch <slug>` | download a card's track (CC0 only) into a folder outside the repository, to read it bar by bar |
 | `vos-music sounds fetch <dir>`, `sounds verify` | download the sound files, or check an address that serves them |
 | `vos-music notes-check <piece.js> <seconds>` | the notes of a piece, checked from its events |
 | `vos-music arrangement-check <piece.js> <seconds>` | the arrangement of a piece beside its targets |

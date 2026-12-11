@@ -1,6 +1,6 @@
 ---
 name: vos-compose
-description: Compose a piece of instrumental background music as code on the vos music engine (@vosjs/music), render it to a wav and check it against measured human references. Use when asked to write, compose or produce music, a soundtrack, a bed, a cue or a loop for a video in a genre and mood ("a 45 second chill track for a product demo", "something upbeat for the launch film"), to revise a piece written this way, or to make a piece for the CC0 music library. Covers the method (pick a reference card, copy its structure and never its notes, loop first, render, check, revise), the notation, the engine's controls, sounds and their licences, genre pages and worked examples with their blind-test verdicts.
+description: Compose a piece of instrumental background music as code on the vos music engine (@vosjs/music), render it to a wav and check it against measured human references. Use when asked to write, compose or produce music, a soundtrack, a bed, a cue or a loop for a video in a genre and mood ("a 45 second chill track for a product demo", "something upbeat for the launch film"), to revise a piece written this way, or to make a piece for the CC0 music library. Covers the method (choose a reference track from the cards, read it bar by bar from its stems, copy its structure and never its notes, loop first, render, read your own render beside the reference, revise), the notation, the engine's controls, sounds and their licences, genre pages and worked examples with their blind-test verdicts.
 ---
 
 # vos-compose
@@ -8,6 +8,10 @@ description: Compose a piece of instrumental background music as code on the vos
 You write a piece of music as a JavaScript file in pattern notation, render it offline with `@vosjs/music`, and
 check it with measurements. You cannot listen. A blind listener is the judge of whether it sounds human-made, so
 every claim you make about how a piece sounds is a measurement until that listener has spoken.
+
+The stakes: the piece will be played, unlabelled, beside tracks made by human producers. It has to be heard as
+the work of an experienced producer, be usable as library music under a video, and have clear production. A
+piece that is correct and sounds like a beginner's has failed.
 
 The method below was learned from blind tests. It is not a style guide. Follow the order.
 
@@ -24,6 +28,19 @@ pnpm --filter @vosjs/music check /abs/piece.js 45 --card <slug> --set cc0     # 
 pnpm --filter @vosjs/music cards --mood <word>                                # list reference cards; also --genre, --bpm 100-120
 pnpm --filter @vosjs/music cards <slug>                                       # one card in short; the file holds the rest
 pnpm --filter @vosjs/music notes-check /abs/piece.js 45                       # the note checks alone
+```
+
+The reference tools read a track, or your render, bar by bar. Build their environment once
+(`tools/README.md` says what it downloads, and why you name your own stem splitter):
+
+```bash
+skills/vos-compose/tools/setup.sh                                             # once: about 100 MB, 430 MB on disk
+pnpm --filter @vosjs/music reference fetch <slug>                             # a card's track (CC0 only) into ~/vos-music-reference
+skills/vos-compose/tools/reftrack read <slug> --stems <dir>                   # read it from its stems (or --split "<your command>")
+skills/vos-compose/tools/reftrack barmap <slug>                               # its bar map: levels, layers, patterns, moves, ending, form
+pnpm --filter @vosjs/music render /abs/piece.js 45 /abs/piece.wav --set cc0 --stems groups
+skills/vos-compose/tools/reftrack read /abs/piece.wav --bpm 120               # your render, from the engine's true stems
+skills/vos-compose/tools/reftrack compare piece <slug> --map 1-4=1-4,5-12=5-8 # yours beside the reference, bar by bar
 ```
 
 A render takes the piece, its length in seconds and the output file. It writes `<out.wav>.provenance.json` beside
@@ -48,33 +65,46 @@ it misleads), `references/brief.md`.
 
 1. **Brief.** Read the brief, or write one from the ask: genre, mood words, length in seconds, tempo range
    (`references/brief.md`). Pick the tempo, a whole number of bars, and a key chosen on purpose.
-2. **Reference card.** List the cards for the genre and mood. Choose one human track's card, read the card file
-   itself, and write down which you considered and why you chose this one.
-3. **Copy the structure, never the notes.** Take the card's harmonic rhythm (chord durations and how they
-   repeat), its arrangement map (when each part enters and leaves, the one or two big moves, the ending) scaled to
-   your length, and its rhythm profile (16th slots per part, swing, how the bass sits against the kick).
+2. **Reference track.** The cards are the index: list them for the genre and mood and pick two or three
+   candidates. Fetch each one's track, read it from its stems and print its bar map. Refuse a track whose bar map
+   says it has no form, in words, and choose one. A card alone is never the reference: it is a summary, and the
+   detail you need (which layer of the music is out in which bars) is not in it.
+3. **Write down the structure as read, then copy it and never the notes.** From the bar map: the sections with
+   bar numbers, where every layer enters and leaves (the bands of the music stem too), each drum lane's pattern
+   and where it changes, the bass rhythm, how long each chord holds, the one or two big moves in dB, the ending.
+   Then a plan table: your bars beside its bars, scaled to your length.
 4. **Write in this order:** drums and bass; a riff written as a rhythm part; the harmony bed that follows the
-   bass; a lead or hook where the card or the genre has one, for those bars alone.
-5. **Loop first.** Finish one 4- or 8-bar loop of all parts. Render it played four times and check it as a loop.
+   bass; a lead or hook where the reference or the genre has one, for those bars alone.
+5. **Loop first.** Finish one 4- or 8-bar loop of all parts. Render it played four times, check it as a loop,
+   and read it beside the reference's fullest bars. This is the loop round.
 6. **Build from literal copies.** Place whole parts with `arrange()` or a per-bar `mask`. No conditionals on the
    bar number inside a part. Change things at 8-bar seams, by whole parts entering or leaving. Add 2 to 4 moments
    of ear candy, a different device each, each used once.
-7. **Render** the piece. A missing sound is a bug. For the CC0 library, always with `--set cc0`.
-8. **Check** against the card. Read every row.
-9. **Revise at least three rounds.** Each round: fix the rows that are far outside the human range or far from the
-   card, and nothing else. Record the round.
-10. **Deliver** the piece, the render with its provenance file, and notes: the brief, the card and why, what was
-    copied and scaled, the form, a table of measures per round, each number left outside its target with the
-    reason, and what you are least sure about.
+7. **Render** the piece with `--stems groups`. A missing sound is a bug. For the CC0 library, always with
+   `--set cc0`.
+8. **Check and compare.** Run the check against the card and read every row. Read your render from its stems and
+   print the compare beside the reference with your plan as the `--map`. Read the bar-by-bar table, not only the
+   list under it.
+9. **At least three full rounds after the loop round.** Each round is a full render, check, read and compare.
+   Fix the rows that are far outside the human range or far from the reference, and nothing else. Record the
+   round. Three is the floor, not the goal: stop when nothing is left that a top producer would change.
+10. **Deliver** the piece, the render with its provenance file, and notes: the brief, the tracks considered and
+    the ones refused with the reason, the structure as read, the plan table, what was copied and scaled, the form,
+    a table of measures per round, each number left outside its target with the reason, each place where a
+    number and taste disagreed and what you chose, and what you are least sure about.
 
 ## Rules to hold in your head
 
 **Fences**
 
-- No melody, riff, chord progression or arrangement recognisably taken from an existing song.
-- A card's track is a structure, never a source of notes. Do not go and listen to it or transcribe it.
-- A track that a piece will be judged against in a blind test (a card says so in `opponentIn`) is never the
-  reference for that test.
+- Read the reference track as closely as the tools let you. Take its structure: counts, durations, slots,
+  levels, the order things enter. Take none of its notes: no melody, riff, bass line or chord progression of the
+  track may be recognisable in your piece. The test: someone who knows the track hears one of your parts alone
+  and does not think of it. Choose your own key and your own chords, and do not transpose its progression.
+- Only a card's track is fetched and read, and a card exists for a CC0 track alone. Any other track is never
+  downloaded, read or written down.
+- A track that a piece will be judged against, in a blind test or a comparison, is never that piece's
+  reference.
 - Learn the notation from this skill and from this engine's own source and tests. Do not read the source code of
   other pattern-music or synthesis projects to learn it: several are under copyleft licences. Their public
   documentation is fine.
@@ -84,11 +114,15 @@ it misleads), `references/brief.md`.
 
 **Guardrails**
 
-- Keep a hook where the genre wants one (funk, pop, house, garage), even when the card has none.
+- Keep a hook where the genre wants one (funk, pop, house, garage), even when the reference has none.
 - Do not over-fill the groove. A few parts, each a simple repeating figure, with holes left for each other.
 - The numbers are necessary, not sufficient. Do not compose to them, and never push a number past the human range.
 - Do not rewrite what works. Fix measured gaps and leave the rest.
 - When a number and the genre disagree, keep the genre and say so in the notes.
+- You cannot listen. Where a number and taste disagree, do what a top producer would do, and write down the
+  number, the choice and the reason. Never bend the piece to a number you believe is wrong for the music.
+- Do not hold every part on from the first bar to the last. If the compare says everything is on in more of
+  your bars than the reference's, take parts out where it rests them.
 - Clarity comes before realism. Close and dry enough to be crisp, never dead. No room on everything, no noise
   beds, no saturation unless one part needs it.
 
@@ -118,6 +152,7 @@ it misleads), `references/brief.md`.
 
 ## What to say when you report
 
-State the tempo, key and form, the card and why, the palette, the numbers against their targets, and your doubts.
+State the tempo, key and form, the reference track and why, the palette, the numbers against their targets, what
+the last compare still shows, and your doubts.
 Say plainly that nobody has listened. Do not write that the piece sounds good, human or better than a previous
 version: write what was measured.

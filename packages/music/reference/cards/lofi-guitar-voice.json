@@ -15,11 +15,6 @@
   ],
   "bpm": 90.5,
   "durationSeconds": 31.9,
-  "opponentIn": [
-    { "test": "x5", "brief": "ambient-piano" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 31.9,
     "summaryWindowSeconds": 60.0,

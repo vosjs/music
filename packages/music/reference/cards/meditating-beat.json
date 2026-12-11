@@ -14,13 +14,6 @@
   ],
   "bpm": 92,
   "durationSeconds": 157.2,
-  "opponentIn": [
-    { "test": "x1", "brief": "tutorial-lofi" },
-    { "test": "x6", "brief": "downtempo" },
-    { "test": "x7", "brief": "chillwave" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 120.0,
     "summaryWindowSeconds": 60.0,

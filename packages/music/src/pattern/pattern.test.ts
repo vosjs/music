@@ -90,6 +90,9 @@ test('controls store Strudel names', () => {
   assert.deepEqual(ev(s('a:1:0.5'))[0][2], { s: 'a', n: 1, gain: 0.5 })
   assert.deepEqual(ev(s('p').distort('2:0.5'))[0][2], { s: 'p', distort: 2, distortvol: 0.5 })
   assert.deepEqual(ev(s('p').partials([1, 0.5]))[0][2], { s: 'p', partials: [1, 0.5] })
+  // a duck names one bus per target, and the engine takes the list whole
+  assert.deepEqual(ev(s('k').duck('2:3').duckdepth('0.8:0.4'))[0][2], { s: 'k', duckorbit: '2:3', duckdepth: '0.8:0.4' })
+  assert.deepEqual(ev(s('k').duck(3).duckdepth(0.5))[0][2], { s: 'k', duckorbit: 3, duckdepth: 0.5 })
 })
 
 test('random values are a function of time (matched to Strudel)', () => {

@@ -18,13 +18,6 @@
   ],
   "bpm": 100,
   "durationSeconds": 48.1,
-  "opponentIn": [
-    { "test": "x4", "brief": "tutorial-lofi" }
-  ],
-  "referenceIn": [
-    { "test": "x8", "brief": "neo-soul" }
-  ],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 48.1,
     "summaryWindowSeconds": 60.0,

@@ -14,12 +14,6 @@
   ],
   "bpm": 93,
   "durationSeconds": 200.6,
-  "opponentIn": [
-    { "test": "x3", "brief": "social-groove" },
-    { "test": "x8", "brief": "neo-soul" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 120.0,
     "summaryWindowSeconds": 60.0,

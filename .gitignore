@@ -8,3 +8,6 @@ out/
 *.wav
 *.mp3
 *.flac
+# Python bytecode of the skill's reference tools
+__pycache__/
+*.pyc

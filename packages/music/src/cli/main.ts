@@ -6,11 +6,12 @@ import { check } from './check.ts'
 import { clarityCheck } from './clarity-check.ts'
 import { helpOf, wantsHelp, type Command } from './command.ts'
 import { notesCheck } from './notes-check.ts'
+import { reference } from './reference.ts'
 import { render } from './render.ts'
 import { sounds } from './sounds.ts'
 
 export const NAME = 'vos-music'
-export const COMMANDS: readonly Command[] = [render, check, cards, sounds, notesCheck, arrangementCheck, clarityCheck]
+export const COMMANDS: readonly Command[] = [render, check, cards, reference, sounds, notesCheck, arrangementCheck, clarityCheck]
 
 export const overview = () => `${NAME} ${pkg.version}: music written as code, rendered to a mastered WAV
 

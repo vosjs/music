@@ -21,12 +21,6 @@
   ],
   "bpm": 95.1,
   "durationSeconds": 125.5,
-  "opponentIn": [
-    { "test": "x4", "brief": "explainer-vo" },
-    { "test": "x8", "brief": "neo-soul" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 120.0,
     "summaryWindowSeconds": 60.0,

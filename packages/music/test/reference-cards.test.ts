@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { CARD_VERSION, FORBIDDEN_KEYS, PRODUCER_LABELS, cardProblems, mayReference, parseCardIndex, parseReferenceCard, quoted } from '../src/reference/cards.ts'
+import { CARD_VERSION, FORBIDDEN_KEYS, PRODUCER_LABELS, cardProblems, parseCardIndex, parseReferenceCard, quoted } from '../src/reference/cards.ts'
 
 const dir = fileURLToPath(new URL('../reference/cards/', import.meta.url))
 const read = (name: string): unknown => JSON.parse(readFileSync(dir + name, 'utf8'))
@@ -26,14 +26,12 @@ describe('reference cards', () => {
     expect(files.length).toBeGreaterThan(0)
   })
 
-  it.each(cards)('$file parses, is CC0 and names its opponent tests', ({ file, raw }) => {
+  it.each(cards)('$file parses and is CC0', ({ file, raw }) => {
     expect(cardProblems(raw)).toEqual([])
     const card = parseReferenceCard(raw)
     expect(card.cardVersion).toBe(CARD_VERSION)
     expect(card.licence).toBe('CC0')
     expect(`${card.slug}.json`).toBe(file)
-    expect(Array.isArray(card.opponentIn)).toBe(true)
-    for (const o of card.opponentIn) expect(mayReference(card, o.test)).toBe(false)
   })
 
   it.each(cards)('$file holds no forbidden field, no long list and no text but its own facts', ({ raw }) => {
@@ -62,7 +60,7 @@ describe('reference cards', () => {
       return cardProblems(c).length
     }
     expect(bad((c) => (c.licence = 'Unminus'))).toBeGreaterThan(0)
-    expect(bad((c) => delete c.opponentIn)).toBeGreaterThan(0)
+    expect(bad((c) => delete c.caveats)).toBeGreaterThan(0)
     expect(bad((c) => (c.rhythm.lanes.bass = { ...(c.rhythm.lanes.bass ?? {}), notes: [40, 43, 45] }))).toBeGreaterThan(0)
     expect(bad((c) => (c.harmony.key = 'F minor'))).toBeGreaterThan(0)
     expect(bad((c) => (c.form.melody = []))).toBeGreaterThan(0)
@@ -76,8 +74,6 @@ describe('reference cards', () => {
     expect(index.cards.map((e) => e.slug)).toEqual(cards.map((c) => c.raw.slug))
     for (const e of index.cards) {
       const card = cards.find((c) => c.raw.slug === e.slug)!.raw
-      expect(e.opponentIn).toEqual(card.opponentIn)
-      expect(e.referenceIn).toEqual(card.referenceIn)
       expect(e.mood).toBe(card.mood)
       expect(e.bpm).toBe(card.bpm)
       expect(e.bars).toBe(card.form.bars)

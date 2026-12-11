@@ -20,12 +20,6 @@
   ],
   "bpm": 120.5,
   "durationSeconds": 182.1,
-  "opponentIn": [
-    { "test": "x6", "brief": "uk-garage" },
-    { "test": "x7", "brief": "uk-garage" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 120.0,
     "summaryWindowSeconds": 60.0,

@@ -15,11 +15,6 @@
   ],
   "bpm": 150,
   "durationSeconds": 51.2,
-  "opponentIn": [
-    { "test": "x4", "brief": "explainer-vo" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 51.2,
     "summaryWindowSeconds": 60.0,

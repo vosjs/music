@@ -19,7 +19,7 @@ describe('vos-music', () => {
   test('the commands are the ones the repository scripts run', () => {
     const scripts = Object.keys(pkg.scripts)
     for (const c of COMMANDS) expect(scripts).toContain(c.name)
-    expect(COMMANDS.map((c) => c.name)).toEqual(['render', 'check', 'cards', 'sounds', 'notes-check', 'arrangement-check', 'clarity-check'])
+    expect(COMMANDS.map((c) => c.name)).toEqual(['render', 'check', 'cards', 'reference', 'sounds', 'notes-check', 'arrangement-check', 'clarity-check'])
   })
 
   test('--help lists every command and exits 0', async () => {

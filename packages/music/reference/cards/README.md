@@ -22,9 +22,6 @@ From a card a producer takes:
 
 Read `caveats` first. Then `analysis.confidence`.
 
-`opponentIn` lists the blind tests a track was played in as an opponent. A track is never the reference for a
-piece entered in one of those tests: `mayReference(card, 'x8')` says so.
-
 ## What a card must never hold
 
 Numbers and facts about structure, and nothing a tune could be rebuilt from:
@@ -45,12 +42,10 @@ on every file here.
 
 ## How the cards were made
 
-Offline, once, from the private research repository this method came from, by its script
-`analysis/cards/export_cards.py`. Nothing here is fetched or computed when the package is used.
+Offline, once. Nothing here is fetched or computed when the package is used.
 
-1. **Which tracks.** Only tracks whose licence in the research's licence ledger is CC0, and only where the
-   catalogue agrees. 49 of the 60 stock tracks qualify. The other 11 carry the Unminus License and have no
-   card. `opponentIn` is read from the same ledger and was checked against the blind tests' answer keys.
+1. **Which tracks.** Only tracks whose licence is CC0, read from the track's own page and from the catalogue
+   that hosts it, and only where the two agree. A track under any other licence has no card.
 2. **Stems.** Demucs 4.0.1, model `htdemucs`, splits a track into drums, bass and other (everything else; the
    catalogue lists no vocals on any of them). At most the first 120 seconds are split.
 3. **Transcription.** basic-pitch 0.4.0 turns the bass and other stems into note onsets. Kick, snare and hat
@@ -59,7 +54,7 @@ Offline, once, from the private research repository this method came from, by it
 4. **The grid.** A straight grid of beats, fitted with librosa 0.11.0 and numpy: the catalogue's tempo is
    refined against the onsets, the phase is set on the drum onsets, and bar 1 is chosen by where the kick,
    the backbeat and the bass fall. `analysis.grid` records how well each step fitted.
-5. **The measures.** The research's own analysis functions, run on that grid, under their own names. Tools:
+5. **The measures.** Analysis functions run on that grid, each under the name the card gives it. Tools:
    librosa 0.11.0, numpy 2.0.2, scipy 1.13.1, pandas 2.3.3, Python 3.9.
 6. **machineTags.** The catalogue has no genre tags for these tracks, only a mood group. `machineTags` are the
    labels an audio tagging model (PANNs CNN14, panns-inference 0.1.1) gave the track. A hint for choosing.
@@ -75,7 +70,7 @@ Offline, once, from the private research repository this method came from, by it
   levels survive it; slot numbers do not.
 - **The chords are a triad fit to each bar's pitch-class energy.** Trust the durations and the repeats more
   than major against minor, and expect the odd bar read as a neighbouring chord.
-- Against the research's earlier readings of the same stems on a different beat grid, 83% of the summary
+- Against earlier readings of the same stems on a different beat grid, 83% of the summary
   numbers land within 5% (or 0.02). The ones that move are timing in milliseconds (`*_timing_bias_ms`,
   `*_swing*_ms`, `sw_*`), `covar`, and counts that turn on one slot or one bar (`composite_slots_used`,
   `harm_novel_bar_share`). Treat those as rough.
@@ -84,7 +79,7 @@ Offline, once, from the private research repository this method came from, by it
 
 ## Names
 
-A key in snake_case is the research's own name for a measure, kept letter for letter so the same measure
+A key in snake_case is a measure's own name in the analysis that defines it, kept letter for letter so the same measure
 taken on a new piece can be compared by name. A key in camelCase is the card's own. Producers' notes quote a
 handful of the numbers by a short label; `PRODUCER_LABELS` maps each label to its name:
 

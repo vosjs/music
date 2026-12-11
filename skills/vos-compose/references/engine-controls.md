@@ -222,8 +222,8 @@ Every type has the energy of the plain reverb of the same `roomsize`, so swappin
 
 | name | what it does | unit and useful range | default |
 |---|---|---|---|
-| `duck` (`duckorbit`) | each note of this part pulls the named orbit down | an orbit number | none |
-| `duckdepth` | how far: the gain falls to 1 minus the square root of the depth | 0 to 1 | 1 |
+| `duck` (`duckorbit`) | each note of this part pulls the named orbit down | an orbit number, or several as `"2:3"` | none |
+| `duckdepth` | how far: the gain falls to 1 minus the square root of the depth | 0 to 1, or one per orbit as `"0.25:0.08"` | 1 |
 | `duckonset` | fall time, at least 6 ms | s | 0.003 |
 | `duckattack` | recovery time back to full level | s, try 0.1 to 0.3 | 0.1 |
 | `duckmode` | all: the whole orbit. wet: its reverb and delay returns. dry: its dry signal | a word | all |
