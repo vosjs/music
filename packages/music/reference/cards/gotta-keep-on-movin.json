@@ -21,13 +21,6 @@
   ],
   "bpm": 110.1,
   "durationSeconds": 144,
-  "opponentIn": [
-    { "test": "x3", "brief": "social-groove" }
-  ],
-  "referenceIn": [
-    { "test": "x7", "brief": "synth-funk" }
-  ],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 120.0,
     "summaryWindowSeconds": 60.0,

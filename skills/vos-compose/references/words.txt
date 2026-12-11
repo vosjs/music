@@ -1,4 +1,3 @@
-opponentIn
 id title duration bpmRange genre mood cues set cc0
 cell hits ARR lane
 VOS_MUSIC_SOUNDS check cards render
@@ -9,3 +8,4 @@ maj9
 count up down seconds
 parts
 orbits
+reftrack barmap compare read fetch reference ready drums bass other vocals VOS_MUSIC_REFERENCE VOS_MUSIC_SPLIT

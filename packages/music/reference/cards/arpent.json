@@ -19,12 +19,6 @@
   ],
   "bpm": 120,
   "durationSeconds": 162.1,
-  "opponentIn": [
-    { "test": "x2", "brief": "explainer-vo" },
-    { "test": "x8", "brief": "ambient-tech" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 120.0,
     "summaryWindowSeconds": 60.0,

@@ -19,12 +19,6 @@
   ],
   "bpm": 138.6,
   "durationSeconds": 146.1,
-  "opponentIn": [
-    { "test": "x6", "brief": "nu-disco" },
-    { "test": "x7", "brief": "tropical-house" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 120.0,
     "summaryWindowSeconds": 60.0,

@@ -15,14 +15,6 @@
   ],
   "bpm": 102.9,
   "durationSeconds": 217.5,
-  "opponentIn": [
-    { "test": "x1", "brief": "explainer-vo" },
-    { "test": "x6", "brief": "chillwave" }
-  ],
-  "referenceIn": [
-    { "test": "x7", "brief": "chillwave" }
-  ],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 120.0,
     "summaryWindowSeconds": 60.0,

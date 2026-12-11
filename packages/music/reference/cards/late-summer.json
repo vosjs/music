@@ -16,11 +16,6 @@
   ],
   "bpm": 120,
   "durationSeconds": 46,
-  "opponentIn": [
-    { "test": "x5", "brief": "electro-pop" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 46.0,
     "summaryWindowSeconds": 60.0,
