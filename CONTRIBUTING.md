@@ -37,6 +37,11 @@ here as `pnpm --filter @vosjs/music <command>`. Each is one function in
 `packages/music/src/cli` that both call, so a new flag is written once, with
 its line in the command's `--help`.
 
+CI runs the fast tests and, in a job of its own, the render tests in the
+Chromium that Playwright pins. To render in that browser locally, run
+`pnpm --filter @vosjs/music exec playwright install chromium` once and set
+`VOS_MUSIC_BROWSER=chromium`.
+
 ## Changing how something sounds
 
 A piece that renders today must render the same tomorrow. A change to an
