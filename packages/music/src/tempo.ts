@@ -6,8 +6,10 @@
 //
 // Each cue offers the tempos at which it is itself a bar line (a whole number of bars before it). Every one of
 // those is then read against all the cues: a cue on the line after 8, 16, 24 bars is worth most (an arrangement
-// turns there), then 4, then 2, then any bar line, then a beat. The main cue counts three times. Between two
-// tempos that fit alike, the one nearer the tempo asked for wins.
+// turns there), then 4, then 2, then any bar line, then a beat. The main cue counts as much as all the others
+// together, and never less than three of them, and a tempo that puts it on a bar line comes before any that
+// leaves it on a beat: the biggest entry of a piece starts on a downbeat, however well the small cuts would sit
+// at another tempo. Between two tempos that fit alike, the one nearer the tempo asked for wins.
 //
 // Pure: numbers in, numbers out. It knows nothing of film or of the notation.
 
@@ -63,6 +65,7 @@ export interface TempoFit {
 }
 
 const CREDIT: Record<CueOn, number> = { seam8: 1, seam4: 0.9, seam2: 0.8, bar: 0.7, beat: 0.35, off: 0 }
+/** the least the main cue counts for, in cues; it counts for all the others together when they are more */
 const MAIN_WEIGHT = 3
 /** the share of the score that is how near the tempo is to the one asked for */
 const TEMPO_SHARE = 0.1
@@ -88,8 +91,9 @@ export function cueAt(cue: TempoCue, bar: number, beatsPerBar: number, tolerance
 /** How well a set of cues sits at one tempo, 0 to 1: what each landed on, less a little for landing wide of it. */
 function fitOf(cues: CueFit[], tolerance: number): number {
   let got = 0, all = 0
+  const main = Math.max(MAIN_WEIGHT, cues.length - 1)
   for (const c of cues) {
-    const w = c.main ? MAIN_WEIGHT : 1
+    const w = c.main ? main : 1
     all += w
     got += w * CREDIT[c.on] * (c.on === 'off' ? 0 : 1 - 0.5 * (Math.abs(c.off) / tolerance))
   }
@@ -136,7 +140,9 @@ export function fitTempo(opts: TempoFitOptions): TempoFit[] {
     const score = cues.length ? (1 - TEMPO_SHARE) * fitOf(read, tolerance) + TEMPO_SHARE * near : near
     return { bpm, cpm: r4(bpm / bpb), bar: r4(bar), beat: r4(bar / bpb), score: r4(score), cues: read }
   })
-  fits.sort((a, b) => b.score - a.score || Math.abs(a.bpm - prefer) - Math.abs(b.bpm - prefer) || a.bpm - b.bpm)
+  // the main cue on a bar line first, whatever the rest scores
+  const held = (f: TempoFit) => (f.cues.some((c) => c.main && c.beat === 1 && c.on !== 'off' && c.on !== 'beat') ? 1 : 0)
+  fits.sort((a, b) => held(b) - held(a) || b.score - a.score || Math.abs(a.bpm - prefer) - Math.abs(b.bpm - prefer) || a.bpm - b.bpm)
   return fits.slice(0, top)
 }
 

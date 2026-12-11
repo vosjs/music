@@ -34,6 +34,17 @@ describe('fitTempo', () => {
     expect(at120.score).toBeLessThan(fits[0].score)
   })
 
+  test('the main cue counts as much as all the others together', () => {
+    // twelve cuts every 2 s are bar lines at 120; the payoff at 31 s is one at 123.87 and at 116.13
+    const cuts = Array.from({ length: 12 }, (_, i) => ({ at: 2 * (i + 1), name: `cut${i + 1}` }))
+    const fits = fitTempo({ cues: [{ at: 31, name: 'payoff', main: true }, ...cuts], bpm: [100, 124], top: 9 })
+    const at120 = fits.find((f) => f.bpm === 120)!
+    // at 120 every cut is a line and the payoff is half a bar off one: it still does not win
+    expect(at120.cues[0].on).toBe('beat')
+    expect(fits[0].cues[0].on).not.toBe('beat')
+    expect(fits[0].cues[0].beat).toBe(1)
+  })
+
   test('a cue with no main one still draws a tempo', () => {
     const fits = fitTempo({ cues: [{ at: 8 }, { at: 16 }, { at: 24 }], bpm: [110, 130] })
     expect(fits[0].bpm).toBe(120)
