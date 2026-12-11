@@ -15,8 +15,16 @@ $: note("<c2 c2 eb2 f2>").s("sawtooth").lpf(600).release(0.2)
 $: chord("<Cm7 Fm7>").voicing().s("triangle").room(0.3)
 ```
 
-Status: early. The engine is being brought over from the research it was
-built in. Nothing is published to npm yet and the interfaces will move.
+```bash
+npm i @vosjs/music playwright
+npx vos-music sounds fetch ~/vos-music-sounds    # once, about 1.1 GB
+export VOS_MUSIC_SOUNDS=~/vos-music-sounds
+npx vos-music render piece.js 48 out.wav         # 48 seconds, as a mastered WAV
+```
+
+Status: early. The package is on npm from 0.1.0, and its interfaces will
+still move: before 1.0 a minor release may change one, and the
+[release notes](https://github.com/vosjs/music/releases) say which.
 
 ## What is here
 
@@ -28,12 +36,67 @@ built in. Nothing is published to npm yet and the interfaces will move.
 | `packages/music/src/sounds` | which file a sound name plays |
 | `packages/music/src/node` | rendering from Node through a headless browser |
 | `packages/music/src/checks` | checks of a piece's notes and of its arrangement, read from its events |
+| `packages/music/src/cli` | the `vos-music` command |
 | `packages/music/sounds` | the sound manifests, with a source and a licence per sound |
 
 ## Render a piece
 
-The sound files are not in git. Download them once (about 1.1 GB), then point
-`VOS_MUSIC_SOUNDS` at the folder:
+Install the package beside [Playwright](https://playwright.dev), which drives
+the browser a render runs in:
+
+```bash
+npm i @vosjs/music playwright
+```
+
+The sound files are in neither git nor the package. Download them once (about
+1.1 GB), then point `VOS_MUSIC_SOUNDS` at the folder:
+
+```bash
+npx vos-music sounds fetch ~/vos-music-sounds
+export VOS_MUSIC_SOUNDS=~/vos-music-sounds
+npx vos-music render piece.js 48 out.wav
+```
+
+`render` takes the piece, a length in seconds and where to write the WAV. It
+renders in the installed Google Chrome. With `--pinned` (or
+`VOS_MUSIC_BROWSER=chromium`) it renders in the Chromium build that
+`npx playwright install chromium` downloads, which is the same on every
+machine.
+
+| Command | What |
+| --- | --- |
+| `vos-music render <piece.js> <seconds> <out.wav>` | the piece as a mastered 24-bit WAV, with what made it written beside it |
+| `vos-music check <piece.js> <seconds>` | everything that can be measured about a piece without ears, in one report |
+| `vos-music cards` | the reference cards: the measured structure of CC0 tracks, to list, filter and open |
+| `vos-music reference fetch <slug>` | download a card's track (CC0 only) into a folder outside the repository, to read it bar by bar |
+| `vos-music sounds fetch <dir>`, `sounds verify` | download the sound files, or check an address that serves them |
+| `vos-music notes-check <piece.js> <seconds>` | the notes of a piece, checked from its events |
+| `vos-music arrangement-check <piece.js> <seconds>` | the arrangement of a piece beside its targets |
+| `vos-music clarity-check <piece.js> <seconds>` | how clear the mix is, measured from a render with its stems |
+
+`npx vos-music --help` lists them, and `npx vos-music <command> --help` says
+what one takes.
+
+### From code
+
+```js
+import { readFileSync, writeFileSync } from 'node:fs'
+import { encodeWav24 } from '@vosjs/music'
+import { renderPiece } from '@vosjs/music/node'
+
+const piece = readFileSync('piece.js', 'utf8')
+const { audio, sampleRate, master } = await renderPiece(piece, { seconds: 48 })
+writeFileSync('out.wav', encodeWav24(audio, sampleRate))
+console.log(`${master.lufs.toFixed(1)} LUFS, peak ${master.truePeak.toFixed(1)} dBTP`)
+```
+
+`@vosjs/music` is the notation (`evaluate`) and the end of the master chain,
+with no browser; `@vosjs/music/node` renders through Playwright.
+
+### In this repository
+
+A checkout runs the same commands from source, as
+`pnpm --filter @vosjs/music <command>`:
 
 ```bash
 pnpm install
@@ -51,13 +114,17 @@ changes: a changed sound is a new set version at its own address.
 
 - `sounds fetch <dir>` downloads the set and keeps a file only when it matches
   its hash. A run that stops resumes.
+- A request the host refuses (429), fails (5xx) or drops is asked again after
+  a wait that grows from 2 seconds. After six tries the file is named and the
+  run exits 1; run it again and it goes on from there.
 - `sounds verify` downloads every file and compares it with the list, keeping
   nothing. `--base <address>` checks a mirror the same way.
 - `--only <prefix>` narrows either to a folder (`drums/`).
 
 The sounds are CC0 or CC BY. `LICENSES.md` and `CREDITS.md`, fetched with them
-and kept in `packages/music/sounds/`, say where each came from and which need a credit; the manifests carry the
-same licence per sound, and a render writes down what it played.
+and kept in `packages/music/sounds/` (they come with the package too), say
+where each came from and which need a credit; the manifests carry the same
+licence per sound, and a render writes down what it played.
 
 ### Stems and clarity
 
@@ -69,8 +136,8 @@ ducks and compresses as it does in the mix. `stems.json` beside them says
 what each holds and which sound files are heard in it.
 
 ```bash
-pnpm --filter @vosjs/music render piece.js 48 out.wav --stems groups
-pnpm --filter @vosjs/music clarity-check piece.js 48 --genre upbeat
+npx vos-music render piece.js 48 out.wav --stems groups
+npx vos-music clarity-check piece.js 48 --genre upbeat
 ```
 
 `clarity-check` renders the piece with its stems and measures how clear the
@@ -104,8 +171,6 @@ When you need a guarantee, hold the render to a sound set with `--set`:
 
 A held render stops, naming the sound, at anything outside the set, a pack
 from outside included.
-
-The sound files are not in git. Hosting them is on the way.
 
 A piece's code is JavaScript and `evaluate` runs it. Render only code you
 would run yourself.

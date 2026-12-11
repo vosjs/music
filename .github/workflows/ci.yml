@@ -27,6 +27,67 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      # the notation and the pure maths; renders need the sound files and run locally (pnpm test:render)
+      # the notation and the pure maths; the renders are the render job's
       - run: pnpm test
       - run: pnpm build
+
+  # The render tests: every golden piece, the stems and the voice laws, rendered
+  # in a headless browser and held to their recorded numbers. A job of its own,
+  # so the fast job above answers as it did whatever happens here, and it is
+  # not one of the checks main requires.
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The sound files (about 1.1 GB) are not in git. They are kept in the
+      # Actions cache under the version of the set, which moves when any file
+      # does (packages/music/sounds/files.json), so a run downloads them only
+      # when the set changed or the cache was dropped.
+      - name: Name the sound set
+        id: sounds
+        run: |
+          echo "version=$(jq -er .version packages/music/sounds/files.json)" >> "$GITHUB_OUTPUT"
+          echo "VOS_MUSIC_SOUNDS=$HOME/vos-music-sounds" >> "$GITHUB_ENV"
+      - name: Restore the sound files
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.VOS_MUSIC_SOUNDS }}
+          key: vos-music-sounds-${{ steps.sounds.outputs.version }}
+      # Every file is held to its hash before it is kept, and a file that
+      # fails stops the job here, before anything is saved.
+      - name: Download the sound files
+        if: steps.restore.outputs.cache-hit != 'true'
+        run: pnpm --filter @vosjs/music sounds fetch "$VOS_MUSIC_SOUNDS"
+      # Saved now and not at the end of the job: a render test that fails must
+      # not cost the next run the download.
+      - name: Keep the sound files
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.VOS_MUSIC_SOUNDS }}
+          key: vos-music-sounds-${{ steps.sounds.outputs.version }}
+      # The Chromium build this version of Playwright pins, with the system
+      # libraries it needs: the same browser on every run of a commit.
+      - name: Install Chromium
+        run: pnpm --filter @vosjs/music exec playwright install --with-deps chromium
+      # A render test file skips itself when it finds no sounds directory, so
+      # the folder is looked at first: a run that rendered nothing must not
+      # pass.
+      - name: Render tests
+        run: |
+          test -d "$VOS_MUSIC_SOUNDS/drums" || { echo "::error::no sound files in $VOS_MUSIC_SOUNDS"; exit 1; }
+          pnpm test:render
+        env:
+          VOS_MUSIC_BROWSER: chromium

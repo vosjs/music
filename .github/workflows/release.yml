@@ -1,0 +1,183 @@
+# The release flow.
+#
+# Every push to main runs this workflow. With unreleased changesets on main, the
+# changesets action opens or refreshes the "Version Packages" pull request on the
+# changeset-release/main branch; merging that pull request runs this workflow
+# again, which finds no changesets left and publishes the bumped package to npm
+# through OIDC trusted publishing (id-token: write; there is no NPM_TOKEN and
+# there must never be one).
+#
+# The build and the publish are TWO JOBS, because the OIDC token is minted for
+# a job and every line of code that runs in that job can ask for it. The build
+# job holds a read-only token: it installs (with install scripts, for the one
+# package pnpm-workspace.yaml allows), builds and packs every dist into one
+# archive. The release job alone holds id-token: it installs with NO scripts at
+# all, unpacks the archive, and runs the changesets action, so nothing a
+# dependency ships ever executes beside the credential that publishes this
+# package.
+#
+# The Version Packages pull request is opened and refreshed with the workflow's
+# own GITHUB_TOKEN. GitHub does create the pull_request CI run for a pull
+# request that token opens or updates, but it HOLDS it: the run waits with no
+# jobs (conclusion action_required) until someone with write access approves
+# it, and until then the pull request has none of the check runs the main
+# ruleset requires (CI's `check`). Passing checks from any other run on the
+# same commit do not unblock it: the pull request reads the held pull_request
+# run.
+#
+# So once the pull request is in place, the release-pr-checks job finds that
+# held run for its head commit and approves it through the REST API, and CI
+# then runs as an ordinary pull_request run. The action force-pushes the branch
+# on every refresh, and every refresh comes from a run of this workflow, so
+# each new head is approved too. If the approval is refused, or no held run
+# shows up, the job says so in a comment on the pull request naming the one
+# manual step: press "Approve workflows to run" on it (an empty commit pushed
+# to the branch by a person starts the checks too).
+#
+# Every action is pinned to a commit, with its version beside it; Dependabot
+# moves the pins (.github/dependabot.yml).
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+# Nothing by default; each job names what it holds.
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Pack every dist
+        run: tar czf "$RUNNER_TEMP/dist.tgz" packages/*/dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist.tgz
+          retention-days: 1
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the Version Packages branch, the release's tag
+      pull-requests: write # the Version Packages pull request
+      id-token: write # npm trusted publishing and provenance (OIDC)
+    outputs:
+      # The number of the Version Packages pull request this run opened or
+      # refreshed; empty when there was nothing to version or the run
+      # published instead.
+      pr: ${{ steps.changesets.outputs.pullRequestNumber }}
+    steps:
+      # The checkout keeps its token: the changesets action pushes the
+      # Version Packages branch with it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: 'https://registry.npmjs.org'
+      # Trusted publishing (OIDC) needs npm 11.5.1 or later; the runner ships an
+      # older one. Pinned to a known-good release: npm@latest has resolved to a
+      # build whose bundled sigstore module was missing, which breaks
+      # provenance signing (npm/cli#9722).
+      - run: npm install -g npm@11.5.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}
+      - name: Unpack every dist
+        run: tar xzf "$RUNNER_TEMP/dist.tgz"
+      # No install script runs in the job that holds the publish credential.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Create release PR or publish
+        id: changesets
+        # v1 on purpose: v2 of the action wants Changesets CLI v3 and renames
+        # its inputs (publish-script, version-script); Dependabot is told to
+        # leave this one's major alone until the CLI moves with it.
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
+        with:
+          version: pnpm version-packages
+          # `changeset publish` over the dist the build job made: no rebuild here.
+          publish: pnpm release:publish
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # No NPM_TOKEN: auth comes from OIDC trusted publishing (id-token: write).
+          NPM_CONFIG_PROVENANCE: 'true'
+
+  # Approve the Version Packages pull request's held CI run (see the header).
+  # It holds actions: write to list and approve the run, and pull-requests:
+  # write to read the pull request's head and to comment when the approval does
+  # not go through.
+  release-pr-checks:
+    needs: release
+    if: needs.release.outputs.pr != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      pull-requests: write
+    steps:
+      - name: Approve the held CI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.release.outputs.pr }}
+        run: |
+          set -uo pipefail
+          repo="$GITHUB_REPOSITORY"
+          sha=$(gh api "repos/$repo/pulls/$PR" --jq .head.sha)
+          if [ -z "$sha" ]; then
+            echo "::error::Could not read the head of PR #$PR"
+            exit 1
+          fi
+          echo "Version Packages PR #$PR, head $sha"
+
+          # Says what went wrong as a warning on this run and as a comment on
+          # the PR, where the person about to merge it will see it.
+          note() {
+            echo "::warning::$1"
+            gh api "repos/$repo/issues/$PR/comments" --silent -f body="$1
+
+          Approve it with **Approve workflows to run** at the bottom of this pull request, or from the held CI run's own page. An empty commit pushed to \`changeset-release/main\` by a person starts the checks too. (Posted by [the release run]($GITHUB_SERVER_URL/$repo/actions/runs/$GITHUB_RUN_ID) for $sha.)"
+          }
+
+          # GitHub creates the pull_request run within seconds of the push that
+          # opened or refreshed the PR; wait up to five minutes for it.
+          for try in $(seq 1 30); do
+            runs=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$sha&per_page=20" \
+              --jq '.workflow_runs[] | "\(.id) \(.status) \(.conclusion)"' || true)
+            held=$(echo "$runs" | awk '$2 == "action_required" || $3 == "action_required" { print $1; exit }')
+            if [ -n "$held" ]; then
+              if out=$(gh api -X POST "repos/$repo/actions/runs/$held/approve" 2>&1); then
+                echo "Approved CI run $held; the required checks now run on the PR."
+                exit 0
+              fi
+              note "The release workflow could not approve the CI run held on this pull request (run $held: $out), so its required checks have not started."
+              exit 0
+            fi
+            if [ -n "$runs" ]; then
+              echo "CI already runs on $sha without waiting for approval:"
+              echo "$runs"
+              exit 0
+            fi
+            echo "No pull_request CI run for $sha yet (try $try of 30)"
+            sleep 10
+          done
+          note "The release workflow found no CI run for this pull request's head within five minutes, so its required checks may not have started."

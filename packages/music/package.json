@@ -10,8 +10,22 @@
     "url": "git+https://github.com/vosjs/music.git",
     "directory": "packages/music"
   },
+  "homepage": "https://github.com/vosjs/music#readme",
   "bugs": {
     "url": "https://github.com/vosjs/music/issues"
+  },
+  "keywords": [
+    "music",
+    "audio",
+    "web-audio",
+    "synthesizer",
+    "mini-notation",
+    "offline-render",
+    "wav",
+    "vos"
+  ],
+  "engines": {
+    "node": ">=20"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -50,9 +64,14 @@
     },
     "./reference/cards/*": "./reference/cards/*"
   },
+  "bin": {
+    "vos-music": "dist/cli.js"
+  },
   "files": [
     "dist",
-    "reference"
+    "reference",
+    "sounds/LICENSES.md",
+    "sounds/CREDITS.md"
   ],
   "scripts": {
     "build": "tsup",

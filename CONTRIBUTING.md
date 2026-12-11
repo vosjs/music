@@ -13,6 +13,7 @@ packages/music     @vosjs/music
   src/sounds         which file a sound name plays
   src/node           rendering from Node, through a headless browser
   src/checks         checks of a piece's notes, read from its events (pure, no audio)
+  src/cli            the vos-music command: one function per command
   sounds/            the manifests: every sound, its source and its licence
 ```
 
@@ -29,6 +30,17 @@ pnpm test:render     # renders: needs Chrome and the sounds directory
 A render needs the sound files, which are not in git. Download them once
 with `pnpm --filter @vosjs/music sounds fetch <dir>` (about 1.1 GB, each file
 held to its hash) and point `VOS_MUSIC_SOUNDS` at that folder.
+
+The commands the package installs as `vos-music` (`render`, `check`, `cards`,
+`sounds`, `notes-check`, `arrangement-check`, `clarity-check`) run from source
+here as `pnpm --filter @vosjs/music <command>`. Each is one function in
+`packages/music/src/cli` that both call, so a new flag is written once, with
+its line in the command's `--help`.
+
+CI runs the fast tests and, in a job of its own, the render tests in the
+Chromium that Playwright pins. To render in that browser locally, run
+`pnpm --filter @vosjs/music exec playwright install chromium` once and set
+`VOS_MUSIC_BROWSER=chromium`.
 
 ## Changing how something sounds
 
@@ -51,6 +63,21 @@ is not this repository's business.
 `packages/music/sounds/files.json` lists every sound file with its SHA-256,
 and a render checks the files it plays against it. After adding or replacing
 a file, run `pnpm --filter @vosjs/music exec tsx scripts/hash-sounds.ts`.
+
+## A changeset
+
+A change a user of the package will meet carries a changeset: a new control
+or sound, a fixed law, a changed command or flag. Run `pnpm changeset`, pick
+the bump (`patch` for a fix, `minor` for anything new or changed while the
+version is below 1.0) and write one or two sentences saying what the engine
+does now, as the changelog will print them. Commit the file it writes in
+`.changeset/` with the change. A test, a workflow or a refactor that nobody
+outside the repository meets needs none.
+
+Merged changesets gather in a "Version Packages" pull request that the
+release workflow keeps up to date. Merging it sets the version, writes
+`packages/music/CHANGELOG.md` and publishes `@vosjs/music` to npm from CI.
+Nobody publishes from a laptop, and there is no npm token to hold.
 
 ## A pull request
 
