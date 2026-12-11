@@ -5,4 +5,5 @@ export {
   type AcousticLayers, type HasFile, type License, type Origin, type SoundLicense, type SoundSet, type DrumKit, type DrumKitLane, type LayerInfo, type NamedSound, type SampleRef,
 } from './samples.ts'
 export { SOUNDS_VERSION, namedFiles, soundFile, soundFileCount, type SoundFile } from './files.ts'
+export { SOUNDS_HOST, SOUND_RECORDS, hostedSoundUrl, isSoundPath } from './hosted.ts'
 export { githubBases, isRemote, readPackMap, type Pack, type PackBank, type PackRequest } from './packs.ts'
