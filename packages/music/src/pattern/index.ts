@@ -9,7 +9,7 @@ export { library } from './library.ts'
 export { lead, line, approachNotes, parseChord, voiceLead, type LeadOptions, type ApproachOptions, type ChordInfo } from './compose.ts'
 export { wchoose, chooseCycles, randcat, wchooseCycles, wrandcat, squeeze } from './variation.ts'
 export { Lane, Mixer, ramp, resolveLanes, sampleNumber, shapeProgress, CONTROL_DT, type Automation } from './automation.ts'
-export { evaluate, queryEvents, transpile, type Piece, type PatternEvent } from './evaluate.ts'
+export { evaluate, queryEvents, transpile, type PartInfo, type Piece, type PatternEvent } from './evaluate.ts'
 export { randAt, perlinAt, setRandomShift } from './random.ts'
 export { noteToMidi, midiToFlatName, scaleNote, voiceChord, unknownChords } from './theory.ts'
 

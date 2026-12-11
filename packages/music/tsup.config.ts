@@ -11,6 +11,7 @@ export default defineConfig([
       'sounds/index': 'src/sounds/index.ts',
       'node/index': 'src/node/index.ts',
       'checks/index': 'src/checks/index.ts',
+      'reference/index': 'src/reference/cards.ts',
     },
     format: ['esm'],
     dts: true,

@@ -19,7 +19,15 @@ export type Piece = {
   automation(seconds: number): Automation | undefined
   /** the sound packs the piece loads with samples(), in order */
   packs: PackRequest[]
+  /** what each of `parts` was written as: its line, and the name a `// part: name` comment gives it */
+  partInfo: PartInfo[]
+  /** for each event of `events(seconds)`, in the same order, the index of the part it came from */
+  eventParts(seconds: number): number[]
 }
+
+/** where a part (a `$:` statement) is in the code. `label` is the name a `// part: name` comment gives it, on
+ *  the `$:` line or in the comment lines just above it; the same label on several parts makes them one element. */
+export type PartInfo = { line: number; label?: string }
 
 /** what samples() was called with: a pack by address, or a map of sound names written in the piece */
 export type PackRequest = { from: string } | { map: Record<string, unknown>; base?: string }
@@ -28,8 +36,27 @@ type Edit = { start: number; end: number; text: string }
 
 /** Rewrites the source; exported for tests. */
 export function transpile(code: string): string {
-  const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true }) as any
+  return rewrite(code, false).code
+}
+
+/** The rewrite, and the `$:` statements in the order they are written. With `tag`, a part registers with the
+ *  number of its statement, so the piece can say which statement a part came from. */
+function rewrite(code: string, tag: boolean): { code: string; statements: PartInfo[] } {
+  const comments: acorn.Comment[] = []
+  const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true, locations: true, onComment: comments }) as any
   const edits: Edit[] = []
+  const statements: PartInfo[] = []
+  const lines = code.split('\n')
+  const labelOf = (line: number): string | undefined => {
+    const own = comments.find((c) => c.loc!.start.line === line && /part:\s*\S/.test(c.value))
+    if (own) return /part:\s*(.+)$/.exec(own.value)![1].trim()
+    for (let l = line - 1; l >= 1; l--) {
+      if (!/^\s*\/\//.test(lines[l - 1])) break
+      const m = /\/\/\s*part:\s*(.+)$/.exec(lines[l - 1])
+      if (m) return m[1].trim()
+    }
+    return undefined
+  }
   // `plain`: inside samples(...), where a string is an address or a file name and never a pattern
   const visit = (node: any, parent: any, key: string, plain = false) => {
     if (!node || typeof node.type !== 'string') return
@@ -37,7 +64,13 @@ export function transpile(code: string): string {
     if (node.type === 'LabeledStatement' && (node.label.name === '$' || node.label.name === '_$') && node.body.type === 'ExpressionStatement') {
       const fn = node.label.name === '$' ? '__part' : '__mute'
       edits.push({ start: node.start, end: node.body.expression.start, text: `${fn}(` })
-      edits.push({ start: node.body.expression.end, end: node.body.expression.end, text: ')' })
+      let close = ')'
+      if (node.label.name === '$') {
+        if (tag) close = `, ${statements.length})`
+        const line = node.loc.start.line
+        statements.push({ line, label: labelOf(line) })
+      }
+      edits.push({ start: node.body.expression.end, end: node.body.expression.end, text: close })
     }
     if (node.type === 'Literal' && typeof node.value === 'string' && node.raw?.startsWith('"')) {
       const isKey = parent?.type === 'Property' && key === 'key' && !parent.computed
@@ -48,7 +81,7 @@ export function transpile(code: string): string {
       edits.push({ start: node.start, end: node.end, text: `__mini(${JSON.stringify(node.quasis[0].value.cooked)})` })
     }
     for (const k of Object.keys(node)) {
-      if (k === 'type' || k === 'start' || k === 'end') continue
+      if (k === 'type' || k === 'start' || k === 'end' || k === 'loc') continue
       const v = node[k]
       if (Array.isArray(v)) v.forEach((c) => visit(c, node, k, plain))
       else if (v && typeof v === 'object' && typeof v.type === 'string') visit(v, node, k, plain)
@@ -58,12 +91,14 @@ export function transpile(code: string): string {
   edits.sort((a, b) => b.start - a.start || b.end - a.end)
   let out = code
   for (const e of edits) out = out.slice(0, e.start) + e.text + out.slice(e.end)
-  return out
+  return { code: out, statements }
 }
 
 /** Runs a piece and returns its tempo, parts and an event query. */
 export function evaluate(code: string): Piece {
   const parts: Pattern[] = []
+  /** per part, the number of the `$:` statement that registered it */
+  const written: number[] = []
   let cps = 0.5
   const mixer = new Mixer()
   const packs: PackRequest[] = []
@@ -90,17 +125,19 @@ export function evaluate(code: string): Piece {
     },
     hush: () => {
       parts.length = 0
+      written.length = 0
     },
-    __part: (p: any) => {
+    __part: (p: any, statement: number) => {
       const pat = reify(p)
       parts.push(pat)
+      written.push(statement)
       return pat
     },
     __mute: (p: any) => p,
     __mini: (s: string) => library.mini(s),
   }
   const names = Object.keys(scope).filter((k) => /^[A-Za-z_$][\w$]*$/.test(k))
-  const body = transpile(code)
+  const { code: body, statements } = rewrite(code, true)
   // library names are parameters of the outer function, the piece runs in an inner function so its
   // own top-level consts may shadow them
   const factory = new Function(...names, `return function () {\n${body}\n}`)
@@ -110,17 +147,24 @@ export function evaluate(code: string): Piece {
     parts,
     packs,
     events: (seconds: number) => queryEvents(parts, cps, seconds),
+    partInfo: written.map((i) => ({ ...statements[i] })),
+    eventParts: (seconds: number) => queryTagged(parts, cps, seconds).map((e) => e.part),
     automation: (seconds: number) => (mixer.empty ? undefined : mixer.automation(seconds, cps, library.mini)),
   }
 }
 
 /** Events with onsets in [0, seconds): t and dur in seconds; dur includes `clip` (legato). */
 export function queryEvents(parts: Pattern[], cps: number, seconds: number): PatternEvent[] {
+  return queryTagged(parts, cps, seconds).map(({ t, dur, value }) => ({ t, dur, value }))
+}
+
+/** queryEvents, each event with the index of the part it came from */
+function queryTagged(parts: Pattern[], cps: number, seconds: number): (PatternEvent & { part: number })[] {
   setCps(cps)
   const end: Fraction = F(seconds).mul(F(cps))
-  const out: (PatternEvent & { k: number })[] = []
+  const out: (PatternEvent & { k: number; part: number })[] = []
   let k = 0
-  for (const p of parts) {
+  for (const [part, p] of parts.entries()) {
     for (const h of p.queryArc(0, end)) {
       if (!h.whole || !h.hasOnset()) continue
       if (h.whole.begin.lt(F(0)) || h.whole.begin.gte(end)) continue
@@ -129,9 +173,9 @@ export function queryEvents(parts: Pattern[], cps: number, seconds: number): Pat
       const t = h.whole.begin.valueOf() / cps
       const whole = h.whole.end.sub(h.whole.begin).valueOf()
       const dur = (whole / cps) * clip
-      out.push({ t, dur, value: resolveLanes(v, dur, cps, whole), k: k++ })
+      out.push({ t, dur, value: resolveLanes(v, dur, cps, whole), k: k++, part })
     }
   }
   out.sort((a, b) => a.t - b.t || a.k - b.k)
-  return out.map(({ t, dur, value }) => ({ t, dur, value }))
+  return out
 }

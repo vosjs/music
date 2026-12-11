@@ -43,10 +43,16 @@
     "./checks": {
       "types": "./dist/checks/index.d.ts",
       "import": "./dist/checks/index.js"
-    }
+    },
+    "./reference": {
+      "types": "./dist/reference/index.d.ts",
+      "import": "./dist/reference/index.js"
+    },
+    "./reference/cards/*": "./reference/cards/*"
   },
   "files": [
-    "dist"
+    "dist",
+    "reference"
   ],
   "scripts": {
     "build": "tsup",
@@ -54,7 +60,11 @@
     "test": "vitest run",
     "test:render": "vitest run --config vitest.render.config.ts",
     "render": "tsx scripts/render.ts",
-    "notes-check": "tsx scripts/notes-check.ts"
+    "notes-check": "tsx scripts/notes-check.ts",
+    "arrangement-check": "tsx scripts/arrangement-check.ts",
+    "check": "tsx scripts/check.ts",
+    "cards": "tsx scripts/cards.ts",
+    "clarity-check": "tsx scripts/clarity-check.ts"
   },
   "dependencies": {
     "acorn": "^8.15.0"

@@ -6,11 +6,13 @@
 // --parts names a role for a part where the checker guesses wrong: lead=pluck,ignore=pad+riser.
 // Exits 0 whatever the checks say: the report is for reading.
 import { readFileSync } from 'node:fs'
+import { fromCaller } from './caller.ts'
 import { checkNotes, formatNotesReport, type PartRole } from '../src/checks/index.ts'
 
 const args = process.argv.slice(2)
 const opt = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined }
-const [file, sec] = args.filter((a, i) => !a.startsWith('--') && !['--parts', '--chords', '--style'].includes(args[i - 1]))
+const [fileArg, sec] = args.filter((a, i) => !a.startsWith('--') && !['--parts', '--chords', '--style'].includes(args[i - 1]))
+const file = fileArg && fromCaller(fileArg)
 if (!file || !sec) {
   console.error('usage: tsx scripts/notes-check.ts <piece.js> <seconds> [--parts role=label,...] [--chords "Am F C G"] [--style groove|ambient] [--md] [--json]')
   process.exit(2)
