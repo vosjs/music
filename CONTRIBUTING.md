@@ -12,6 +12,7 @@ packages/music     @vosjs/music
   src/master         loudness, the limiter, the WAV writer (pure)
   src/sounds         which file a sound name plays
   src/node           rendering from Node, through a headless browser
+  src/checks         checks of a piece's notes, read from its events (pure, no audio)
   sounds/            the manifests: every sound, its source and its licence
 ```
 

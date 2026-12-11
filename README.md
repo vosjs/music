@@ -27,6 +27,7 @@ built in. Nothing is published to npm yet and the interfaces will move.
 | `packages/music/src/master` | loudness, limiter, WAV |
 | `packages/music/src/sounds` | which file a sound name plays |
 | `packages/music/src/node` | rendering from Node through a headless browser |
+| `packages/music/src/checks` | checks of a piece's notes, read from its events |
 | `packages/music/sounds` | the sound manifests, with a source and a licence per sound |
 
 ## Render a piece

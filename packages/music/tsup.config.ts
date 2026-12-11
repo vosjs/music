@@ -10,6 +10,7 @@ export default defineConfig([
       'master/index': 'src/master/index.ts',
       'sounds/index': 'src/sounds/index.ts',
       'node/index': 'src/node/index.ts',
+      'checks/index': 'src/checks/index.ts',
     },
     format: ['esm'],
     dts: true,
