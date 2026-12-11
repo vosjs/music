@@ -1,4 +1,4 @@
-// Engine-extension controls on the pattern side (docs/engine-extensions.md): lanes, ramps, mix/master,
+// Engine-extension controls on the pattern side: lanes, ramps, mix/master,
 // rendered-edit lists, and the new controls passing through as plain controls.
 import assert from 'node:assert/strict'
 import { test } from 'vitest'

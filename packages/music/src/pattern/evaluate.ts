@@ -15,7 +15,7 @@ export type Piece = {
   parts: Pattern[]
   /** Events with onsets in [0, seconds), sorted by time. */
   events(seconds: number): PatternEvent[]
-  /** bus / master settings from mix() and master(), sampled at control rate (accord extension) */
+  /** bus / master settings from mix() and master(), sampled at control rate (this engine's extension) */
   automation(seconds: number): Automation | undefined
   /** the sound packs the piece loads with samples(), in order */
   packs: PackRequest[]

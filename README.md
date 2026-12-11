@@ -55,8 +55,8 @@ changes: a changed sound is a new set version at its own address.
   nothing. `--base <address>` checks a mirror the same way.
 - `--only <prefix>` narrows either to a folder (`drums/`).
 
-The sounds are CC0 or CC BY. `LICENSES.md` and `racks/CREDITS.md`, fetched with
-them, say where each came from and which need a credit; the manifests carry the
+The sounds are CC0 or CC BY. `LICENSES.md` and `CREDITS.md`, fetched with them
+and kept in `packages/music/sounds/`, say where each came from and which need a credit; the manifests carry the
 same licence per sound, and a render writes down what it played.
 
 ### Stems and clarity

@@ -39,7 +39,7 @@ const licenseOf = (value: Record<string, any>) => map.resolve(value)?.license
 
 test('a name answers with the licence of the sound that plays it', () => {
   expect(licenseOf({ s: 'bd', bank: 'RolandTR909' })).toBe('CC0 1.0')
-  expect(map.resolve({ s: 'bd', bank: 'RolandTR909' })?.sound).toBe('accord909')
+  expect(map.resolve({ s: 'bd', bank: 'RolandTR909' })?.sound).toBe('vos909')
   expect(licenseOf({ s: 'piano', note: 'c4' })).toBe('CC0 1.0')
   expect(licenseOf({ s: 'timpani' })).toBe('CC0 1.0')
   expect(licenseOf({ s: 'rhodes', note: 'c4' })).toBe('CC BY 4.0')

@@ -119,7 +119,7 @@ const strHighPat = arrange([20, silence], [3, strHigh], [1, strHighEnd])
 // part: kick
 $: kickL.s("kit_kick").veltone(0.3).decay(0.3).hpf(35).lpf(6000).gain(0.58).orbit(1)
 // part: kick
-$: kickL.s("bd").bank("accordclean").hpf(40).lpf(3000).gain(0.34).orbit(1)
+$: kickL.s("bd").bank("vosclean").hpf(40).lpf(3000).gain(0.34).orbit(1)
 // part: snare
 $: snL.s("kit_snare").veltone(0.6).decay(0.22).hpf(160).peak(240).peakdb(-4).peakq(1.3).gain(0.66).pan(0.47).orbit(1)
 // part: snare
@@ -174,7 +174,7 @@ $: strings(strHighPat, 0.64, 0.6)
 
 // ---------------------------------------------------------------- mix
 // a light kick sidechain on the bass and the strings (silent trigger on its own bus)
-const duckTrig = (o, d) => kickL.s("bd").bank("accordclean").gain(0).duck(o).duckdepth(d).duckonset(0.004).duckattack(0.1).orbit(9)
+const duckTrig = (o, d) => kickL.s("bd").bank("vosclean").gain(0).duck(o).duckdepth(d).duckonset(0.004).duckattack(0.1).orbit(9)
 $: duckTrig(2, 0.12)
 $: duckTrig(7, 0.08)
 mix(1, { comp: -18, ratio: 2.5, compattack: 0.008, comprelease: 0.1, knee: 6 })

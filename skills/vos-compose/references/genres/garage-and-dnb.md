@@ -10,7 +10,7 @@ Bars for 30 / 45 / 60 s name the bar whose downbeat is the final hit, with about
 | Genre | Tempo | Bar; bars for 30 / 45 / 60 s | Swing | Kit | Bass | Harmony | Hook |
 |---|---|---|---|---|---|---|---|
 | Future garage | 130 to 138 | 1.78 s at 135; 16 / 25 / 33 | hats, rims, ghost snares and the hook, `swingBy(0.2, 8)` to `swingBy(0.28, 8)`; kick and backbeat straight | `.bank("RolandTR909")` kick in layers, snare plus clap, rim from `.bank("RolandTR808")` | sine sub on the roots, struck with the kick; the next root arrives an 8th early with a scoop | 4 chords, 1 bar each, three of four voices held through the loop | yes: a chopped voice cell of 2 to 4 notes, mostly rest |
-| UK garage (2-step) | 128 to 134 | 1.82 s at 132; 16 / 24 / 32 | everything except the kick and the backbeat, `swingBy(0.28, 8)` to `swingBy(0.36, 8)` | `.bank("RolandTR909")` kick tuned up with `speed(1.12)`, three clap layers, hats from `.bank("accordclean")`, two rims | organ bass over a sine sub, octave pops on the swung 16ths, glides | 2 to 4 chords as short swung stabs; a one-chord vamp works only under a strong riff | yes, and the cue depends on it: a 2-bar riff with a call and an answer |
+| UK garage (2-step) | 128 to 134 | 1.82 s at 132; 16 / 24 / 32 | everything except the kick and the backbeat, `swingBy(0.28, 8)` to `swingBy(0.36, 8)` | `.bank("RolandTR909")` kick tuned up with `speed(1.12)`, three clap layers, hats from `.bank("vosclean")`, two rims | organ bass over a sine sub, octave pops on the swung 16ths, glides | 2 to 4 chords as short swung stabs; a one-chord vamp works only under a strong riff | yes, and the cue depends on it: a 2-bar riff with a call and an answer |
 | Liquid drum and bass | 170 to 176 | 1.38 s at 174; 21 / 32 / 42 | none; the feel comes from ghost snares and a break layer | `.bank("RolandTR909")` kick in layers, snare plus clap plus a noise body, `breaks165` under it, ride later | sine sub plus a filtered saw an octave up; 3 + 3 + 2 eighths, or a held root struck again on the "and" of 3 | 1 chord a bar, a 4-bar phrase played twice, the second ending on a major V | optional: the keys carry the tune; a pluck phrase from the second drop on |
 
 ## Drums
@@ -31,7 +31,7 @@ $: s("<[bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd bd ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~]>
   .speed(1.12).velocity("<[1@10 .9@6] [1 .7 .88@14]>").orbit(1)
 $: s("~ cp ~ cp").bank("RolandTR909").early(0.0022).hpf(300).gain(0.4).orbit(1)
 $: s("~ cp ~ cp").bank("RolandTR808").late(0.005).hpf(1200).gain(0.28).pan(0.85).orbit(1)
-$: sw(s("<[~ hh hh hh]*4 [~ ~ ~ hh ~ ~ hh hh ~ ~ hh hh ~ ~ ~ hh]>")).bank("accordclean").velocity("[0 .32 .55 .9]*4")
+$: sw(s("<[~ hh hh hh]*4 [~ ~ ~ hh ~ ~ hh hh ~ ~ hh hh ~ ~ ~ hh]>")).bank("vosclean").velocity("[0 .32 .55 .9]*4")
   .cut(1).hpf(3000).gain(0.5).pan("[0.3 0.72 0.42 0.62]*4").orbit(1)
 $: sw(s("<[~@7 rim ~ rim ~@6] [~@3 rim ~@10 rim ~]>")).bank("RolandTR808").speed("<1 1.12>").hpf(400).gain(0.3).pan("<0.3 0.72>").orbit(1)
 $: sw(s("<[~@7 sd ~@7 sd] [~@9 sd ~@6]>")).bank("RolandTR909").velocity(0.3).hpf(300).lpf(4000).gain(0.22).orbit(1)   // ghosts

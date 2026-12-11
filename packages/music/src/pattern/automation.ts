@@ -1,4 +1,4 @@
-// Accord's own extensions (not Strudel): continuous automation.
+// This engine's own extensions (not Strudel's): continuous automation.
 //
 // 1. Lanes: a control value that moves while a note sounds.
 //    - `sig.cont()`: the value follows `sig` (any pattern or signal) on the pattern's own timeline,
@@ -9,7 +9,7 @@
 //    resolves them into `{ lane: number[], dt }` (values every `dt` seconds from the onset).
 // 2. Mix automation: `mix(orbit, params)` and `master(params)` declare bus / master processing whose
 //    parameters may be numbers, mini-notation strings or patterns; `automation(seconds)` samples them at
-//    control rate on the piece's timeline (see docs/engine-extensions.md).
+//    control rate on the piece's timeline.
 
 import { F } from './fraction.ts'
 import { Pattern, isPattern, pure, reify } from './pattern.ts'

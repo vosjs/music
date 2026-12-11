@@ -21,7 +21,7 @@ for (const name of [
   // variation.ts
   'arp', 'arpWith', 'chunk', 'chunkBack', 'fastChunk', 'when', 'someCyclesBy', 'someCycles', 'linger', 'zoom',
   'ribbon', 'rib', 'brak', 'pick', 'pickmod', 'pickOut', 'pickmodOut', 'inhabit', 'inhabitmod',
-  // compose.ts (accord)
+  // compose.ts (this engine's own)
   'approach',
 ]) {
   methodFns[name] = (...args: any[]) => {
@@ -72,7 +72,7 @@ export const library: Record<string, any> = {
   saw, saw2, isaw, isaw2, sine, sine2, cosine, cosine2, tri, tri2, square, square2,
   rand, rand2, perlin, irand, choose,
   wchoose, chooseCycles, randcat, wchooseCycles, wrandcat, squeeze,
-  // accord composition helpers (compose.ts)
+  // composition helpers (compose.ts)
   lead, line, approachNotes, parseChord,
   ramp,
   euclid: (k: any, n: any, pat: any) => reify(pat).struct(euclidPattern(k, n, 0)),

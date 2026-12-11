@@ -87,7 +87,7 @@ licences and how to play each are in `sounds.md`. A name the engine does not kno
 as missing and fails.
 
 A drum-machine bank that is misspelt is not an error: it plays the clean kit. Check the spelling: `RolandTR909`,
-`RolandTR808`, `LinnDrum`, `accordclean`.
+`RolandTR808`, `LinnDrum`, `vosclean`.
 
 ## Chords and voice leading
 

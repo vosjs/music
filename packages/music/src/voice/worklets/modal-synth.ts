@@ -1,7 +1,6 @@
 // `modal`: struck bars, tines and bells as a bank of damped resonators (modal synthesis), one AudioWorklet
 // processor per note. s("modal:marimba") (also vibraphone, xylophone, glockenspiel, kalimba, bell); ship sample
-// set only (registered through the engine's source-model hook; see docs/synth-engine-notes.md, "Acoustic
-// instruments", and docs/engine-extensions.md for the controls).
+// set only (registered through the engine's source-model hook).
 //
 // Per note: every mode k is a two-pole resonator at ratio_k x f0 with its own T60 (a power law in the mode's
 // absolute frequency, fitted per preset to VCSL CC0 recordings by scripts/acoustic-check.ts) and its own gain.
@@ -47,7 +46,7 @@ type MO = Partial<Pick<ModeSpec, 'lo' | 'loP' | 'rt' | 'gs' | 'gRef'>>
 const M = (r: number, g: number, t: number, fRef: number, p: number, o: MO = {}): ModeSpec => ({ r, g, t, fRef, p, ...o })
 
 // Fitted to VCSL (CC0) recordings measured by `scripts/acoustic-check.ts ref`: per-partial ratio, T60 and level at
-// 5-11 pitches at the loud layer (docs/synth-engine-notes.md, "Acoustic instruments").
+// 5-11 pitches at the loud layer.
 export const MODAL_PRESETS: Record<string, ModalPreset> = {
   // VCSL marimba: f1 T60 8.6 s at 130 Hz falling as 1/f (0.6 s at C7), shorter below C3; 4.0x mode (3.67x at G5)
   // T60 3.6 s at 349 Hz, slope 1.3, rising from -8 to -1 dB re f1 (C3-C5) at the hit; 10.1x mode ~0.5 s, 12 dB
@@ -259,7 +258,7 @@ export function modalModule(scope: { sampleRate: number; AudioWorkletProcessor?:
         return !this.done
       }
     }
-    scope.registerProcessor('accord-modal', ModalProcessor)
+    scope.registerProcessor('vos-modal', ModalProcessor)
   }
   return { ModalCore }
 }
@@ -271,7 +270,7 @@ registerSourceModel('modal', {
   ring: (spec) => modalNote(spec.v, spec.freq, spec.velocity, spec.sampleRate, 1).ring,
   build(ctx, spec: SourceModelSpec) {
     const note = modalNote(spec.v, spec.freq, spec.velocity, spec.sampleRate, spec.seed)
-    const node = new AudioWorkletNode(ctx, 'accord-modal', {
+    const node = new AudioWorkletNode(ctx, 'vos-modal', {
       numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1],
       processorOptions: { note, gain: modalPreset(spec.v).gain, t0: spec.t0, stopAt: spec.stopAt },
     })

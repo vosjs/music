@@ -1,6 +1,6 @@
 // Control-name normalisation and envelope defaults for the voice engine. Pure functions, shared by the
 // browser engine and the node-side tools. Behaviour was matched to Strudel by black-box measurement
-// (scripts/voice-calibrate.ts); see docs/engine-voice-notes.md.
+//.
 
 /** aliases Strudel accepts for the same control (the exported event list mostly uses the right-hand names) */
 const ALIASES: Record<string, string> = {
@@ -10,7 +10,7 @@ const ALIASES: Record<string, string> = {
   dt: 'delaytime', delayt: 'delaytime', dfb: 'delayfeedback', delayfb: 'delayfeedback', sz: 'roomsize', size: 'roomsize',
   rsize: 'roomsize', duck: 'duckorbit', o: 'orbit', patt: 'pattack', pdec: 'pdecay', prel: 'prelease', dist: 'distort',
   legato: 'clip', vibrato: 'vib', v: 'vib', vmod: 'vibmod',
-  // accord voice core (docs/engine-extensions.md section 9): names proposed by the research notes
+  // voice core
   lpkt: 'lpkey', keytrack: 'lpkey', hpkt: 'hpkey', dkt: 'envkey', velcutoff: 'lpvel',
 }
 
@@ -74,11 +74,11 @@ export function noteToMidi(n: string | number): number {
 export const midiToHz = (m: number) => 440 * 2 ** ((m - 69) / 12)
 
 // ------------------------------------------------------------------------------------------------
-// accord voice core (synth oscillators only): how a voice behaves beyond Strudel's law. With the Strudel
+// voice core (synth oscillators only): how a voice behaves beyond Strudel's law. With the plain
 // voicing (test sample sets, calibration) every default is off and only controls the piece sets apply; with
-// the accord voicing (ship set) the defaults below apply unless the piece sets the control.
+// the vos voicing (ship set) the defaults below apply unless the piece sets the control.
 
-export type VoicingName = 'accord' | 'strudel'
+export type VoicingName = 'vos' | 'plain'
 export interface Voicing {
   /** analog tolerance + drift + free-running phase, 0 = off, 1 = the dsp-core.md A2 targets */
   analog: number
@@ -100,19 +100,19 @@ export interface Voicing {
   /** VCA saturation after the amplitude stage, 0..1 */
   vcasat: number
 }
-/** ship-set (accord voicing) defaults for synth oscillators */
-export const ACCORD_VOICING = { analog: 1, lpkey: 0.3, hpkey: 0, envkey: 0, lpvel: 0.5, lpenvvel: 0.5, attvel: 0, vcasat: 0.15 }
+/** ship-set (vos voicing) defaults for synth oscillators */
+export const VOS_VOICING = { analog: 1, lpkey: 0.3, hpkey: 0, envkey: 0, lpvel: 0.5, lpenvvel: 0.5, attvel: 0, vcasat: 0.15 }
 
 export function voicing(v: Record<string, any>, name: VoicingName): Voicing {
-  const acc = name === 'accord'
-  const n = (k: keyof typeof ACCORD_VOICING) => (has(v, k) ? Number(v[k]) : acc ? ACCORD_VOICING[k] : 0)
+  const acc = name === 'vos'
+  const n = (k: keyof typeof VOS_VOICING) => (has(v, k) ? Number(v[k]) : acc ? VOS_VOICING[k] : 0)
   const analog = Math.max(0, n('analog'))
   const ec = has(v, 'envcurve') ? String(v.envcurve) : acc ? 'rc' : 'linear'
   return {
     analog, phase: has(v, 'oscphase') ? ((Number(v.oscphase) % 1) + 1) % 1 : undefined, rc: ec === 'rc',
     lpkey: n('lpkey'), hpkey: n('hpkey'), envkey: n('envkey'), lpvel: n('lpvel'), lpenvvel: n('lpenvvel'), attvel: n('attvel'),
-    // the VCA warmth of the accord voicing is part of `analog` unless set
-    vcasat: has(v, 'vcasat') ? Number(v.vcasat) : acc ? ACCORD_VOICING.vcasat * Math.min(1, analog) : 0,
+    // the VCA warmth of the vos voicing is part of `analog` unless set
+    vcasat: has(v, 'vcasat') ? Number(v.vcasat) : acc ? VOS_VOICING.vcasat * Math.min(1, analog) : 0,
   }
 }
 

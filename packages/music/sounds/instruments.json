@@ -1,5 +1,5 @@
 {
-  "$comment": "The whitelist the LLM may use. kind=synth renders with Tone.js voices (always available). kind=sampler/kit/texture with samples needs files under library/samples (pnpm fetch-samples); instruments whose files are missing are hidden from the LLM. 'trim' is gain staging in dB, set by `pnpm calibrate --write`. 'fx' are fixed insert effects: drift (slow pitch wobble), saturate (soft tape-style clipping), chorus, tremolo, width.",
+  "$comment": "The basic instruments: the sampled ones name their files, their source and their licence. 'trim' is gain staging in dB.",
   "instruments": [
     {
       "id": "kit.electronic",
@@ -22,7 +22,7 @@
         "crash": "kit/crash.wav"
       },
       "license": "CC0 1.0",
-      "credit": "Sonic Pi samples — https://github.com/sonic-pi-net/sonic-pi/blob/dev/etc/samples/README.md; VSCO-2-CE (Versilian Studios Chamber Orchestra 2, Community Edition) — https://github.com/sgossner/VSCO-2-CE"
+      "credit": "Sonic Pi samples, https://github.com/sonic-pi-net/sonic-pi/blob/dev/etc/samples/README.md; VSCO-2-CE (Versilian Studios Chamber Orchestra 2, Community Edition), https://github.com/sgossner/VSCO-2-CE"
     },
     {
       "id": "kit.acoustic",
@@ -44,7 +44,7 @@
         "crash": "kit-acoustic/crash.wav"
       },
       "license": "CC0 1.0",
-      "credit": "Sonic Pi samples — https://github.com/sonic-pi-net/sonic-pi/blob/dev/etc/samples/README.md; VSCO-2-CE (Versilian Studios Chamber Orchestra 2, Community Edition) — https://github.com/sgossner/VSCO-2-CE"
+      "credit": "Sonic Pi samples, https://github.com/sonic-pi-net/sonic-pi/blob/dev/etc/samples/README.md; VSCO-2-CE (Versilian Studios Chamber Orchestra 2, Community Edition), https://github.com/sgossner/VSCO-2-CE"
     },
     {
       "id": "kit.synth",
@@ -159,7 +159,7 @@
         "G6": "piano/G6.wav"
       },
       "license": "CC0 1.0",
-      "credit": "VSCO-2-CE (Versilian Studios Chamber Orchestra 2, Community Edition) — https://github.com/sgossner/VSCO-2-CE"
+      "credit": "VSCO-2-CE (Versilian Studios Chamber Orchestra 2, Community Edition), https://github.com/sgossner/VSCO-2-CE"
     },
     {
       "id": "strings.ensemble",
@@ -192,7 +192,7 @@
         "D6": "strings/D6.wav"
       },
       "license": "CC0 1.0",
-      "credit": "VSCO-2-CE (Versilian Studios Chamber Orchestra 2, Community Edition) — https://github.com/sgossner/VSCO-2-CE"
+      "credit": "VSCO-2-CE (Versilian Studios Chamber Orchestra 2, Community Edition), https://github.com/sgossner/VSCO-2-CE"
     },
     {
       "id": "harp",
@@ -222,7 +222,7 @@
         "D6": "harp/D6.wav"
       },
       "license": "CC0 1.0",
-      "credit": "VSCO-2-CE (Versilian Studios Chamber Orchestra 2, Community Edition) — https://github.com/sgossner/VSCO-2-CE"
+      "credit": "VSCO-2-CE (Versilian Studios Chamber Orchestra 2, Community Edition), https://github.com/sgossner/VSCO-2-CE"
     },
     {
       "id": "glock",
@@ -243,7 +243,7 @@
         "C8": "glock/C8.wav"
       },
       "license": "CC0 1.0",
-      "credit": "VSCO-2-CE (Versilian Studios Chamber Orchestra 2, Community Edition) — https://github.com/sgossner/VSCO-2-CE"
+      "credit": "VSCO-2-CE (Versilian Studios Chamber Orchestra 2, Community Edition), https://github.com/sgossner/VSCO-2-CE"
     },
     {
       "id": "keys.ep",
@@ -506,7 +506,7 @@
         "loop": "fx/vinyl.wav"
       },
       "license": "CC0 1.0",
-      "credit": "Sonic Pi samples — https://github.com/sonic-pi-net/sonic-pi/blob/dev/etc/samples/README.md"
+      "credit": "Sonic Pi samples, https://github.com/sonic-pi-net/sonic-pi/blob/dev/etc/samples/README.md"
     },
     {
       "id": "pad.supersaw",

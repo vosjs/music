@@ -193,7 +193,7 @@ $: leadSyn(line(leadEv.filter((e) => !isThrow(e)), { bars: NB }), 0.03)
 // part: lead
 $: leadSyn(line(leadEv.filter(isThrow), { bars: NB }), 0.22)
 
-// ---------- drums: 909 (accord909). Kick straight four-on-the-floor; two clap layers a few ms apart (the
+// ---------- drums: 909 (vos909). Kick straight four-on-the-floor; two clap layers a few ms apart (the
 // first slightly early); closed 16ths with an accent map, open hats on the off-beats choked by the closed;
 // conga on the shuffle positions; fills and drop-outs on the phrase boundaries
 const kick = lane((b, s) => {
@@ -255,7 +255,7 @@ const ohats = lane((b, s) => {
 })
 // part: ohats
 $: velocity(ohats).s("oh").bank("RolandTR909").cut(1).decay(0.2).gain(0.3).hpf(6000).pan("<0.58 0.42>").swingBy(SW, 8).orbit(4)
-// conga (accord80s perc) in A and A', two tones by speed, left
+// conga (vos80s perc) in A and A', two tones by speed, left
 const conga = lane((b, s) => (s === 'A' || s === 'A2') && b !== 12 ? (b % 2 ? at({ 3: 0.5, 6: 0.7, 11: 0.45, 13: 0.62 }) : at({ 3: 0.5, 6: 0.7, 9: 0.4, 11: 0.5, 14: 0.66 })) : null)
 // part: conga
 $: velocity(conga).s("perc").bank("LinnDrum").speed("[1 1 1 0.84 1 1 0.84 1 1 1 1 0.84 1 1 0.84 1]").gain(0.3).hpf(250).pan(0.28).swingBy(SW, 8).orbit(4)

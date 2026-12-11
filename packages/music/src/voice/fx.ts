@@ -1,7 +1,7 @@
-// accord's own effects for the voice engine (browser side): automation helpers, EQ, saturation,
+// This engine's own effects for the voice engine (browser side): automation helpers, EQ, saturation,
 // compressor (AudioWorklet), modulation effects (tremolo, phaser, chorus, auto-pan), stereo width and
 // bass-mono, wow/flutter, tape stop / stutter edits, typed reverb IRs. Used per voice and per bus
-// (src/voice/engine.ts). Documented in docs/engine-extensions.md.
+// (src/voice/engine.ts).
 
 /** a control value: a number, or a lane of values every `dt` seconds from the voice onset / t = 0 */
 export type Lane = { lane: number[]; dt: number }
@@ -84,7 +84,7 @@ class Comp extends AudioWorkletProcessor {
     return true
   }
 }
-registerProcessor('accord-comp', Comp)
+registerProcessor('vos-comp', Comp)
 `
 
 // -------------------------------------------------------------------------------- building blocks
@@ -175,7 +175,7 @@ export function saturation(ctx: BaseAudioContext, input: AudioNode, P: Params, t
  *  key = a node feeding the detector (sidechain), optionally high-passed at schpf Hz;
  *  tap = the node gets a second output, mono, that carries the gain it applies (a held stem render) */
 export function compressor(ctx: BaseAudioContext, input: AudioNode, P: Params, key?: AudioNode, t0 = 0, tap = false): AudioNode {
-  const w = new AudioWorkletNode(ctx, 'accord-comp', tap ? { numberOfInputs: 2, numberOfOutputs: 2, outputChannelCount: [2, 1] } : { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2] })
+  const w = new AudioWorkletNode(ctx, 'vos-comp', tap ? { numberOfInputs: 2, numberOfOutputs: 2, outputChannelCount: [2, 1] } : { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2] })
   const prm = (n: string) => w.parameters.get(n)!
   setParam(prm('threshold'), P.comp, t0)
   if (has(P, 'ratio')) setParam(prm('ratio'), P.ratio, t0)
@@ -278,7 +278,7 @@ export const JUNO_CHORUS: Record<string, { rate: number; min: number; max: numbe
  *  drive of the mild tanh at the BBD input (no compander in the Juno) */
 export const BBD = { wetDb: -1.6, lp: 9000, drive: 0.15 }
 
-/** Juno-60 style BBD chorus (accord, `chorustype("juno1" | "juno2" | "juno12")`): mono sum -> 12 dB low-pass ->
+/** Juno-60 style BBD chorus (this engine's own, `chorustype("juno1" | "juno2" | "juno12")`): mono sum -> 12 dB low-pass ->
  *  mild saturation -> two modulated delays (one per channel) -> 12 dB low-pass; out = dry + wet per channel,
  *  wet -1.6 dB re dry at chorus 1, dry and wet trimmed together by 1/sqrt(1 + wet^2). `chorusrate` overrides the
  *  mode's rate. */

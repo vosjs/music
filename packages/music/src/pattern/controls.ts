@@ -26,11 +26,11 @@ const CONTROLS: Record<string, string[]> = {
   partials: [], phases: [], density: [], freq: [], chord: [], dict: [], anchor: [], mode: [], offset: [], octave: [],
   cps: [], channel: [], color: [], dry: [], squiz: [], lpfwave: [], compressor: [], amp: [], legatoMode: [],
   transpose: [], degree: [], midichan: [], wt: [], warp: [], scaleTrans: [],
-  // Strudel names (meaning from strudel.cc docs + black-box probes, see docs/engine-extensions.md)
+  // Strudel names (meaning from strudel.cc docs + black-box probes)
   tremolo: ['trem'], tremolosync: ['tremsync'], tremolodepth: ['tremdepth'], tremoloskew: ['tremskew'],
   tremolophase: ['tremphase'], tremoloshape: ['tremshape'],
   phaser: ['ph'], phaserdepth: ['phd', 'phasdp'], phasercenter: ['phc'], phasersweep: ['phs'],
-  // accord's own extensions (docs/engine-extensions.md)
+  // this engine's own extensions
   chorus: [], chorusrate: [], chorusdepth: [], chorusdelay: [], autopan: [], autopandepth: [],
   acurve: [], dcurve: [], rcurve: [], veltone: [], rr: [], glide: [], mono: [], bend: [],
   vibdelay: [], vibrise: [], drift: [], driftrate: [], strum: [], strumdir: [],
@@ -39,13 +39,13 @@ const CONTROLS: Record<string, string[]> = {
   roompre: [], roomtype: [], roomhp: [], roomgate: [],
   dline: [], delaylp: [], delayhp: [], delaysat: [], pingpong: [], duckmode: [],
   swell: [], swellat: [],
-  // accord voice core (docs/engine-extensions.md section 9)
+  // voice core
   analog: [], oscphase: [], envcurve: [], lpkey: ['lpkt', 'keytrack'], hpkey: ['hpkt'], envkey: ['dkt'],
   lpvel: ['velcutoff'], lpenvvel: [], attvel: [], vcasat: [], drive: [], pw: [], pwm: [], pwmrate: [], ssmix: [],
   chorustype: [],
-  // analog-model filters and oscillators (engineer 2, src/voice/worklets/)
+  // analog-model filters and oscillators (src/voice/worklets/)
   res: [], rescomp: [], fmorph: [], sync: [], subosc: [], suboct: [], vco: [], vcodrift: [], vcodriftrate: [],  // (drive: above, shared with the voice core)
-  // source models modal / pluck (engineer 3)
+  // source models modal / pluck
   hardness: [], strike: [], ring: [], stiff: [],
 }
 

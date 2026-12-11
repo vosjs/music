@@ -1,4 +1,4 @@
-// The node-side end of the master chain (accord extension, docs/engine-extensions.md): loudness target,
+// The node-side end of the master chain (this engine's extension): loudness target,
 // static trim so the limiter never works harder than `maxgr` dB, and a true-peak limiter (4x
 // oversampled peak detection, look-ahead, smooth release). Replaces render-strudel's blind -1 dBFS
 // sample-peak limiter. The in-graph part of the master (glue compressor, EQ, bass-mono, wow/flutter,

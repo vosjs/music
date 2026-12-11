@@ -1,6 +1,6 @@
 // `pluck`: plucked strings by extended Karplus-Strong (a digital waveguide string), one AudioWorklet processor
 // per note. s("pluck") (= pluck:nylon), s("pluck:steel" | "pluck:harp" | "pluck:koto" | "pluck:synth"); ship
-// sample set only (in the test set `pluck` stays Strudel's Dirt sample). Controls: docs/engine-extensions.md.
+// sample set only (in the test set `pluck` stays Strudel's Dirt sample).
 //
 // Per note, two string loops (the two polarisations: a cent or so apart, different decays, mixed), each:
 //   delay line, read with 4-point Hermite interpolation at fs/f - (loop-filter + allpass phase delay), so the
@@ -47,7 +47,7 @@ export interface PluckPreset {
   maxRing: number
 }
 
-// Values: docs/synth-engine-notes.md, "Acoustic instruments" (fitted to VCSL concert harp and Karoryfer
+// Values (fitted to VCSL concert harp and Karoryfer
 // Shinyguitar (CC0) per-harmonic decays by scripts/acoustic-check.ts models).
 export const PLUCK_PRESETS: Record<string, PluckPreset> = {
   nylon: { t60: 4.5, fRef: 110, p: 0.55, q: 0.9, ex: [3, 14], exMax: 5000, pick: 0.17, noise: 0.4, pol: [0.8, 0.55, 0.3], disp: 0, body: [[98, 9, 7], [205, 7, 5], [400, 4, 2]], gain: 0.18, maxRing: 8 },
@@ -245,7 +245,7 @@ export function pluckModule(scope: { sampleRate: number; AudioWorkletProcessor?:
         return !this.done
       }
     }
-    scope.registerProcessor('accord-pluck', PluckProcessor)
+    scope.registerProcessor('vos-pluck', PluckProcessor)
   }
   return { PluckCore }
 }
@@ -257,7 +257,7 @@ registerSourceModel('pluck', {
   ring: (spec) => pluckNote(spec.v, spec.freq, spec.velocity, spec.sampleRate, 1).ring,
   build(ctx, spec: SourceModelSpec) {
     const note = pluckNote(spec.v, spec.freq, spec.velocity, spec.sampleRate, spec.seed)
-    const node = new AudioWorkletNode(ctx, 'accord-pluck', {
+    const node = new AudioWorkletNode(ctx, 'vos-pluck', {
       numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1],
       processorOptions: { note, t0: spec.t0, stopAt: spec.stopAt },
     })

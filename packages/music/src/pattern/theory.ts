@@ -36,7 +36,7 @@ export function midiToFlatName(m: number): string {
 // ---------------------------------------------------------------- scales
 // Scales as intervals above the tonic. Names are spelled from the intervals (A minor -> A B C D E F G,
 // G blues -> G Bb C Db D F, Bb chromatic -> Bb Cb C Db ...). The table holds every scale name Strudel
-// was observed to accept (black-box probe at tonic C, see docs/engine-pattern-notes.md); in
+// was observed to accept (black-box probe at tonic C); in
 // mini-notation multi-word names are written with colons: "C:minor:pentatonic".
 const SCALES: Record<string, string> = {
   'major pentatonic': '1P 2M 3M 5P 6M',
@@ -188,7 +188,7 @@ export function scaleNote(n: number, scale: string): string | undefined {
 // ---------------------------------------------------------------- chords and voicings
 // Voicings per chord symbol, as semitones above the root. These are the shapes Strudel's default
 // `.voicing()` (anchor c5, mode "below") was observed to choose for every chord type below in all 12
-// roots (black-box probe, see docs/engine-pattern-notes.md). Choosing among them by "the highest top
+// roots (black-box probe). Choosing among them by "the highest top
 // note at or below the anchor" reproduces every observed voicing. Symbols missing here (maj7, maj9,
 // m13, sus4, sus2, 7sus4, dim, dim7, mM7, o^7) produced no notes at all in Strudel either.
 const VOICINGS: Record<string, string[]> = {
