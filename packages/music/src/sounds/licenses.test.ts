@@ -58,6 +58,8 @@ test('an alias carries the licence of what it plays: gm_epiano1 is the credited 
 test('the cc0 set holds CC0 and nothing else', () => {
   expect(LICENSES.filter((l) => inSet('cc0', l))).toEqual(['CC0 1.0'])
   expect(LICENSES.every((l) => inSet('cc-by', l))).toBe(true)
+  // held to no set, everything plays
+  expect(LICENSES.every((l) => inSet(undefined, l))).toBe(true)
 })
 
 test('every sound resolves to one of its own files, with an origin', () => {

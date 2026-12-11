@@ -10,14 +10,16 @@ import pkg from '../../package.json' with { type: 'json' }
 import { truePeakDb, type Stereo } from '../master/loudness.ts'
 import { finishMaster, type MasterReport } from '../master/master.ts'
 import { evaluate, type PatternEvent } from '../pattern/index.ts'
-import type { License, SoundSet } from '../sounds/samples.ts'
+import { UNKNOWN, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
 import { renderEvents, type PlayedFile } from './render.ts'
 
 export interface RenderPieceOptions {
   /** length of the render in seconds */
   seconds: number
-  /** which sounds may play: `cc0` or `cc-by` (see RenderEventsOptions) */
-  sounds: SoundSet
+  /** hold the render to a sound set, `cc0` or `cc-by` (see RenderEventsOptions); left out, anything plays */
+  sounds?: SoundSet
+  /** the directory a pack named by a relative path is read from (default: the working directory) */
+  packsDir?: string
   soundsDir?: string
   sampleRate?: number
   seed?: number
@@ -48,16 +50,19 @@ export interface Provenance {
   engine: { name: string; version: string }
   /** the browser build that rendered, e.g. "142.0.7444.60" */
   browser: string
-  /** the sound set and the version of its files */
-  sounds: { set: SoundSet; version: string }
+  /** the sound set the render was held to (null: none) and the version of the engine's sound files */
+  sounds: { set: SoundSet | null; version: string }
   code: { sha256: string }
   seconds: number
   sampleRate: number
   seed: number
-  /** the licences of every sound file heard, sorted. Synthesized sources are the engine's own and add none. */
-  licenses: License[]
-  /** the credits owed: one line per sound that is not CC0 */
-  credits: { sound: string; license: License; credit: string }[]
+  /** the licences of every sound file heard, sorted. Synthesized sources are the engine's own and add none.
+   *  'unknown' is a sound from a pack: its terms are its user's to know. */
+  licenses: SoundLicense[]
+  /** the credits owed: one line per engine sound that is not CC0 */
+  credits: { sound: string; license: SoundLicense; credit: string }[]
+  /** the packs from outside the engine that were heard */
+  packs: string[]
   /** every sound file played */
   files: PlayedFile[]
   master: MasterReport
@@ -70,12 +75,12 @@ export async function renderPiece(code: string, opts: RenderPieceOptions): Promi
   const evaluateMs = Date.now() - t0
   const mix = piece.automation(opts.seconds)
   const seed = opts.seed ?? 1
-  const r = await renderEvents(events, { seconds: opts.seconds, sounds: opts.sounds, soundsDir: opts.soundsDir, sampleRate: opts.sampleRate, seed, browser: opts.browser, cps: piece.cps, mix })
+  const r = await renderEvents(events, { seconds: opts.seconds, sounds: opts.sounds, packs: piece.packs, packsDir: opts.packsDir, soundsDir: opts.soundsDir, sampleRate: opts.sampleRate, seed, browser: opts.browser, cps: piece.cps, mix })
   const truePeakIn = truePeakDb(r.audio)
   const m = mix?.master ?? {}
   const master = finishMaster(r.audio, r.sampleRate, { lufs: m.lufs, ceiling: m.ceiling, maxgr: m.maxgr, release: m.limitrelease })
-  const credits = new Map<string, { sound: string; license: License; credit: string }>()
-  for (const f of r.played) if (f.license !== 'CC0 1.0') credits.set(f.sound, { sound: f.sound, license: f.license, credit: f.credit })
+  const credits = new Map<string, { sound: string; license: SoundLicense; credit: string }>()
+  for (const f of r.played) if (f.license !== 'CC0 1.0' && f.license !== UNKNOWN) credits.set(f.sound, { sound: f.sound, license: f.license, credit: f.credit })
   const provenance: Provenance = {
     engine: { name: pkg.name, version: pkg.version },
     browser: r.browser,
@@ -86,6 +91,7 @@ export async function renderPiece(code: string, opts: RenderPieceOptions): Promi
     seed,
     licenses: [...new Set(r.played.map((f) => f.license))].sort(),
     credits: [...credits.values()].sort((a, b) => (a.sound < b.sound ? -1 : 1)),
+    packs: [...new Set(r.played.filter((f) => f.license === UNKNOWN).map((f) => f.credit))].sort(),
     files: r.played,
     master,
   }

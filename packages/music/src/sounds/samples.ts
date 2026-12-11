@@ -18,24 +18,29 @@ import instrumentsJson from '../../sounds/instruments.json' with { type: 'json' 
 import racksJson from '../../sounds/racks.json' with { type: 'json' }
 import soundsJson from '../../sounds/sounds.json' with { type: 'json' }
 import { noteToMidi } from '../voice/params.ts'
+import type { Pack } from './packs.ts'
 
 export { noteToMidi }
 
 /** the licences a sound in the manifests may carry */
 export const LICENSES = ['CC0 1.0', 'CC BY 4.0', 'CC BY 3.0'] as const
 export type License = (typeof LICENSES)[number]
-/** A sound set is named by what its licences allow: `cc0` holds only CC0 sounds, so what is rendered with it
- *  can be released as CC0; `cc-by` adds the sounds that need a credit wherever they are heard. */
+/** a sound from outside the engine (a pack loaded with samples()): the engine does not know its terms */
+export const UNKNOWN = 'unknown'
+export type SoundLicense = License | typeof UNKNOWN
+/** A render may be held to a sound set, named by what its licences allow: `cc0` holds only CC0 sounds, so
+ *  what is rendered with it can be released as CC0; `cc-by` adds the sounds that need a credit wherever they
+ *  are heard. Held to none, a render plays whatever the piece names, packs from outside included. */
 export type SoundSet = 'cc0' | 'cc-by'
-export const SET_LICENSES: Record<SoundSet, readonly License[]> = { cc0: ['CC0 1.0'], 'cc-by': ['CC0 1.0', 'CC BY 4.0', 'CC BY 3.0'] }
+export const SET_LICENSES: Record<SoundSet, readonly SoundLicense[]> = { cc0: ['CC0 1.0'], 'cc-by': ['CC0 1.0', 'CC BY 4.0', 'CC BY 3.0'] }
 export const SOUND_SETS = Object.keys(SET_LICENSES) as SoundSet[]
-export const inSet = (set: SoundSet, license: License) => SET_LICENSES[set].includes(license)
+export const inSet = (set: SoundSet | undefined, license: SoundLicense) => !set || SET_LICENSES[set].includes(license)
 
 /** where a sound comes from: the manifest row that plays it */
 export interface Origin {
   /** the row's id: a rack or instrument (`keys.rhodes`), a named sound (`timpani`) or a drum kit (`accord909`) */
   sound: string
-  license: License
+  license: SoundLicense
   /** who made it and where it was taken from */
   credit: string
 }
@@ -62,6 +67,8 @@ interface SetMap { base: string; banks: Record<string, Bank> }
 
 /** the URL path the render page fetches a sound file under */
 export const SOUNDS_PATH = '/sounds/'
+/** URL path the files of packs from outside are served under */
+export const PACKS_PATH = '/packs/'
 const LIB = SOUNDS_PATH
 
 /** pitched library instruments: Strudel-style name -> rack/sampler id (one velocity layer: the middle one) */
@@ -283,9 +290,49 @@ export class SampleMap {
     return null
   }
 
+  private packKeys = new Set<string>()
+  private packFiles = new Map<string, { pack: Pack; file: string }>()
+
+  /** This map with packs from outside added. The engine's own sounds keep their names: a pack adds the names
+   *  the engine does not have (a `Bank_lane` name answers to .bank() where the engine has no kit for the
+   *  bank). Each pack file is served under a path of its own (packFile reads it back), since a file name from
+   *  outside can hold anything. */
+  withPacks(packs: Pack[]): SampleMap {
+    if (!packs.length) return this
+    const m = new SampleMap(this.has)
+    m.maps = [...this.maps]
+    m.origins = { ...this.origins }
+    m.subs = this.subs
+    m.drums = this.drums
+    packs.forEach((pack, i) => {
+      const base = `${PACKS_PATH}${i}/`
+      const banks: Record<string, Bank> = {}
+      let k = 0
+      const serve = (file: string) => {
+        const name = `${k++}${/\.[A-Za-z0-9]+$/.exec(file)?.[0] ?? ''}`
+        m.packFiles.set(base + name, { pack, file })
+        return name
+      }
+      for (const [key, bank] of Object.entries(pack.banks)) {
+        if (m.origins[key]) continue
+        banks[key] = Array.isArray(bank) ? bank.map(serve) : Object.fromEntries(Object.entries(bank).map(([note, f]) => [note, serve(f)]))
+        m.origins[key] = { sound: key, license: UNKNOWN, credit: pack.from }
+        m.packKeys.add(key)
+      }
+      m.maps.push({ base, banks })
+    })
+    return m
+  }
+
+  /** the pack and file behind a served pack path, if it is one */
+  packFile(url: string): { pack: Pack; file: string } | undefined {
+    return this.packFiles.get(url)
+  }
+
   /** the bank key a sound plays from in this set, or null */
   private keyFor(s: string, bank?: string): string | null {
     if (bank) {
+      if (!SHIP_KIT_FOR_BANK[bank] && this.packKeys.has(`${bank}_${s}`)) return `${bank}_${s}`
       let kit = SHIP_KIT_FOR_BANK[bank] ?? DEFAULT_KIT
       // accord kits not built (scripts/build-drum-kits.ts): the studio kit, as before they existed
       if (kit.startsWith('accord') && !this.drums.kits[kit]) kit = 'studio'

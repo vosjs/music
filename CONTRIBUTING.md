@@ -40,9 +40,11 @@ browser's own threads). Anything larger is a change.
 
 ## Sounds
 
-Every sound has a row that names its source and its licence. A sound with no
-licence does not enter. A CC BY sound is credited and never enters a render
-labelled CC0: the renderer refuses it.
+Every sound in this repository has a row that names its source and its
+licence. A sound with no licence does not enter the engine's own set. A CC BY
+sound is credited and never enters a render held to CC0: the renderer stops.
+What a person loads from outside with `samples()` is theirs to answer for and
+is not this repository's business.
 
 `packages/music/sounds/files.json` lists every sound file with its SHA-256,
 and a render checks the files it plays against it. After adding or replacing

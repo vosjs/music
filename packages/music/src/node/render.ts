@@ -7,7 +7,9 @@ import { join, normalize, sep } from 'node:path'
 import type { Browser } from 'playwright'
 import type { Stereo } from '../master/loudness.ts'
 import { soundFile, SOUNDS_VERSION } from '../sounds/files.ts'
-import { filesIn, inSet, pickLayer, SampleMap, SOUNDS_PATH, velocityLayer, type License, type SoundSet } from '../sounds/samples.ts'
+import type { PackRequest } from '../sounds/packs.ts'
+import { filesIn, inSet, PACKS_PATH, pickLayer, SampleMap, SOUNDS_PATH, UNKNOWN, velocityLayer, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
+import { loadPacks, readPackFile } from './packs.ts'
 import type { CAL, MixInput, PlayEvent } from '../voice/engine.ts'
 import { SYNTHS } from '../voice/engine.ts'
 import { normalize as normValue, type VoicingName } from '../voice/params.ts'
@@ -20,9 +22,15 @@ const MODEL_SOUNDS = new Set(['modal', 'pluck'])
 export interface VoiceEvent { t: number; dur: number; value: Record<string, any> }
 export interface RenderEventsOptions {
   seconds: number
-  /** which sounds may play: `cc0` (only CC0 sounds, so the render can be released as CC0) or `cc-by` (adds
-   *  the sounds that need a credit). Always stated: a render never picks its licence by default. */
-  sounds: SoundSet
+  /** Hold the render to a sound set: `cc0` (only CC0 sounds, so the render can be released as CC0) or
+   *  `cc-by` (adds the sounds that need a credit). A sound outside the set stops the render. Left out, the
+   *  render plays whatever the piece names and records what it played: what a sound may be used for is its
+   *  user's to know. */
+  sounds?: SoundSet
+  /** the sound packs the piece loads with samples() (Piece.packs) */
+  packs?: PackRequest[]
+  /** the directory a pack named by a relative path is read from (default: the working directory) */
+  packsDir?: string
   sampleRate?: number
   /** the sounds directory: the folder that holds the audio the manifests name. Default: $VOS_MUSIC_SOUNDS */
   soundsDir?: string
@@ -47,28 +55,33 @@ export interface RenderEventsResult {
   /** every sound file this render played, sorted by path */
   played: PlayedFile[]
   /** the sound set the render was made with and the version of its files */
-  sounds: { set: SoundSet; version: string }
+  sounds: { set: SoundSet | null; version: string }
   /** the browser that rendered, e.g. "Chrome/142.0.7444.60" */
   browser: string
 }
 
 /** a sound file a render played */
 export interface PlayedFile {
-  /** its path inside the sounds directory */
+  /** its path inside the sounds directory, or the address of a file from a pack */
   file: string
   sha256: string
   bytes: number
-  /** the manifest row it belongs to, its licence and who to credit */
+  /** the sound it belongs to (a manifest row, or a pack's name for it), its licence, and who to credit or
+   *  the pack it came from */
   sound: string
-  license: License
+  license: SoundLicense
   credit: string
+  /** an engine sound whose bytes are not the ones the manifest lists (a file replaced under its name) */
+  changed?: true
 }
 
-/** A render asked for a sound its sound set does not hold. Nothing was rendered. */
+/** A render held to a sound set asked for a sound the set does not hold. Nothing was rendered. */
 export class SoundSetError extends Error {
-  constructor(readonly set: SoundSet, readonly refused: { name: string; sound: string; license: License }[]) {
+  constructor(readonly set: SoundSet, readonly refused: { name: string; sound: string; license: SoundLicense }[], readonly packs: string[] = []) {
     const list = refused.map((r) => `${r.name}${r.name === r.sound ? '' : ` (plays ${r.sound})`}: ${r.license}`).join('; ')
-    super(`the ${set} sound set does not hold ${refused.length === 1 ? 'this sound' : 'these sounds'}: ${list}. Use other sounds, or render with the cc-by set and credit them.`)
+    const sounds = refused.length ? `the ${set} sound set does not hold ${refused.length === 1 ? 'this sound' : 'these sounds'}: ${list}. ` : ''
+    const outside = packs.length ? `the ${set} sound set holds no sounds from outside the engine, and the piece loads ${packs.join(', ')}. ` : ''
+    super(`${outside}${sounds}Use other sounds, ${set === 'cc0' && !packs.length ? 'render with the cc-by set and credit them, ' : ''}or render without a sound set.`)
     this.name = 'SoundSetError'
   }
 }
@@ -93,10 +106,13 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
   const dbg = (m: string) => process.env.VOICE_DEBUG && console.error(`[voice ${Date.now() - T0} ms] ${m}`)
   const sr = opts.sampleRate ?? 48000
   const dir = normalize(opts.soundsDir ?? defaultSoundsDir())
-  const map = sampleMap(dir)
+  // a render held to a set loads nothing from outside: the packs are refused before anything is fetched
+  const asked = (opts.packs ?? []).map((p) => ('from' in p ? p.from : p.base ?? 'a map in the piece'))
+  if (opts.sounds && asked.length) throw new SoundSetError(opts.sounds, [], asked)
+  const map = sampleMap(dir).withPacks(await loadPacks(opts.packs ?? [], opts.packsDir))
   const urls: string[] = []
-  const refs = new Map<string, { sound: string; license: License; credit: string }>()
-  const refused = new Map<string, { name: string; sound: string; license: License }>()
+  const refs = new Map<string, { sound: string; license: SoundLicense; credit: string }>()
+  const refused = new Map<string, { name: string; sound: string; license: SoundLicense }>()
   const urlIndex = new Map<string, number>()
   const missing = new Set<string>()
   const play: PlayEvent[] = []
@@ -181,17 +197,28 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     const trim = layerTrim ? (ref.trim ?? 0) + layerTrim : ref.trim
     play.push({ t: e.t, dur: e.dur, value: e.value, sample: urlIndex.get(url), root: ref.root, loop: ref.loop, soundfont: ref.soundfont, trim })
   }
-  if (refused.size) throw new SoundSetError(opts.sounds, [...refused.values()])
-  // the files are the ones the manifest names: a file changed under its name is another sound
-  const played: PlayedFile[] = urls.map((u) => {
+  if (refused.size) throw new SoundSetError(opts.sounds!, [...refused.values()])
+  const packBytes = new Map<string, Buffer>()
+  const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex')
+  const played: PlayedFile[] = []
+  for (const u of urls) {
+    const ref = refs.get(u)!
+    const fromPack = map.packFile(u)
+    if (fromPack) {
+      const { address, bytes } = await readPackFile(fromPack.pack, fromPack.file)
+      packBytes.set(u, bytes)
+      played.push({ file: address, sha256: sha(bytes), bytes: bytes.length, ...ref })
+      continue
+    }
+    // an engine sound: is the file the one the manifest lists? A render held to a set plays no other.
     const file = u.slice(SOUNDS_PATH.length)
-    const want = soundFile(file)
     const bytes = readFileSync(join(dir, file))
-    const sha256 = createHash('sha256').update(bytes).digest('hex')
-    if (!want) throw new Error(`the sound file ${file} is not in the list of sound files (sounds/files.json)`)
-    if (want.sha256 !== sha256) throw new Error(`the sound file ${file} in ${dir} is not the one the manifest names (its bytes differ)`)
-    return { file, sha256, bytes: bytes.length, ...refs.get(u)! }
-  }).sort((a, b) => (a.file < b.file ? -1 : 1))
+    const sha256 = sha(bytes)
+    const listed = soundFile(file)?.sha256 === sha256
+    if (!listed && opts.sounds) throw new Error(`the sound file ${file} in ${dir} is not the one the manifest lists (its bytes differ), so this render cannot be held to the ${opts.sounds} set`)
+    played.push({ file, sha256, bytes: bytes.length, ...ref, ...(listed ? {} : { changed: true as const }) })
+  }
+  played.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
   dbg(`resolved ${play.length} events, ${urls.length} samples`)
   const bundle = await voiceBundle()
   dbg('bundled')
@@ -206,6 +233,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     if (url.pathname === '/voice.js') return route.fulfill({ path: bundle, contentType: 'text/javascript' })
     // a sound file: only a path inside the sounds directory, only a file this render asked for
     const path = decodeURIComponent(url.pathname)
+    if (path.startsWith(PACKS_PATH) && packBytes.has(path)) return route.fulfill({ body: packBytes.get(path) })
     if (!path.startsWith(SOUNDS_PATH) || !urlIndex.has(path)) return route.fulfill({ status: 404, body: 'not found' })
     const file = normalize(join(dir, path.slice(SOUNDS_PATH.length)))
     if (!file.startsWith(dir + sep) || !existsSync(file) || !statSync(file).isFile()) return route.fulfill({ status: 404, body: 'not found' })
@@ -227,7 +255,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
       }
     }
     dbg('read back')
-    return { audio, sampleRate: sr, renderMs: info.renderMs, missing: [...missing], failedUrls: info.failed, played, sounds: { set: opts.sounds, version: SOUNDS_VERSION }, browser: browser.version() }
+    return { audio, sampleRate: sr, renderMs: info.renderMs, missing: [...missing], failedUrls: info.failed, played, sounds: { set: opts.sounds ?? null, version: SOUNDS_VERSION }, browser: browser.version() }
   } catch (e) {
     throw new Error(`voice render failed: ${(e as Error).message}${errors.length ? `\npage errors:\n${errors.join('\n')}` : ''}`)
   } finally {
