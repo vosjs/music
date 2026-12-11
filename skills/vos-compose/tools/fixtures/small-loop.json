@@ -1,0 +1,172 @@
+{
+ "tableVersion": 1,
+ "name": "small-loop",
+ "audio": "small-loop.wav",
+ "seconds": 16.0,
+ "stems": {
+  "kind": "separated",
+  "note": "made by a stem splitter: each stem holds some of the others, so a level under about -40 dB is bleed and not a quiet part"
+ },
+ "grid": {
+  "bpm": 120,
+  "barSeconds": 2.0,
+  "firstDownbeatSeconds": 0.0,
+  "from": "given",
+  "bars": 8
+ },
+ "levels": {
+  "mix": [
+   -1,
+   -1,
+   -1,
+   -1,
+   -1,
+   -1,
+   -1,
+   -1
+  ],
+  "drums": [
+   -3,
+   -3,
+   -3,
+   -3,
+   -3,
+   -3,
+   -3,
+   -3
+  ],
+  "bass": [
+   -8,
+   -8,
+   -8,
+   -8,
+   -8,
+   -8,
+   -8,
+   -8
+  ],
+  "other": [
+   -10,
+   -10,
+   -10,
+   -10,
+   -10,
+   -10,
+   -10,
+   -10
+  ],
+  "low": [
+   -42,
+   -42,
+   -42,
+   -42,
+   -42,
+   -42,
+   -42,
+   -42
+  ],
+  "lowMid": [
+   -12,
+   -12,
+   -12,
+   -12,
+   -12,
+   -12,
+   -12,
+   -12
+  ],
+  "highMid": [
+   -13,
+   -13,
+   -13,
+   -13,
+   -13,
+   -13,
+   -13,
+   -13
+  ],
+  "high": [
+   -45,
+   -45,
+   -45,
+   -45,
+   -45,
+   -45,
+   -45,
+   -45
+  ]
+ },
+ "chords": [
+  "Am",
+  "Am",
+  "Am",
+  "Am",
+  "Am",
+  "Am",
+  "Am",
+  "Am"
+ ],
+ "lanes": {
+  "kick": [
+   "x...x...x...x...",
+   "x...x...x...x...",
+   "x...x...x...x...",
+   "x...x...x...x...",
+   "x...x...x...x...",
+   "x...x...x...x...",
+   "x...x...x...x...",
+   "x...x...x...x..."
+  ],
+  "snare": [
+   "....x.......x...",
+   "....x.......x...",
+   "....x.......x...",
+   "....x.......x...",
+   "....x.......x...",
+   "....x.......x...",
+   "....x.......x...",
+   "....x.......x..."
+  ],
+  "hat": [
+   "x.x.x.x.x.x.x.x.",
+   "x.x.x.x.x.x.x.x.",
+   "x.x.x.x.x.x.x.x.",
+   "x.x.x.x.x.x.x.x.",
+   "x.x.x.x.x.x.x.x.",
+   "x.x.x.x.x.x.x.x.",
+   "x.x.x.x.x.x.x.x.",
+   "x.x.x.x.x.x.x.x."
+  ],
+  "bass": [
+   "x..x..x...x..^..",
+   "x..x..x...x..^..",
+   "x..x..x...x..^..",
+   "x..x..x...x..^..",
+   "x..x..x...x..^..",
+   "x..x..x...x..^..",
+   "x..x..x...x..^..",
+   "x..x..x...x..^.."
+  ],
+  "other": [
+   "X..x..x.X..x..x.",
+   "X..x..x.X..x..x.",
+   "X..x..x.X..x..x.",
+   "X..x..x.X..x..x.",
+   "X..x..x.X..x..x.",
+   "X..x..x.X..x..x.",
+   "X..x..x.X..x..x.",
+   "X..x..x.X..x..x."
+  ]
+ },
+ "latenessMs": {
+  "bass": 0,
+  "other": 0
+ },
+ "ending": {
+  "type": "hard",
+  "tailSeconds": 0.0,
+  "lastLoudSeconds": 16.0,
+  "seconds": 16.0,
+  "last2sDb": -1.0
+ }
+}
