@@ -1,7 +1,7 @@
 // The voice engine: plays a Strudel-style event list ([{t, dur, value}]) in an OfflineAudioContext with
 // plain Web Audio nodes. Runs in the browser (headless Chrome via src/voice/node.ts).
 //
-// Per event (signal chain in Strudel's documented order; accord's extensions in brackets):
+// Per event (signal chain in Strudel's documented order; this engine's extensions in brackets):
 //   source (oscillator / supersaw / additive / noise / sample, + pitch env, vibrato, FM, noise mix)
 //   -> amplitude envelope -> gain*velocity -> lpf -> hpf -> bpf -> vowel -> coarse -> crush -> shape
 //   -> distort -> tremolo -> compressor -> pan [+autopan] -> phaser [-> chorus] -> postgain
@@ -10,9 +10,8 @@
 // delay [lines, filters, ping-pong], wet and dry paths [each duckable], [bus chain from mix()], and a duck
 // gain on the orbit's output that other orbits' events can pull down; all orbits -> [master chain].
 // [Before voices: strum, choke groups, mono-legato chains; rendered reverse swells in sub-passes.]
-// See docs/engine-extensions.md for the bracketed parts.
 //
-// Numbers marked CAL were measured against Strudel's own renders (scripts/voice-calibrate.ts).
+// Numbers marked CAL were measured against Strudel's own renders.
 
 import { autopan, BUTTERWORTH_Q, chorus, OS_LATENCY, compressor, edits, energy, eqStages, first, isLane, phaser, saturation, scheduleEnvShaped, setParam, softClip, tremolo, typedIR, width, WORKLETS, wowFlutter } from './fx.ts'
 import { ampEnvelope, envAt, midiToHz, normalize, noteToMidi, rcEnvAt, RC_END, RC_XFADE, scheduleEnvRC, subEnvelope, voicing, type Voicing, type VoicingName } from './params.ts'
@@ -48,14 +47,14 @@ export interface EngineInput {
   cal?: Partial<typeof CAL>
   /** bus / master settings (piece.automation(): mix() and master()) */
   mix?: MixInput
-  /** 'strudel' (default; Strudel's law, the calibration) or 'accord' (ship set: the voice-core defaults of
-   *  docs/engine-extensions.md section 9: free-running phase, analog tolerance and drift, RC envelopes, key
+  /** 'plain' (default; Strudel's law, the calibration) or 'vos' (ship set: the voice-core defaults:
+   *  free-running phase, analog tolerance and drift, RC envelopes, key
    *  tracking and velocity routings, VCA warmth, oversampled shapers, mono voice steal) */
   voicing?: VoicingName
 }
 export interface MixInput { buses?: Record<number, Record<string, any>>; master?: Record<string, any> }
 
-/** Calibrated constants (see docs/engine-voice-notes.md). */
+/** Calibrated constants. */
 export const CAL = {
   /** oscillator peak level at gain 1 */
   oscLevel: 0.3,
@@ -98,7 +97,7 @@ export const CAL = {
   duckonsetMin: 0.006,
   duckDelay: 0.004,
   /** reverb on/off. Strudel's offline renderer generates its reverb IR asynchronously: renders with few
-   *  events start before it exists and come out dry (see docs/engine-voice-notes.md) */
+   *  events start before it exists and come out dry */
   reverb: true,
   /** shape: pre/post gain law */
   shapePost: 1,
@@ -108,13 +107,13 @@ export const CAL = {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Hook for worklet filters (docs/synth-engine-notes.md, "Hook for worklet filters").
+// Hook for worklet filters.
 // Every lpf / hpf / bpf stage of a voice is built by buildFilterStage(). With no registered model for the
 // event's `ftype` it returns Strudel's biquads ('12db': one, '24db': two in series, Q = the piece's
 // resonance). A model registered under an ftype name (e.g. 'ladder') replaces them: it returns its input and
 // output nodes and the AudioParam(s) carrying cutoff in Hz. The engine then schedules everything that moves
 // the cutoff (static value, lane, filter envelope, and the key tracking / velocity / per-voice offsets of the
-// accord voicing) onto those params, exactly as it does for the biquads' `frequency`.
+// vos voicing) onto those params, exactly as it does for the biquads' `frequency`.
 
 export interface FilterStageSpec {
   type: 'lowpass' | 'highpass' | 'bandpass'
@@ -149,7 +148,7 @@ const FILTER_MODELS = new Map<string, FilterModel>()
 export function registerFilterModel(name: string, model: FilterModel) { FILTER_MODELS.set(name, model) }
 export const filterModel = (ftype: string) => FILTER_MODELS.get(ftype)
 
-/** Hook for worklet oscillators (engineer 2): a registered model that wants an event replaces its OscillatorNode. */
+/** Hook for worklet oscillators: a registered model that wants an event replaces its OscillatorNode. */
 export interface OscModelSpec { v: Record<string, any>; s: string; freq: number; t0: number; stopAt: number; seed: number; phase?: number; pwOffset?: number }
 export interface OscModel {
   /** AudioWorklet module source; added once per render when an event uses the model */
@@ -179,7 +178,7 @@ export function buildFilterStage(ctx: BaseAudioContext, spec: FilterStageSpec): 
 }
 
 // ------------------------------------------------------------------------------------------------
-// Hook for source models (engineer 3; docs/synth-engine-notes.md, "Acoustic instruments"): a worklet that makes
+// Hook for source models (acoustic instruments): a worklet that makes
 // the voice's sound (modal bars, plucked strings) in place of a sample or oscillator. It is played like a
 // one-shot sample (sustain 1; rings for ring() seconds unless clip / release is set) and returns its detune
 // params (cents), which get pitch envelope, vibrato, bend, glide and drift like any oscillator.
@@ -207,7 +206,7 @@ function rng(seed: number) {
   }
 }
 
-// ---- accord voice core helpers (docs/synth-engine-notes.md, engineer 1)
+// ---- voice core helpers
 
 /** FNV-1a string hash */
 function hash(str: string): number {
@@ -263,7 +262,7 @@ const JP_DETUNE = [10028.7312891634, -50818.8652045924, 111363.4808729368, -1381
 export const jpDetune = (x: number) => JP_DETUNE.reduce((acc, c) => acc * x + c, 0)
 export const jpMix = (m: number): [number, number] => [-0.55366 * m + 0.99785, -0.73764 * m * m + 1.2841 * m + 0.044372]
 
-/** PWM (saw minus delayed saw) level, matched to the PeriodicWave pulse (measured, scripts/voice-core-check.ts) */
+/** PWM (saw minus delayed saw) level, matched to the PeriodicWave pulse (measured) */
 const PWM_LEVEL = 1
 
 const OSC_TYPES = new Set(['sine', 'sawtooth', 'square', 'triangle', 'sin', 'saw', 'sqr', 'tri', 'pulse'])
@@ -302,11 +301,11 @@ type Ev = PlayEvent & {
   chain?: { t: number; midi: number; gain: number }[]
   chainEnd?: number
   cutAt?: number
-  /** accord voicing: round-robin voice index within the part (orbit + sound) */
+  /** vos voicing: round-robin voice index within the part (orbit + sound) */
   voice?: number
-  /** accord voicing, mono groups: the envelope starts from this level (the stolen voice's level) */
+  /** vos voicing, mono groups: the envelope starts from this level (the stolen voice's level) */
   fromLevel?: number
-  /** accord voicing, mono groups: the next note steals this voice here (raised-cosine fade over RC_XFADE) */
+  /** vos voicing, mono groups: the next note steals this voice here (raised-cosine fade over RC_XFADE) */
   stealAt?: number
 }
 
@@ -314,7 +313,7 @@ const midiOf = (v: Record<string, any>) => { const m = v.note !== undefined ? no
 const num = (x: any, d: number) => (x === undefined || x === null ? d : Number(first(x)))
 
 /** strum, choke groups and mono legato chains: event-list rewrites before any voice is built */
-function prepare(evs: Ev[], vname: VoicingName = 'strudel'): Ev[] {
+function prepare(evs: Ev[], vname: VoicingName = 'plain'): Ev[] {
   // strum: chord tones that start together are spread by `strum` seconds each, in pitch order
   const groups = new Map<string, Ev[]>()
   for (const e of evs) {
@@ -367,9 +366,9 @@ function prepare(evs: Ev[], vname: VoicingName = 'strudel'): Ev[] {
         head.chainEnd = end
         skip.add(e)
       } else {
-        // accord voicing: a new (not legato) note of a mono part steals the sounding voice and its envelope
+        // vos voicing: a new (not legato) note of a mono part steals the sounding voice and its envelope
         // restarts from that voice's current level (a mono synth retriggering), instead of overlapping it
-        if (head && vname === 'accord' && e.t > head.t + 1e-9) {
+        if (head && vname === 'vos' && e.t > head.t + 1e-9) {
           const hv = head.value, isS = head.sample !== undefined || head.model !== undefined
           const hold = Math.max(head.dur, (head.chainEnd ?? 0) - head.t)
           const env = ampEnvelope(hv, isS)
@@ -383,8 +382,8 @@ function prepare(evs: Ev[], vname: VoicingName = 'strudel'): Ev[] {
     }
   }
   const out = evs.filter((e) => !skip.has(e)).sort((a, b) => a.t - b.t)
-  // accord voicing: round-robin voice allocation per part, so each voice keeps its own tolerances and drift
-  if (vname === 'accord') {
+  // vos voicing: round-robin voice allocation per part, so each voice keeps its own tolerances and drift
+  if (vname === 'vos') {
     const rr = new Map<string, number>()
     for (const e of out) {
       const k = `${e.value.orbit ?? 1}|${e.value.s}`
@@ -405,7 +404,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     return out
   }
   let evs: Ev[] = input.events.map((e) => ({ ...e, value: flat(normalize(e.value)) })).filter((e) => e.t < input.seconds && e.t >= 0)
-  const vname: VoicingName = input.voicing ?? 'strudel'
+  const vname: VoicingName = input.voicing ?? 'plain'
   evs = prepare(evs, vname)
 
   // A stem render (some events muted) of a piece with a compressor on a bus or on the master is "held": the
@@ -463,7 +462,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(seconds * sr)), sr)
     const rand = rng(opts.seed)
     const rand2 = rng(opts.seed ^ 0x51ed27)
-    const rand3 = rng(opts.seed ^ 0xa11a06) // accord voice core: oscillator phases (keeps rand/rand2 streams as they were)
+    const rand3 = rng(opts.seed ^ 0xa11a06) // voice core: oscillator phases (keeps rand/rand2 streams as they were)
     const mixP = opts.mix
     const busP = (n: number) => mixP?.buses?.[n]
     const needComp = !!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => P && P.comp !== undefined && P.comp !== null)
@@ -761,8 +760,8 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       let n = 0
       if (num(v.drive, 0) > 0 && !(v.ftype !== undefined && filterModel(String(v.ftype))?.ownsDrive)) n++
       if (e.sample === undefined && SYNTHS.has(s) && !NOISES.has(s) && voicing(v, vname).vcasat > 0) n++
-      if (vname === 'accord' && num(v.shape, 0) > 0) n++
-      if (vname === 'accord' && num(v.distort, 0) > 0) n++
+      if (vname === 'vos' && num(v.shape, 0) > 0) n++
+      if (vname === 'vos' && num(v.distort, 0) > 0) n++
       return (n * OS_LATENCY['4x']) / sr
     }
     const playEvent = (e0: Ev, now = 0): { stopAt: number; outs: AudioNode[] } | null => {
@@ -789,7 +788,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       if (!Number.isFinite(midi)) midi = 36
       const freq = v.freq !== undefined ? Number(v.freq) : midiToHz(midi)
 
-      // accord voice core (synth oscillators): voicing, per-voice tolerance, envelope scaling
+      // voice core (synth oscillators): voicing, per-voice tolerance, envelope scaling
       const synth = !isSample && !model && !NOISES.has(s) // (source models: played like one-shot samples)
       const vc: Voicing | null = synth ? voicing(v, vname) : null
       const tol = vc && vc.analog > 0 ? voiceTol(opts.seed, `${v.orbit ?? 1}|${v.s}`, e.voice ?? 0, vc.analog) : null
@@ -850,7 +849,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       const level = isSample ? (e.soundfont ? cal.soundfontLevel : cal.sampleLevel) * 10 ** ((e.trim ?? 0) / 20) : cal.oscLevel
       const srcOut = ctx.createGain()
       srcOut.gain.value = level
-      // pre-filter drive (accord): the oscillator mix into a tanh, peak-normalised to the source level, 4x
+      // pre-filter drive (this engine's own): the oscillator mix into a tanh, peak-normalised to the source level, 4x
       // oversampled; skipped when a worklet filter model applies drive itself (FilterModel.ownsDrive)
       const drive = num(v.drive, 0)
       if (drive > 0 && !(v.ftype !== undefined && filterModel(String(v.ftype))?.ownsDrive)) {
@@ -959,7 +958,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           else { o.start(t0); o.stop(stopAt) }
         }
       } else if (s === 'jpsaw') {
-        // JP-8000 supersaw (accord): 7 saws at Szabo's offsets x the detune-knob polynomial, centre/side mix
+        // JP-8000 supersaw (this engine's own): 7 saws at Szabo's offsets x the detune-knob polynomial, centre/side mix
         // law, free-running random phases, a key-following 2nd-order high-pass at f0; voices alternate L/R
         const knob = Math.min(1, Math.max(0, num(v.detune, 0.5)))
         const D = jpDetune(knob)
@@ -990,7 +989,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           startOsc(o, freq, i, { free: true })
         })
       } else if (s === 'pulse' && num(v.pwm, 0) > 0) {
-        // PWM (accord): pulse(t) = saw(t) - saw(t - pw/f): two of Chrome's band-limited saws, the second lagging the
+        // PWM (this engine's own): pulse(t) = saw(t) - saw(t - pw/f): two of Chrome's band-limited saws, the second lagging the
         // first by pw cycles. The lag follows a triangle LFO (`pwmrate` Hz, random start phase) by detuning the
         // second saw by -pw'(t) Hz (its phase lag is the integral). Both saws get every pitch modulation, so the
         // width holds through glides and bends. (A modulated DelayNode was tried first: its linear interpolation
@@ -1135,7 +1134,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       setParam(g.gain, v.gain ?? cal.gain, t0, (y) => y * vel * lvlK)
       if (e.chain && !isLane(v.gain)) for (const c of e.chain) if (Number.isFinite(c.gain)) g.gain.setTargetAtTime(c.gain * lvlK, c.t, 0.004)
       link(g)
-      // VCA saturation (accord): y = tanh(k x) / k after the envelope and gain, so louder notes are slightly
+      // VCA saturation (this engine's own): y = tanh(k x) / k after the envelope and gain, so louder notes are slightly
       // thicker and softer peaks; 4x oversampled
       if (vc && vc.vcasat > 0) {
         const kk = 1 + 5 * vc.vcasat
@@ -1159,7 +1158,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       const filterStage = (type: 'lowpass' | 'bandpass' | 'highpass', fk: string, qv: any, pre: string, envOn: boolean) => {
         const st = buildFilterStage(ctx, { type, ftype: type === 'bandpass' ? '12db' : ftype, q: qv, v, t0, stopAt, sampleRate: sr, channels: isSample ? buf!.numberOfChannels : s === 'supersaw' || s === 'jpsaw' ? 2 : 1 })
         let fe = Number(v[`${pre}env`] ?? 0)
-        // accord voice core: key tracking (around C4), velocity -> cutoff and -> envelope depth, per-voice offset
+        // voice core: key tracking (around C4), velocity -> cutoff and -> envelope depth, per-voice offset
         let mult = 1
         if (vc && type !== 'bandpass') {
           mult = tol ? tol.cut : 1
@@ -1213,14 +1212,14 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         const amt = Math.min(0.99, Number(v.shape))
         const k = (2 * amt) / (1 - amt)
         const ws = link(shaper('shape', amt, (x) => ((1 + k) * x) / (1 + k * Math.abs(x)))) as WaveShaperNode
-        if (vname === 'accord') ws.oversample = '4x'
+        if (vname === 'vos') ws.oversample = '4x'
         if (cal.shapePost !== 1) { const pg = ctx.createGain(); pg.gain.value = cal.shapePost; link(pg) }
       }
       if (v.distort !== undefined && Number(v.distort) > 0) {
         const amt = Number(v.distort)
         const k = Math.exp(amt) - 1
         const ws = link(shaper('distort', amt, (x) => ((1 + k) * x) / (1 + k * Math.abs(x)))) as WaveShaperNode
-        if (vname === 'accord') ws.oversample = '4x'
+        if (vname === 'vos') ws.oversample = '4x'
       }
       if (v.tremolo !== undefined || v.tremolosync !== undefined) head = tremolo(ctx, head, v, t0, stopAt, input.cps)
       if (v.compressor !== undefined) {
@@ -1326,7 +1325,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       build(0, 0)
       const q = 128 / sr
       for (let k = 1; k * WIN < seconds; k++) {
-        const at = Math.floor((k * WIN - (vname === 'accord' ? 0.1 : 0.02)) / q) * q
+        const at = Math.floor((k * WIN - (vname === 'vos' ? 0.1 : 0.02)) / q) * q
         ctx.suspend(at).then(() => { build(k, at); ctx.resume() })
       }
     }

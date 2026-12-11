@@ -24,7 +24,7 @@ Every machine name maps onto one of four synthesized kits. Every lane of a kit h
 | `.bank("RolandTR909")` | TR-909 style | kick body on F2 (87 Hz); toms A#2, D3, F3; `s("perc")` is a short blip |
 | `.bank("RolandTR808")` | TR-808 style | kick settles on G1 (49 Hz); toms E2, B2, E3; `s("cb")` is the cowbell, `s("perc")` a clave, `s("sh")` maracas |
 | `.bank("LinnDrum")` | 80s sample-machine style | tight kick on C#2 (69 Hz), light below 60 Hz; snare and clap carry a short gated room; `s("perc")` is a conga on A4 |
-| `.bank("accordclean")` | modern clean kit | punchy kick on G#1 (52 Hz); the snare has a clap layer; `s("perc")` is a finger snap |
+| `.bank("vosclean")` | modern clean kit | punchy kick on G#1 (52 Hz); the snare has a clap layer; `s("perc")` is a finger snap |
 
 Other machine names land on the same kits: early analog machines (`.bank("RolandTR606")`, `.bank("KorgMinipops")`)
 play the 808-style kit; 80s sample machines (`.bank("OberheimDMX")`, `.bank("RolandTR707")`, `.bank("EmuSP12")`,
@@ -148,7 +148,7 @@ render plays whatever the piece names. Every render writes a provenance file bes
 
 ```json
 {
-  "sounds": { "set": "cc0", "version": "eef0fd9e0bce" },
+  "sounds": { "set": "cc0", "version": "82d4990f34a0" },
   "licenses": ["CC0 1.0"],
   "credits": [],
   "packs": []

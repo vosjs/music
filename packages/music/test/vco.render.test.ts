@@ -23,7 +23,7 @@ import { printRows, row } from './helpers/rows.ts'
 import { bh4, dB, lab, maskedThreshold, powerSpec, rmsOf } from './helpers/worklet-lab.ts'
 
 /** the name the engine registers the oscillator processor under */
-const PROCESSOR = 'accord-vco'
+const PROCESSOR = 'vos-vco'
 const SR = 48000
 
 interface Run {

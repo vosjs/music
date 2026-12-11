@@ -1,6 +1,5 @@
 // Measurements for comparing our voice engine with Strudel's renders (node side): WAV reading, level,
-// envelopes, band levels, spectral centroid, stereo width. Used by scripts/voice-calibrate.ts and
-// scripts/voice-compare.ts.
+// envelopes, band levels, spectral centroid, stereo width.
 import { readFileSync } from 'node:fs'
 import { kWeight, type Stereo } from '../master/loudness.ts'
 
@@ -153,7 +152,7 @@ export function decayTime(env: number[], win: number, drop = 30, from = 0): numb
 }
 
 /** K-weighted level (dB) of the loudest `win` seconds of a mono signal: the level measure for one-shot drum
- *  hits (scripts/build-drum-kits.ts levels layers with it, win 0.1; 0.4 = momentary-max loudness) */
+ *  hits (the drum kits' layers are levelled with it, win 0.1; 0.4 = momentary-max loudness) */
 export function shortLoud(x: Float32Array | Float64Array, sr: number, win = 0.1): number {
   const k = kWeight(Float32Array.from(x), sr)
   const w = Math.round(win * sr)

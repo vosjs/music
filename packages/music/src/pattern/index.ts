@@ -1,4 +1,4 @@
-// Accord's pattern language: Strudel's notation (mini-notation, pattern functions, controls) on an
+// The pattern language: Strudel's notation (mini-notation, pattern functions, controls) on an
 // MIT implementation. `evaluate(code).events(seconds)` gives the event list the voice engine plays.
 export { Fraction, F } from './fraction.ts'
 export { TimeSpan, Hap } from './span.ts'

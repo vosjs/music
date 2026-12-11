@@ -26,7 +26,7 @@ import { printRows, row } from './helpers/rows.ts'
 import { bh4, cents, dB, lab, maskedThreshold, peakFreq, powerSpec, rmsOf, spectrum } from './helpers/worklet-lab.ts'
 
 /** the name the engine registers the filter processor under */
-const PROCESSOR = 'accord-vcf'
+const PROCESSOR = 'vos-vcf'
 const MODELS = ['ladder', 'ota', 'diode', 'svf', 'skf']
 const SR = 48000
 const LAT = 27 // half-band latency in base samples (2M - 1, M = 14)

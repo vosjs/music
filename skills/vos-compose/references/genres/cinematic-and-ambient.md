@@ -13,7 +13,7 @@ Bars for 30 / 45 / 60 s name the bar whose downbeat is the final hit or chord, w
 | Hybrid trailer | 96 to 120 | 2.00 s at 120; 14 / 22 / 29 | none | `taiko_ens`, `timpani`, `impact`, `riser`, `reverse_cymbal`; quiet machine hats if any | a synth pulse on the root plus a sine sub; no bass in the bar before the hit | a minor loop, 2 bars a chord; one chord from outside the key at the lift | minimal: a rising scale or one repeated note, in three octaves at the climax |
 | Cinematic piano and strings | 76 to 88 | 2.93 s at 82; 10 / 15 / 20 | none | none until the build; then `taiko_ens`, ticks on `kit_hat`, a `timpani` roll | the piano's left hand and the celli; a sine sub at the climax | a 4-bar loop whose 4th bar is different on every pass | the piano tune; violins take it in octaves at the climax |
 | Ambient piano | 60 to 76 | 3.33 s at 72; 9 / 13 / 18 | none | none | the piano's left hand; celli on root and fifth | 4 chords, 1 or 2 bars each; one borrowed chord before the end | a motif of 2 to 6 notes around one repeated note |
-| Minimal ambient electronica | 100 to 116 | 2.14 s at 112; 13 / 20 / 27 | none | `.bank("accordclean")` kick over a sine, a `body_perc` snap, `.bank("RolandTR909")` hats | a sine sub plus a dark saw through `ftype("ladder")`, mono, held roots | 4 chords, 2 bars each, one top note held | a mallet riff written as a rhythm part; no lead |
+| Minimal ambient electronica | 100 to 116 | 2.14 s at 112; 13 / 20 / 27 | none | `.bank("vosclean")` kick over a sine, a `body_perc` snap, `.bank("RolandTR909")` hats | a sine sub plus a dark saw through `ftype("ladder")`, mono, held roots | 4 chords, 2 bars each, one top note held | a mallet riff written as a rhythm part; no lead |
 
 ## Drums and percussion
 

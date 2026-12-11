@@ -6,8 +6,9 @@ import { SOUNDS_VERSION, soundFile } from './files.ts'
 /** the public address of the sound set */
 export const SOUNDS_HOST = 'https://sounds.vos.so'
 
-/** the lists that travel with the sounds: every source and licence, and the credits the credited sounds require */
-export const SOUND_RECORDS: readonly string[] = ['LICENSES.md', 'racks/CREDITS.md']
+/** the lists that travel with the sounds (sounds/LICENSES.md and sounds/CREDITS.md in this repository): every
+ *  source and licence, and the credits the credited sounds require */
+export const SOUND_RECORDS: readonly string[] = ['LICENSES.md', 'CREDITS.md']
 
 /** a path as files.json writes one: plain segments, no `..`, nothing absolute */
 export const isSoundPath = (path: string): boolean =>

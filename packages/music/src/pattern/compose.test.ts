@@ -1,4 +1,4 @@
-// Variation functions (Strudel's, expected values from Strudel's exported events) and accord's
+// Variation functions (Strudel's, expected values from Strudel's exported events) and this engine's
 // composition helpers (lead, approach, line, parseChord): npx tsx --test src/pattern/*.test.ts
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
@@ -54,7 +54,7 @@ test('linger, zoom, ribbon, brak', () => {
   assert.deepEqual(ev(n('0 1').brak(), 2).map((e) => [e[0], e[2].n]), [[0, 0], [0.5, 1], [1.25, 0], [1.5, 1]])
 })
 
-// ---------------------------------------------------------------- accord helpers
+// ---------------------------------------------------------------- composition helpers
 
 test('parseChord reads the symbols voicing() drops', () => {
   const pcs = (sym: string) => parseChord(sym)!.tones.map((t) => t.pc).sort((a, b) => a - b)

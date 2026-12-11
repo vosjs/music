@@ -10,10 +10,10 @@ Bars for 30 / 45 / 60 s name the bar whose downbeat is the final hit, with about
 | Genre | Tempo | Bar; bars for 30 / 45 / 60 s | Swing | Kit | Bass | Harmony | Hook |
 |---|---|---|---|---|---|---|---|
 | Melodic deep house | 120 to 126 | 1.94 s at 124; 15 / 23 / 30 | hats, percussion, bass and stabs, `swingBy(0.06, 8)` to `swingBy(0.16, 8)` | `.bank("RolandTR909")`, layered kick, two claps | sine sub plus a filtered saw; long roots, an off-beat octave answer | 2 to 4 chords, 1 or 2 bars each; one chord for 8 bars also works | yes: a short pluck or stab riff |
-| Minimal tech house | 124 to 128 | 1.90 s at 126; 15 / 23 / 31 | straight, or up to `swingBy(0.08, 8)` on hats and percussion | `.bank("RolandTR909")` or `.bank("accordclean")`, kick in three layers | one or two pitches, short notes between the kicks | one chord, or none: a single stab on an off-beat | the bass figure or the stab is the riff; no lead |
-| Tropical house | 100 to 110 | 2.31 s at 104; 13 / 19 / 26 | hats and conga, `swingBy(0.12, 8)` | `.bank("accordclean")`, snaps on 2 and 4, open hat on the off-beats | sine sub plus a saw through `ftype("ladder")`; a bounce of 3 or 4 notes a bar | 4 chords, 1 bar each, one loop for the whole cue | yes: a mallet riff written as a rhythm part; no separate lead |
+| Minimal tech house | 124 to 128 | 1.90 s at 126; 15 / 23 / 31 | straight, or up to `swingBy(0.08, 8)` on hats and percussion | `.bank("RolandTR909")` or `.bank("vosclean")`, kick in three layers | one or two pitches, short notes between the kicks | one chord, or none: a single stab on an off-beat | the bass figure or the stab is the riff; no lead |
+| Tropical house | 100 to 110 | 2.31 s at 104; 13 / 19 / 26 | hats and conga, `swingBy(0.12, 8)` | `.bank("vosclean")`, snaps on 2 and 4, open hat on the off-beats | sine sub plus a saw through `ftype("ladder")`; a bounce of 3 or 4 notes a bar | 4 chords, 1 bar each, one loop for the whole cue | yes: a mallet riff written as a rhythm part; no separate lead |
 | Nu-disco | 114 to 122 | 2.03 s at 118; 14 / 22 / 29 | hats, guitar, conga and bass, `swingBy(0.08, 8)` | `.bank("RolandTR909")`, two claps, conga from the `.bank("LinnDrum")` percussion | octaves: root on the beat, octave on the off-beat | 4 chords, 1 bar each, about half the changes pushed a 16th or an 8th | yes: a 4-bar synth phrase, stated twice with a new ending |
-| Disco-funk | 116 to 128 | 2.00 s at 120; 15 / 22 / 30 | none; the kit is played straight | `kit_kick`, `kit_snare`, `kit_hat`, `kit_ohat`, with a `.bank("accordclean")` kick under | `bass_finger` octaves, the octave louder than the root | a one-chord vamp, with one move of 2 + 2 bars | yes: brass stabs, a 3-note pickup on beat 4 |
+| Disco-funk | 116 to 128 | 2.00 s at 120; 15 / 22 / 30 | none; the kit is played straight | `kit_kick`, `kit_snare`, `kit_hat`, `kit_ohat`, with a `.bank("vosclean")` kick under | `bass_finger` octaves, the octave louder than the root | a one-chord vamp, with one move of 2 + 2 bars | yes: brass stabs, a 3-note pickup on beat 4 |
 
 ## Drums
 
@@ -51,8 +51,8 @@ const b = note("[a1@2 a2 a2 a1@2 a2 a2 a1@2 a2 a2 a1@2 a2 ~]")           // root
   .velocity("[.8@2 1 .42 .76@2 .95 .38 .78@2 1 .42 .76@2 .95 0]")
 $: b.s("bass_finger").clip(1).release(0.08).lpf(800).veltone(0.5).gain(0.74).orbit(2)
 $: b.s("sine").clip(0.8).decay(0.15).sustain(0.6).lpf(150).gain(0.3).orbit(2)
-$: s("bd*4").bank("accordclean").gain(0.8).orbit(1)
-$: s("bd*4").bank("accordclean").gain(0).duck(2).duckdepth(0.12).duckattack(0.1).orbit(9)   // silent sidechain key
+$: s("bd*4").bank("vosclean").gain(0.8).orbit(1)
+$: s("bd*4").bank("vosclean").gain(0).duck(2).duckdepth(0.12).duckattack(0.1).orbit(9)   // silent sidechain key
 master({ monobass: 120 })
 ```
 
@@ -93,7 +93,7 @@ const ANSWER = [[6, 2, 'c5', 0.85], [9, 1, 'b4', 0.7], [10, 2, 'a4', 0.8], [12, 
 const bar = (b, ev) => ev.map(([s, l, n, v]) => [b, s, l, n, v])
 $: line([...bar(1, PICK), ...bar(2, PICK), ...bar(3, PICK), ...bar(4, ANSWER)], { bars: 4 })
   .s("brass_stab").clip(0.85).release(0.1).veltone(0.3).hpf(180).gain(0.64).pan(0.56).room(0.16).roomtype("plate").orbit(4)
-$: s("bd*4").bank("accordclean").orbit(1)
+$: s("bd*4").bank("vosclean").orbit(1)
 ```
 
 ## Sound: patches that worked

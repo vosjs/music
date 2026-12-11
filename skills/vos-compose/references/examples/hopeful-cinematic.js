@@ -131,7 +131,7 @@ const bass = stack(
 
 const kick = stack(
   kickPat.s('sine').note('d1').penv(24).pdecay(0.045).attack(0.002).decay(0.38).sustain(0).gain(1.3),
-  kickPat.s('bd').bank('accordclean').hpf(350).gain(0.34),
+  kickPat.s('bd').bank('vosclean').hpf(350).gain(0.34),
 ).orbit(4)
 const rim = rimPat.s('kit_rim').late(ms(6)).hpf(250).gain(0.75).pan(0.44)
   .room(0.14).roomtype('hall').roomsize(1.6).roompre(0.015).roomhp(400).orbit(4)

@@ -46,7 +46,7 @@ describe.skipIf(!sounds)('sound sets', () => {
     expect(p.licenses).toEqual(['CC BY 4.0', 'CC0 1.0'])
     expect(p.credits.map((c) => [c.sound, c.license])).toEqual([['keys.rhodes', 'CC BY 4.0']])
     expect(p.credits[0].credit).toContain('jRhodes3d by Jeff Learman')
-    expect(new Set(p.files.map((f) => f.sound))).toEqual(new Set(['accord909', 'piano.grand', 'keys.rhodes']))
+    expect(new Set(p.files.map((f) => f.sound))).toEqual(new Set(['vos909', 'piano.grand', 'keys.rhodes']))
     for (const f of p.files) { expect(f.sha256).toMatch(/^[0-9a-f]{64}$/); expect(f.changed).toBeUndefined() }
     expect(p.code.sha256).toMatch(/^[0-9a-f]{64}$/)
     expect(p.engine.name).toBe('@vosjs/music')

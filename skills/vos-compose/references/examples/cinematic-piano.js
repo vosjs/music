@@ -152,7 +152,7 @@ const kickMap = (b) => (b >= 5 && b <= 8 ? { 0: 0.6, ...(b === 8 ? { 14: 0.4 } :
 const kickL = lane(kickMap)
 const kick = stack(
   kickL.s('sine').note('f1').penv(24).pdecay(0.045).attack(0.002).decay(0.42).sustain(0).gain(0.9),
-  kickL.s('bd').bank('accordclean').hpf(350).gain(0.18),
+  kickL.s('bd').bank('vosclean').hpf(350).gain(0.18),
 ).orbit(6)
 // ticking hats: 8ths in B, 16ths in C, accented in 3s against the bar (acoustic hat, soft, to the right)
 const TICK8 = { 0: 0.5, 2: 0.3, 4: 0.42, 6: 0.32, 8: 0.48, 10: 0.3, 12: 0.42, 14: 0.34 }

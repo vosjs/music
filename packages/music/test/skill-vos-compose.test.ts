@@ -147,13 +147,12 @@ describe.skipIf(!files.length)('skills/vos-compose', () => {
     assert.deepEqual([...new Set(unknown)], [])
   })
 
-  test('the writing rules: no em-dash, and the old engine name only as an identifier a piece types', () => {
+  test('the writing rules: no em-dash, and no private name', () => {
     const problems: string[] = []
-    const ids = /\baccord(808|909|80s|clean)\b/g
     for (const f of files.filter((x) => /\.(md|js|json|txt)$/.test(x))) {
       readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
         if (line.includes('—')) problems.push(`${rel(f)}:${i + 1}: em-dash`)
-        if (/accord/i.test(line.replace(ids, ''))) problems.push(`${rel(f)}:${i + 1}: names the old engine`)
+        if (/accord/i.test(line)) problems.push(`${rel(f)}:${i + 1}: a private name`)
       })
     }
     assert.deepEqual(problems, [])

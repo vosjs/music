@@ -39,9 +39,9 @@ export interface RenderEventsOptions {
   seed?: number
   browser?: Browser
   cal?: Partial<typeof CAL>
-  /** bus / master processing: piece.automation(seconds) (accord extension) */
+  /** bus / master processing: piece.automation(seconds) (this engine's extension) */
   mix?: MixInput
-  /** synth voicing: 'accord' (default: the voice-core defaults) or 'strudel' (every default off: the base law) */
+  /** synth voicing: 'vos' (default: the voice-core defaults) or 'plain' (every default off: the base law) */
   voicing?: VoicingName
   /** A stem render: `mute[i]` true leaves event i unheard. The event is still built and still takes its turn
    *  in everything the events share (round robins, random draws, choke groups, the ducks it keys), so the
@@ -248,7 +248,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
   })
   try {
     await page.goto(`${ORIGIN}/voice.html`)
-    const input = { seconds: opts.seconds, sampleRate: sr, events: play, cps: opts.cps ?? 0.5, seed: opts.seed ?? 1, cal: opts.cal, mix: opts.mix, voicing: opts.voicing ?? 'accord', urls: urls.map((u) => ORIGIN + u) }
+    const input = { seconds: opts.seconds, sampleRate: sr, events: play, cps: opts.cps ?? 0.5, seed: opts.seed ?? 1, cal: opts.cal, mix: opts.mix, voicing: opts.voicing ?? 'vos', urls: urls.map((u) => ORIGIN + u) }
     dbg('page ready')
     const info = await page.evaluate((inp) => (window as any).__voice.render(inp), input as any)
     dbg(`rendered (${info.renderMs} ms in page)`)

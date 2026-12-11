@@ -4,7 +4,7 @@
 // the folder that holds `drums/`, `racks/`, `piano/`, ...). What is here:
 //  - the racks and kits (racks.json, instruments.json), the named sounds with their licence and source
 //    (sounds.json: VCSL, VSCO-2-CE, Sonic Pi, FreePats and sounds made here) and the synthesized drum
-//    machines (drum-kits.json: accord808, accord909, accord80s, accordclean).
+//    machines (drum-kits.json: vos808, vos909, vos80s, vosclean).
 //  - Drum-machine banks map onto those kits; their lanes and the acoustic kit_* sounds have velocity layers
 //    (velocity picks the layer, round robin rotates inside it: layerInfo / pickLayer below).
 //
@@ -38,7 +38,7 @@ export const inSet = (set: SoundSet | undefined, license: SoundLicense) => !set 
 
 /** where a sound comes from: the manifest row that plays it */
 export interface Origin {
-  /** the row's id: a rack or instrument (`keys.rhodes`), a named sound (`timpani`) or a drum kit (`accord909`) */
+  /** the row's id: a rack or instrument (`keys.rhodes`), a named sound (`timpani`) or a drum kit (`vos909`) */
   sound: string
   license: SoundLicense
   /** who made it and where it was taken from */
@@ -116,7 +116,7 @@ export interface NamedSound {
   sustain?: boolean
   /** loop points (seconds) per note; layered sounds: per file path */
   loops?: Record<string, [number, number]>
-  /** pitched velocity layers (accord's mallets and flutes): files[layer][take] = {note: file}; `files` is the
+  /** pitched velocity layers (the mallets and flutes): files[layer][take] = {note: file}; `files` is the
    *  top layer's first take. Velocity picks the layer (even split, as for the drum kits), takes rotate, and
    *  noteDb[note][layer] compensates the chosen layer to refLayer's level on that note (the layer changes the
    *  timbre, not the level curve); layerDb is the mean over notes */
@@ -140,7 +140,7 @@ export function namedSounds(has: HasFile): Record<string, NamedSound> {
 // ---------------------------------------------------------------------------------------------
 // the synthesized drum machines (sounds/drum-kits.json)
 
-/** lanes every accord drum machine has (all the lanes Strudel's machines use) */
+/** lanes every vos drum machine has (all the lanes Strudel's machines use) */
 export const DRUM_LANES = ['bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'lt', 'mt', 'ht', 'cr', 'rd', 'cb', 'sh', 'perc'] as const
 export interface DrumKitLane { what: string; tune?: string; pitchHz?: number; files: string[]; layers: number; rr: number; layerDb: number[]; targetDb: number }
 export interface DrumKit { license: License; credit: string; title: string; stands_for: string; gainDb: number; lanes: Record<string, DrumKitLane> }
@@ -155,28 +155,28 @@ export function drumManifest(has: HasFile): DrumManifest {
 }
 
 // ---------------------------------------------------------------------------------------------
-// shipping map: what each Strudel name used in our files plays in accord
+// shipping map: what each Strudel name used in our files plays here
 
-/** Strudel drum machine -> accord kit (ship set). accord's own names (`accord909`, ...) play their kit;
- *  `studio` / `acoustic` are the studio's library kits; any other bank plays accordclean. */
+/** Strudel drum machine -> vos kit (ship set). The kits' own names (`vos909`, ...) play their kit;
+ *  `studio` / `acoustic` are the studio's library kits; any other bank plays vosclean. */
 export const SHIP_KIT_FOR_BANK: Record<string, string> = {
-  RolandTR909: 'accord909', RolandTR808: 'accord808',
+  RolandTR909: 'vos909', RolandTR808: 'vos808',
   // analog / early machines: the 808-style kit
-  RolandTR606: 'accord808', RolandCompurhythm78: 'accord808', RolandCompurhythm1000: 'accord808', RolandCompurhythm8000: 'accord808',
-  KorgKR55: 'accord808', KorgKPR77: 'accord808', KorgMinipops: 'accord808', BossDR55: 'accord808', RhythmAce: 'accord808',
-  SimmonsSDS400: 'accord808', SimmonsSDS5: 'accord808', UnivoxMicroRhythmer12: 'accord808', SakataDPM48: 'accord808', DoepferMS404: 'accord808',
+  RolandTR606: 'vos808', RolandCompurhythm78: 'vos808', RolandCompurhythm1000: 'vos808', RolandCompurhythm8000: 'vos808',
+  KorgKR55: 'vos808', KorgKPR77: 'vos808', KorgMinipops: 'vos808', BossDR55: 'vos808', RhythmAce: 'vos808',
+  SimmonsSDS400: 'vos808', SimmonsSDS5: 'vos808', UnivoxMicroRhythmer12: 'vos808', SakataDPM48: 'vos808', DoepferMS404: 'vos808',
   // 80s sample machines: the LinnDrum / 80s kit
-  LinnDrum: 'accord80s', LinnLM1: 'accord80s', LinnLM2: 'accord80s', Linn9000: 'accord80s', AkaiLinn: 'accord80s', OberheimDMX: 'accord80s',
-  EmuDrumulator: 'accord80s', EmuSP12: 'accord80s', SequentialCircuitsDrumtracks: 'accord80s', SequentialCircuitsTom: 'accord80s',
-  RolandTR707: 'accord80s', RolandTR727: 'accord80s', RolandTR505: 'accord80s', RolandTR626: 'accord80s', YamahaRX5: 'accord80s', YamahaRX21: 'accord80s',
-  KorgDDM110: 'accord80s', CasioRZ1: 'accord80s', BossDR110: 'accord80s', BossDR220: 'accord80s', AlesisHR16: 'accord80s', XdrumLM8953: 'accord80s',
+  LinnDrum: 'vos80s', LinnLM1: 'vos80s', LinnLM2: 'vos80s', Linn9000: 'vos80s', AkaiLinn: 'vos80s', OberheimDMX: 'vos80s',
+  EmuDrumulator: 'vos80s', EmuSP12: 'vos80s', SequentialCircuitsDrumtracks: 'vos80s', SequentialCircuitsTom: 'vos80s',
+  RolandTR707: 'vos80s', RolandTR727: 'vos80s', RolandTR505: 'vos80s', RolandTR626: 'vos80s', YamahaRX5: 'vos80s', YamahaRX21: 'vos80s',
+  KorgDDM110: 'vos80s', CasioRZ1: 'vos80s', BossDR110: 'vos80s', BossDR220: 'vos80s', AlesisHR16: 'vos80s', XdrumLM8953: 'vos80s',
   // the MPC60 bank is acoustic-sounding hits: the studio's acoustic kit, as before
   AkaiMPC60: 'acoustic',
-  accord808: 'accord808', accord909: 'accord909', accord80s: 'accord80s', accordclean: 'accordclean',
+  vos808: 'vos808', vos909: 'vos909', vos80s: 'vos80s', vosclean: 'vosclean',
   studio: 'studio', acoustic: 'acoustic',
 }
-const DEFAULT_KIT = 'accordclean'
-/** lanes some kits lack, mapped to the closest lane they have (accord kits: only Strudel's odd lanes) */
+const DEFAULT_KIT = 'vosclean'
+/** lanes some kits lack, mapped to the closest lane they have (vos kits: only Strudel's odd lanes) */
 const LANE_FALLBACK: Record<string, string> = { mt: 'lt', ht: 'lt', cr: 'cr', rd: 'oh', cb: 'rim', perc: 'rim', misc: 'perc', fx: 'cr', tb: 'sh' }
 const LANE_FALLBACK_STUDIO: Record<string, string> = { ...LANE_FALLBACK, misc: 'rim' }
 
@@ -219,7 +219,7 @@ export function pickLayer(info: LayerInfo, v: Record<string, any>, take: (group:
   return { n: (group * info.layers + layer) * info.rr + t, trimDb: row[info.refLayer] - row[layer], layer }
 }
 
-/** pitched GM / Strudel names -> accord library sound (name in libraryBanks) */
+/** pitched GM / Strudel names -> library sound (name in libraryBanks) */
 export const SHIP_PITCHED: Record<string, string> = {
   piano: 'grand', gm_piano: 'grand', gm_epiano1: 'rhodes', rhodes: 'rhodes',
   gm_electric_bass_finger: 'bass_finger', bass_finger: 'bass_finger', gm_acoustic_bass: 'bass_upright', gm_contrabass: 'bass_upright',
@@ -229,24 +229,23 @@ export const SHIP_PITCHED: Record<string, string> = {
   gm_alto_sax: 'sax_alto', gm_drawbar_organ: 'organ_drawbar', gm_percussive_organ: 'organ_perc', gm_orchestral_harp: 'harp_concert',
 }
 /** level trims (dB) for shipping substitutes: LUFS of the Strudel sound minus LUFS of ours on the same
- *  hit/note (measured with both sample sets through this engine). The accord drum kits need none for the
- *  machines they stand in for: their lanes are levelled to them when built (scripts/build-drum-kits.ts;
- *  scripts/check-drum-kits.ts measures what is left). */
+ *  hit/note (measured with both sample sets through this engine). The vos drum kits need none for the
+ *  machines they stand in for: their lanes are levelled to them when built. */
 export const SHIP_TRIM: Record<string, number> = {
-  // accord drum kits: what is left after levelling (very short hits), scripts/check-drum-kits.ts 2026-12-09
+  // vos drum kits: what is left after levelling (very short hits), measured 2026-12-09
   RolandTR909_rim: 0.7, RolandTR808_rim: 3, RolandTR808_sh: -2.3, RolandTR808_perc: 0.7, LinnDrum_rim: 0.7, LinnDrum_sh: -0.5,
 'AkaiMPC60_bd': 1.2, 'AkaiMPC60_sd': 7.1, 'AkaiMPC60_cp': 3.2, 'AkaiMPC60_hh': 4.2, 'AkaiMPC60_oh': 2.7, 'AkaiMPC60_rim': 12, 'AkaiMPC60_lt': -2.9, 'AkaiMPC60_mt': 0.1, 'AkaiMPC60_ht': 0, 'AkaiMPC60_cr': 9, 'piano': -0.1, 'gm_epiano1': -2.1, 'gm_electric_bass_finger': 3.9, 'gm_acoustic_bass': 0.5, 'gm_contrabass': -2.6, 'gm_string_ensemble_1': 14, 'gm_string_ensemble_2': 14, 'gm_glockenspiel': 9.5,
-  // Strudel-name substitutes (library/strudel-sounds.json), measured by scripts/voice-ship-trim.ts
+  // Strudel-name substitutes
   gm_pad_warm: 7.5, gm_choir_aahs: 2.7, gm_synth_choir: 4.5, gm_vibraphone: 21.8, gm_french_horn: 8.4, gm_muted_trumpet: 14.3,
   gm_taiko_drum: 12.1, gm_clavinet: 21.3, timpani: 0, gong: 0, tambourine: 0, realclaps: 4.4, amencutup: -1.8, breaks165: -1.9,
   glitch: -5.2, glitch2: 18.2, noise2: 3.1, click: 0.8, bleep: 3.1, speakspell: 0.4,
-  // mallets and flutes (2026-12-10): what their level match (scripts/fetch-strudel-sounds.ts --stage level, limit 0:
+  // mallets and flutes (2026-12-10): what their level match (limit 0:
   // vs gm_vibraphone / sax_alto) left short of the files' peaks; played as trim so the attacks are not limited
   marimba: 3.9, xylophone: 9.4, glockenspiel: 14.4, flute: 9.7, flute_nv: 7.8, flute_stac: 3.8 }
 
 /** names our files use that have no licensed equivalent yet (rendered silent with ship samples).
  *  The former gaps (gm_pad_warm, gm_choir_aahs, timpani, amencutup, ...) are filled by
- *  library/strudel-sounds.json (scripts/fetch-strudel-sounds.ts); this lists what a missing fetch means. */
+ *  sounds/sounds.json; this lists what a missing fetch means. */
 export const SHIP_GAPS: Record<string, string> = {
   x: 'unknown sound',
 }
@@ -334,8 +333,8 @@ export class SampleMap {
     if (bank) {
       if (!SHIP_KIT_FOR_BANK[bank] && this.packKeys.has(`${bank}_${s}`)) return `${bank}_${s}`
       let kit = SHIP_KIT_FOR_BANK[bank] ?? DEFAULT_KIT
-      // accord kits not built (scripts/build-drum-kits.ts): the studio kit, as before they existed
-      if (kit.startsWith('accord') && !this.drums.kits[kit]) kit = 'studio'
+      // vos kits not built: the studio kit, as before they existed
+      if (kit.startsWith('vos') && !this.drums.kits[kit]) kit = 'studio'
       const fb = kit === 'studio' || kit === 'acoustic' ? LANE_FALLBACK_STUDIO : LANE_FALLBACK
       for (const lane of [s, fb[s]]) if (lane && this.find(`${kit}_${lane}`)) return `${kit}_${lane}`
       return null
@@ -345,13 +344,13 @@ export class SampleMap {
     return null
   }
 
-  /** velocity layers of this event's sound (ship set only): accord drum-kit lanes and the acoustic kit_*
+  /** velocity layers of this event's sound (ship set only): vos drum-kit lanes and the acoustic kit_*
    *  sounds; null for everything else (and for the whole test set) */
   layerInfo(v: Record<string, any>): LayerInfo | null {
     const s = String(v.s)
     const key = this.keyFor(s, v.bank)
     if (!key) return null
-    const m = /^(accord[a-z0-9]+)_([a-z]+)$/.exec(key)
+    const m = /^(vos[a-z0-9]+)_([a-z]+)$/.exec(key)
     if (m && v.bank) {
       const l = this.drums.kits[m[1]]?.lanes[m[2]]
       if (l) return { key, groups: 1, layers: l.layers, rr: l.rr, refLayer: l.layers - 1, layerDb: [l.layerDb], nMode: 'take' }
@@ -361,7 +360,7 @@ export class SampleMap {
     return null
   }
 
-  /** velocity layers of a pitched sound (ship set: the `layered` sounds of library/strudel-sounds.json), else null */
+  /** velocity layers of a pitched sound (ship set: the `layered` sounds of sounds/sounds.json), else null */
   pitchedLayers(v: Record<string, any>): { key: string; layers: number; rr: number; refLayer: number; layerDb: number[] } | null {
     if (v.bank) return null
     const key = this.keyFor(String(v.s), v.bank)
@@ -378,7 +377,7 @@ export class SampleMap {
     const { base, bank } = this.find(key)!
     const origin = this.origins[key]
     let trim: number | undefined = SHIP_TRIM[v.bank ? `${v.bank}_${s}` : s]
-    // accord drum kits: the files carry headroom (gainDb gives it back)
+    // vos drum kits: the files carry headroom (gainDb gives it back)
     const kitGain = v.bank ? this.drums.kits[key.replace(/_[a-z]+$/, '')]?.gainDb : undefined
     if (kitGain) trim = (trim ?? 0) + kitGain
     const sub = !v.bank ? this.subs[key] : undefined
@@ -414,14 +413,14 @@ export class SampleMap {
 
 }
 
-/** The shipping map as a table, for docs: Strudel name -> accord source (or gap). */
+/** The shipping map as a table, for docs: Strudel name -> source (or gap). */
 export function shippingTable(has: HasFile, names: string[], banks: string[]): { name: string; source: string }[] {
   const lib = libraryBanks().banks
   const rows: { name: string; source: string }[] = []
   for (const b of banks) {
     const kit = SHIP_KIT_FOR_BANK[b] ?? DEFAULT_KIT
-    rows.push({ name: `bank ${b}`, source: kit.startsWith('accord')
-      ? `${kit} (accord-synthesized, library/drum-kits.json): ${DRUM_LANES.join(' ')}; 4 velocity layers x 4 round robins`
+    rows.push({ name: `bank ${b}`, source: kit.startsWith('vos')
+      ? `${kit} (synthesized here, sounds/drum-kits.json): ${DRUM_LANES.join(' ')}; 4 velocity layers x 4 round robins`
       : `kit.${kit === 'studio' ? 'electronic' : 'acoustic'} lanes (bd sd cp hh oh rim sh lt cr; mt/ht -> lt)` })
   }
   const subs = namedSounds(has)
@@ -431,7 +430,7 @@ export function shippingTable(has: HasFile, names: string[], banks: string[]): {
     if (k) {
       const id = STUDIO_PITCHED[k] ?? (k === 'vinyl' ? 'fx/vinyl.wav' : k)
       rows.push({ name: n, source: id })
-    } else rows.push({ name: n, source: `GAP: ${SHIP_GAPS[n] ?? 'no licensed source (run scripts/fetch-strudel-sounds.ts?)'}` })
+    } else rows.push({ name: n, source: `GAP: ${SHIP_GAPS[n] ?? 'no licensed source'}` })
   }
   return rows
 }

@@ -4,7 +4,7 @@ cell hits ARR lane
 VOS_MUSIC_SOUNDS check cards render
 js wav
 _ c3 eb3 a t dur
-RolandTR909 RolandTR808 LinnDrum accordclean
+RolandTR909 RolandTR808 LinnDrum vosclean
 maj9
 count up down seconds
 parts

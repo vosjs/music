@@ -1,4 +1,4 @@
-// accord-vco: an analog-style oscillator as an AudioWorklet (accord's own MIT code, written from papers):
+// vos-vco: an analog-style oscillator as an AudioWorklet (this engine's own MIT code, written from papers):
 // band-limited saw / pulse / triangle by polyBLEP and polyBLAMP residuals (Valimaki & Huovilainen, IEEE SPM 2007;
 // the B-spline kernels of Valimaki, Pekonen & Nam, JASA 2012; Esqueda, Valimaki & Bilbao, "Rounding corners with
 // BLAMP", DAFx-16) at 2x the sample rate with a half-band decimator; hard sync with the residuals placed at the
@@ -19,7 +19,7 @@ declare function registerProcessor(name: string, ctor: any): void
 declare class AudioWorkletProcessor { constructor(options?: any) }
 
 /** The processor module. Self-contained (no outside references), so its source text is the worklet module. */
-export function accordVcoModule() {
+export function vcoModule() {
   const WAVES: Record<string, number> = { saw: 0, pulse: 1, tri: 2 }
   // output levels matched to Chrome's built-in OscillatorNode types (scripts/vco-check.ts: rms within 0.1 dB)
   const LEVEL = [0.8486, 0.8486, 1.0016]
@@ -214,11 +214,11 @@ export function accordVcoModule() {
       return true
     }
   }
-  registerProcessor('accord-vco', Vco)
+  registerProcessor('vos-vco', Vco)
 }
 
 /** the worklet module source (`__name`: some transpilers wrap named functions in a helper the worklet lacks) */
-export const VCO_MODULE = `var __name = (f) => f;\n(${accordVcoModule.toString()})();\n`
+export const VCO_MODULE = `var __name = (f) => f;\n(${vcoModule.toString()})();\n`
 
 // ------------------------------------------------------------------------------------------ main thread
 
@@ -236,7 +236,7 @@ registerOscModel({
     const { v, s } = spec
     const wave = WAVE_OF[s]
     const sync = has(v, 'sync')
-    const node = new AudioWorkletNode(ctx, 'accord-vco', {
+    const node = new AudioWorkletNode(ctx, 'vos-vco', {
       numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1],
       processorOptions: {
         // started 16 samples early: the decimator and look-ahead delay the output by 15

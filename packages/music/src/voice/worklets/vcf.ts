@@ -1,4 +1,4 @@
-// accord-vcf: analog-model voice filters in one AudioWorklet processor (accord's own MIT code, written from
+// vos-vcf: analog-model voice filters in one AudioWorklet processor (this engine's own MIT code, written from
 // papers and textbooks, no code copied):
 //   ladder  transistor ladder (Moog): four one-pole stages with tanh on each stage's input and state, inverted
 //           feedback k from the output, self-oscillation at k = 4 (Huovilainen, "Non-linear digital
@@ -18,7 +18,7 @@
 // so the saturators' products above 24 kHz are filtered instead of folding back.
 //
 // The cutoff is an a-rate AudioParam in Hz; the engine schedules lanes, filter envelopes and key tracking on it
-// (docs/synth-engine-notes.md, "Hook for worklet filters"). res (0..1.5, 1 = onset of self-oscillation), drive
+//. res (0..1.5, 1 = onset of self-oscillation), drive
 // (0..1, +30 dB into the filter at 1, +15 dB out), rescomp (0..1, makes up the ladder's bass loss) and morph (svf
 // LP -> notch -> HP) are AudioParams too.
 
@@ -31,7 +31,7 @@ declare function registerProcessor(name: string, ctor: any): void
 declare class AudioWorkletProcessor { constructor(options?: any) }
 
 /** The processor module. Self-contained (no outside references), so its source text is the worklet module. */
-export function accordVcfModule() {
+export function vcfModule() {
   // tanh(x)/x: [7/6] Pade approximant (max error 1e-4 against tanh), exact 1/|x| beyond the point where the
   // approximant reaches 1 (|x| = 4.97), so x * tr(x) is a smooth saturator bounded at +-1
   const tr = (x: number) => {
@@ -395,12 +395,12 @@ export function accordVcfModule() {
     st[0] = s1; st[1] = s2; st[4] = z1; st[5] = z2
   }
 
-  registerProcessor('accord-vcf', Vcf)
+  registerProcessor('vos-vcf', Vcf)
 }
 
 /** the worklet module source (what the engine passes to audioWorklet.addModule) */
 // (`__name`: some transpilers, e.g. tsx, wrap named functions in a helper that the worklet scope lacks)
-export const VCF_MODULE = `var __name = (f) => f;\n(${accordVcfModule.toString()})();\n`
+export const VCF_MODULE = `var __name = (f) => f;\n(${vcfModule.toString()})();\n`
 
 // ------------------------------------------------------------------------------------------ main thread
 
@@ -462,7 +462,7 @@ function buildVcf(ctx: BaseAudioContext, spec: FilterStageSpec, model: string): 
   const v = spec.v
   const channels = (spec as { channels?: number }).channels ?? (String(v.s) === 'supersaw' ? 2 : 1)
   const type = spec.type === 'lowpass' ? 'lp' : spec.type === 'highpass' ? 'hp' : 'bp'
-  const node = new AudioWorkletNode(ctx, 'accord-vcf', {
+  const node = new AudioWorkletNode(ctx, 'vos-vcf', {
     numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [channels], channelCount: channels, channelCountMode: 'explicit',
     processorOptions: { model, type, t0: spec.t0 - 0.005, end: spec.stopAt + 0.03, os: vcfOversample(v.drive), seed: (Math.round(spec.t0 * 1000) * 2654435761 + ++seedCounter) >>> 0 },
   })

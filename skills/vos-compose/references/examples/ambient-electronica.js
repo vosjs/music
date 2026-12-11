@@ -76,19 +76,19 @@ const endPat  = arrange([20, silence], [1, riffEnd])
 // ---------------------------------------------------------------- sounds
 // kick: clean machine kick + a short sine body tuned to A, soft click on top
 const kick = stack(
-  kickPat.s('bd').bank('accordclean').speed(0.92).gain(0.34).lpf(5000),
+  kickPat.s('bd').bank('vosclean').speed(0.92).gain(0.34).lpf(5000),
   kickPat.s('sine').note('a1').clip(0.28).attack(0.002).decay(0.14).sustain(0.7).release(0.08).penv(16).pdecay(0.025).gain(0.5),
 ).orbit(1)
 const key = kickPat.s('sine').note('c6').attack(0.001).decay(0.08).sustain(0).release(0.01).orbit(9)
 // snap: a recorded finger snap + the machine clap a few ms ahead, short plate
 const snap = stack(
   snapPat.s('body_perc').n(4).hpf(800).gain(2.0).late(ms(4)).pan(0.54),
-  snapPat.mul(velocity(0.7)).s('cp').bank('accordclean').hpf(900).gain(0.32).early(ms(2)).pan(0.47),
+  snapPat.mul(velocity(0.7)).s('cp').bank('vosclean').hpf(900).gain(0.32).early(ms(2)).pan(0.47),
 ).room(0.14).roomtype('plate').roomsize(0.8).roompre(0.012).roomhp(700).orbit(1)
 const hats = hhPat.s('hh').bank('RolandTR909').veltone(0.5).cut(1).hpf(7000).gain(0.4)
   .pan('[0.45 0.5 0.22 0.5 0.55 0.5 0.76 0.5 0.45 0.5 0.26 0.5 0.55 0.5 0.8 0.5]')
   .room(0.08).roomtype('room').roomsize(0.6).roomhp(3000).orbit(1)
-const ticks = tickPat.s('rim').bank('accordclean').veltone(0.5).hpf(1200).gain(0.2).pan(0.66).orbit(1)
+const ticks = tickPat.s('rim').bank('vosclean').veltone(0.5).hpf(1200).gain(0.2).pan(0.66).orbit(1)
 
 // bass: sine sub + a dark ladder saw for small speakers, mono legato, ducked lightly by the kick
 const bass = stack(

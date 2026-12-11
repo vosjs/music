@@ -1,4 +1,4 @@
-// Composition helpers (accord's own, not Strudel functions; see docs/engine-extensions.md,
+// Composition helpers (this engine's own, not Strudel functions,
 // "Composition helpers"):
 //
 //   lead()       voice leading: chord symbols -> voicings with a fixed voice count, common tones held,

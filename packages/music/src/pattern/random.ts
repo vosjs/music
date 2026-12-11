@@ -1,5 +1,5 @@
 // Seeded randomness as a pure function of time, matched to Strudel's output by black-box probing
-// (see docs/engine-pattern-notes.md): the value at time t (cycles) is a 32-bit xorshift (13, 17, 5)
+//: the value at time t (cycles) is a 32-bit xorshift (13, 17, 5)
 // of trunc(t * 2^29 / 300), reduced modulo 2^29 and scaled to [0, 1). The same time always gives the
 // same number, so `rand`, `irand`, `choose`, `degradeBy` and `sometimesBy` repeat exactly per position.
 

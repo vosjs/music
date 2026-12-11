@@ -14,8 +14,8 @@ export const SOUNDS = process.env.VOS_MUSIC_SOUNDS
 
 /** The two synth voicings, named for what they are: the base law (every voice-core default off) and the
  *  engine's default. The option values are being renamed, so the tests spell them here and nowhere else. */
-export const BASE_VOICING: VoicingName = 'strudel'
-export const CORE_VOICING: VoicingName = 'accord'
+export const BASE_VOICING: VoicingName = 'plain'
+export const CORE_VOICING: VoicingName = 'vos'
 
 /** Options every render in the tests carries. An option set here leaves the wrappers' own parameters,
  *  so a test cannot pass another value by accident. */

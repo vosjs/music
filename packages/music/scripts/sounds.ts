@@ -4,7 +4,7 @@
 //   tsx scripts/sounds.ts verify [--base <address>] [--only <prefix>] [--jobs 8]
 //
 // fetch downloads the set this version of the engine names (sounds/files.json) into <dir>, with the licence
-// and credit lists that travel with it. Every file is held to its SHA-256 before it is kept: one that does
+// and credit lists that travel with it (LICENSES.md, CREDITS.md). Every file is held to its SHA-256 before it is kept: one that does
 // not match is reported and not written. A file already there with the right bytes is left alone, so a
 // stopped run resumes. Afterwards point VOS_MUSIC_SOUNDS at <dir>. The whole set is about 1.1 GB.
 //
@@ -80,12 +80,12 @@ await Promise.all(Array.from({ length: jobs }, async () => {
   }
 }))
 
-// the licence and credit lists: not in files.json (they are prose, and are added to), so they are fetched and
-// kept as served
+// the licence and credit lists: held to the copies in this repository (sounds/LICENSES.md, sounds/CREDITS.md)
 if (!only) {
   for (const path of SOUND_RECORDS) {
     const r = await get(hostedSoundUrl(path, base))
     if (!r.body) { bad.push(`${path}: ${r.error ?? `status ${r.status}`}`); continue }
+    if (sha(r.body) !== sha(readFileSync(join(import.meta.dirname, '..', 'sounds', path)))) { bad.push(`${path}: the list served is not the one in this repository`); continue }
     if (dir) keep(path, r.body)
   }
 }

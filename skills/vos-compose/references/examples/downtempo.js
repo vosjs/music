@@ -150,7 +150,7 @@ const kickV = (b) => b === 17 ? steps([0], 0.95) : b === 11 ? steps([0], 0.9) : 
   : b === 16 ? steps([0, 7, 10], [1, 0.7, 0.8]) : b % 4 === 2 ? KB : KA
 const kickPat = lane(kickV)
 const kick = stack(
-  kickPat.s('bd').bank('accordclean').speed(1.06).gain(0.46).lpf(5000),
+  kickPat.s('bd').bank('vosclean').speed(1.06).gain(0.46).lpf(5000),
   kickPat.s('sine').note('a1').clip(0.35).attack(0.002).decay(0.09).sustain(0.75).release(0.1).penv(18).pdecay(0.03).gain(0.45),
   kickPat.s('white').bpf(1500).bpq(0.9).attack(0.0005).decay(0.014).sustain(0).gain(0.42),
 ).orbit(1)
@@ -176,14 +176,14 @@ const hhV = (b) => b >= 17 ? null : b <= 2 ? steps([0, 2, 4, 6, 8, 10, 12, 14], 
   : (b % 2 ? HAT : HAT2).map((v, i) => (b === 16 && i >= 12) ? 0 : v)
 const jit = (p) => p.late(perlin.range(0, ms(4)).fast(2).segment(16))
 const hats = stack(
-  jit(lane(hhV)).s('hh').bank('accordclean').veltone(0.6).cut(1).hpf(6500).lpf(11000).gain(0.32).pan(0.3),
-  lane((b) => drumsOn(b) && b % 2 === 0 && b !== 16 ? steps([14], 0.55) : null).s('oh').bank('accordclean').cut(1).decay(0.18).sustain(0)
+  jit(lane(hhV)).s('hh').bank('vosclean').veltone(0.6).cut(1).hpf(6500).lpf(11000).gain(0.32).pan(0.3),
+  lane((b) => drumsOn(b) && b % 2 === 0 && b !== 16 ? steps([14], 0.55) : null).s('oh').bank('vosclean').cut(1).decay(0.18).sustain(0)
     .hpf(6000).lpf(10000).gain(0.16).pan(0.66),
 ).swingBy(0.16, 8).room(0.1).roomtype('room').roomsize(0.4).roomhp(3000).orbit(1)
 // a soft reversed cymbal into bar 13 and a crash-free button (a ride bell tap)
 const fx = stack(
   lane((b) => b === 11 ? steps([9], 1) : null).s('reverse_cymbal').n(1).hpf(1500).gain(0.12),   // file 1 peaks at 3.743 s: lands on bar 13
-  lane((b) => b === 17 ? steps([0], 0.5) : null).s('rd').bank('accordclean').hpf(2000).gain(0.1),
+  lane((b) => b === 17 ? steps([0], 0.5) : null).s('rd').bank('vosclean').hpf(2000).gain(0.1),
 ).orbit(6)
 
 $: kick
