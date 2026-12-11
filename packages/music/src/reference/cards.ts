@@ -17,9 +17,6 @@
 
 export const CARD_VERSION = 1
 
-/** A blind test (`test`, as `x8`) and the brief in it (`brief`, as `disco-funk`) a track took part in. */
-export type CardTest = { test: string; brief: string }
-
 /** How far to trust one part of the reading. */
 export type CardConfidence = 'high' | 'medium' | 'low'
 
@@ -193,7 +190,7 @@ export type CardRhythm = {
   lanes: { kick: CardLaneRhythm | null; snare: CardLaneRhythm | null; hat: CardLaneRhythm | null; bass: CardLaneRhythm | null; other: CardLaneRhythm | null }
 }
 
-/** The summary numbers, in the research's own names, grouped by the script that defines each. See `PRODUCER_LABELS` for the handful producers quote. */
+/** The summary numbers, each under its measure's own name, grouped by the script that defines each. See `PRODUCER_LABELS` for the handful producers quote. */
 export type CardSummary = {
   /** form, repetition and harmony from the stems' audio (first 60 s): `harm_bar_run_mean`, `harm_bar_changes_per_8bars`, `mix_block_range`, `drum_lag4_exact_share`, `drums_entry_bar`, `top_pc_per_4bars` and others */
   arrangement: Record<string, Measure>
@@ -233,12 +230,6 @@ export type ReferenceCard = {
   /** the catalogue's tempo. Prefer `analysis.grid.bpm` where a caveat says the two differ. */
   bpm: number
   durationSeconds: number
-  /** the blind tests this track was played in as an opponent. Never use it as a reference for one of those tests. */
-  opponentIn: CardTest[]
-  /** the blind tests a piece was already built on this track for */
-  referenceIn: CardTest[]
-  /** true for the two tracks that were once reproduced note for note in the research */
-  reproduced: boolean
   analysis: CardAnalysis
   /** in words, everything that can make a number in this card misleading. Read these first. */
   caveats: string[]
@@ -264,8 +255,6 @@ export type CardIndexEntry = {
   bars: number
   durationSeconds: number
   ending: string | null
-  opponentIn: CardTest[]
-  referenceIn: CardTest[]
   /** how many caveats the card carries */
   caveats: number
 }
@@ -325,7 +314,6 @@ const NOTE_NAME = /^[A-Ga-g][#b♯♭]?-?\d$/
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isMeasure = (v: unknown) => v === null || isNum(v)
-const isTests = (v: unknown) => Array.isArray(v) && v.every((t) => isObj(t) && typeof t.test === 'string' && /^x\d+$/.test(t.test) && typeof t.brief === 'string' && t.brief.length > 0)
 
 /** What a card must never hold, wherever it is: a forbidden key, a list long enough to be a signal, a note name. */
 function forbidden(v: unknown, path: string, out: string[]) {
@@ -356,9 +344,6 @@ export function cardProblems(value: unknown): string[] {
   need(Array.isArray(c.machineTags) && c.machineTags.every((t) => isObj(t) && typeof t.label === 'string' && isNum(t.p)), 'machineTags must be a list of { label, p }')
   need(isNum(c.bpm) && c.bpm > 0, 'bpm must be a number')
   need(isNum(c.durationSeconds) && c.durationSeconds > 0, 'durationSeconds must be a number')
-  need(isTests(c.opponentIn), 'opponentIn must be a list of { test, brief }')
-  need(isTests(c.referenceIn), 'referenceIn must be a list of { test, brief }')
-  need(typeof c.reproduced === 'boolean', 'reproduced must be true or false')
   need(Array.isArray(c.caveats) && c.caveats.every((s) => typeof s === 'string'), 'caveats must be a list of strings')
 
   const an = c.analysis
@@ -442,14 +427,8 @@ export function parseCardIndex(value: unknown): CardIndex {
   if (value.count !== value.cards.length) bad('count does not match the list')
   for (const e of value.cards) {
     if (!isObj(e) || typeof e.slug !== 'string' || typeof e.mood !== 'string' || !isNum(e.bpm) || !isNum(e.bars)) bad(`an entry is incomplete: ${JSON.stringify(e).slice(0, 80)}`)
-    if (!isTests((e as Record<string, unknown>).opponentIn) || !isTests((e as Record<string, unknown>).referenceIn)) bad(`${(e as Record<string, unknown>).slug}: opponentIn and referenceIn must be lists of { test, brief }`)
   }
   return value as CardIndex
-}
-
-/** False when the track was played as an opponent in `test` (as `x8`): such a track is never that test's reference. */
-export function mayReference(card: { opponentIn: CardTest[] }, test: string): boolean {
-  return !card.opponentIn.some((o) => o.test === test)
 }
 
 /** One of the producers' quoted numbers from a card, by its label in `PRODUCER_LABELS`. */

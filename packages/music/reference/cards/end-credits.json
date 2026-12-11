@@ -14,13 +14,6 @@
   ],
   "bpm": 142.2,
   "durationSeconds": 45.7,
-  "opponentIn": [
-    { "test": "x5", "brief": "cinematic" }
-  ],
-  "referenceIn": [
-    { "test": "x8", "brief": "cinematic-hope" }
-  ],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 45.7,
     "summaryWindowSeconds": 60.0,

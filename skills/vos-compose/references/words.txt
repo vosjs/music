@@ -1,4 +1,3 @@
-opponentIn
 id title duration bpmRange genre mood cues set cc0
 cell hits ARR lane
 VOS_MUSIC_SOUNDS check cards render

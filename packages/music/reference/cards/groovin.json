@@ -21,12 +21,6 @@
   ],
   "bpm": 120,
   "durationSeconds": 240.1,
-  "opponentIn": [
-    { "test": "x3", "brief": "tutorial-lofi" },
-    { "test": "x8", "brief": "disco-funk" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 120.0,
     "summaryWindowSeconds": 60.0,

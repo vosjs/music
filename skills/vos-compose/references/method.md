@@ -158,8 +158,8 @@ What a reading looks like (two CC0 tracks, read with these tools):
 
 Two fences:
 
-- If a card names tests in which its track is an opponent (the field `opponentIn`), and your piece is for one of
-  those tests, that track is not a reference for it. A piece must never be compared with the track it was built on.
+- If your piece will be judged beside particular tracks, in a blind test or a comparison, none of those tracks
+  is a reference for it. A piece must never be compared with the track it was built on.
 - You read the track closely, and you take none of its notes. The next step says where the line is.
 
 ### 3.3 Copy the structure, never the notes

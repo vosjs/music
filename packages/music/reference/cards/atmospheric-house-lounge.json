@@ -15,11 +15,6 @@
   ],
   "bpm": 114.9,
   "durationSeconds": 38.6,
-  "opponentIn": [
-    { "test": "x4", "brief": "demo-calm" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 38.6,
     "summaryWindowSeconds": 60.0,

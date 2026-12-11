@@ -12,12 +12,6 @@
   ],
   "bpm": 129.9,
   "durationSeconds": 59.1,
-  "opponentIn": [
-    { "test": "x2", "brief": "tutorial-lofi" },
-    { "test": "x8", "brief": "lofi-hiphop" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 59.1,
     "summaryWindowSeconds": 60.0,

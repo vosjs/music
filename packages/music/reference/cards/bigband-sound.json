@@ -16,12 +16,6 @@
   ],
   "bpm": 97.1,
   "durationSeconds": 35.4,
-  "opponentIn": [
-    { "test": "x1", "brief": "social-groove" },
-    { "test": "x6", "brief": "hiphop-groove" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 35.4,
     "summaryWindowSeconds": 60.0,

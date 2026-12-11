@@ -103,8 +103,8 @@ it misleads), `references/brief.md`.
   and does not think of it. Choose your own key and your own chords, and do not transpose its progression.
 - Only a card's track is fetched and read, and a card exists for a CC0 track alone. Any other track is never
   downloaded, read or written down.
-- A track that a piece will be judged against in a blind test (a card says so in `opponentIn`) is never the
-  reference for that test.
+- A track that a piece will be judged against, in a blind test or a comparison, is never that piece's
+  reference.
 - Learn the notation from this skill and from this engine's own source and tests. Do not read the source code of
   other pattern-music or synthesis projects to learn it: several are under copyleft licences. Their public
   documentation is fine.
