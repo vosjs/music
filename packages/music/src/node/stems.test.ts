@@ -2,7 +2,7 @@
 // test/stems.render.test.ts.
 import { describe, expect, test } from 'vitest'
 import { evaluate } from '../pattern/index.ts'
-import { peakDb, planStems, stemResidualDb, type StemPart } from './stems.ts'
+import { peakDb, planStems, pool, stemResidualDb, type StemPart } from './stems.ts'
 
 const CODE = `setcpm(120/4)
 // part: kick
@@ -103,5 +103,22 @@ describe('adding stems up', () => {
   test('peakDb', () => {
     expect(peakDb([buf(() => 0), buf(() => 0)])).toBe(-Infinity)
     expect(peakDb([buf((i) => (i === 5 ? -0.5 : 0.1)), buf(() => 0)])).toBeCloseTo(-6.02, 2)
+  })
+})
+
+describe('the renders of a stem run', () => {
+  test('run side by side, give their results in order, and say how many are done as each ends', async () => {
+    const said: [number, number][] = []
+    let running = 0, most = 0
+    const job = (value: number, ms: number) => async () => {
+      most = Math.max(most, ++running)
+      await new Promise((r) => setTimeout(r, ms))
+      running--
+      return value
+    }
+    const out = await pool([job(1, 30), job(2, 5), job(3, 5), job(4, 5), job(5, 5)], 2, (done, total) => said.push([done, total]))
+    expect(out).toEqual([1, 2, 3, 4, 5])
+    expect(most).toBe(2)
+    expect(said).toEqual([[1, 5], [2, 5], [3, 5], [4, 5], [5, 5]])
   })
 })

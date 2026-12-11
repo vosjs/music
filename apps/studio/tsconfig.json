@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "types": ["node", "vite/client"],
+    "paths": {
+      "@vosjs/music/node": ["../../packages/music/src/node/index.ts"],
+      "@vosjs/music/checks": ["../../packages/music/src/checks/index.ts"],
+      "@vosjs/music/pattern": ["../../packages/music/src/pattern/index.ts"],
+      "@vosjs/music/master": ["../../packages/music/src/master/index.ts"]
+    }
+  },
+  "include": ["src", "test", "*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

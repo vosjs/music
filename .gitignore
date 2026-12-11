@@ -8,6 +8,8 @@ out/
 *.wav
 *.mp3
 *.flac
+# the studio's takes of a project folder
+.vos-music/
 # Python bytecode of the skill's reference tools
 __pycache__/
 *.pyc
