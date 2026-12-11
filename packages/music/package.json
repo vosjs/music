@@ -43,10 +43,16 @@
     "./checks": {
       "types": "./dist/checks/index.d.ts",
       "import": "./dist/checks/index.js"
-    }
+    },
+    "./reference": {
+      "types": "./dist/reference/index.d.ts",
+      "import": "./dist/reference/index.js"
+    },
+    "./reference/cards/*": "./reference/cards/*"
   },
   "files": [
-    "dist"
+    "dist",
+    "reference"
   ],
   "scripts": {
     "build": "tsup",
