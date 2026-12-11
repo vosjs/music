@@ -46,7 +46,7 @@ The other nine play CC0 sounds and synthesis alone.
 2. Find the helpers (`cell`, `hits`, `ARR`, `lane`): every reference-led example writes each part as one short loop
    and places whole loops with `arrange()` or a per-bar mask. Nothing inside a part asks which bar it is.
 3. Read the buses at the bottom: one `mix()` per group, and `master()`.
-4. Read the notes: what was copied from the reference, which numbers were left outside their target and why, and
-   what the producer doubted. The doubts are the honest part: nobody listened before the blind test.
+4. Read the notes: which tracks were refused as a reference and why, what was read from the chosen one and
+   copied, which numbers were left outside their target and why, and what the producer doubted. The doubts are the honest part: nobody listened before the blind test.
 
 Do not copy an example's notes, riff or chord loop into a new piece. Copy how it is built.
