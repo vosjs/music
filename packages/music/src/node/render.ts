@@ -43,6 +43,10 @@ export interface RenderEventsOptions {
   mix?: MixInput
   /** synth voicing: 'accord' (default: the voice-core defaults) or 'strudel' (every default off: the base law) */
   voicing?: VoicingName
+  /** A stem render: `mute[i]` true leaves event i unheard. The event is still built and still takes its turn
+   *  in everything the events share (round robins, random draws, choke groups, the ducks it keys), so the
+   *  events that are heard sound as they do in the full render. `played` then lists the files that were heard. */
+  mute?: boolean[]
 }
 export interface RenderEventsResult {
   audio: Stereo
@@ -124,13 +128,15 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
   const rrCount = new Map<string, number>()
   const rrLast = new Map<string, number>()
   const rrRand = (() => { let x = (opts.seed ?? 1) * 2654435761 >>> 0; return () => { x = (x + 0x6d2b79f5) >>> 0; let t = Math.imul(x ^ (x >>> 15), x | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } })()
-  for (const e0 of events) {
+  const heard = new Set<string>()
+  for (const [i, e0] of events.entries()) {
     let e = e0
     let v = normValue(e.value)
     const s = String(v.s ?? 'triangle')
-    if (SYNTHS.has(s) || v.s === undefined) { play.push({ t: e.t, dur: e.dur, value: e.value }); continue }
+    const mute = opts.mute?.[i] ? { mute: true } : {}
+    if (SYNTHS.has(s) || v.s === undefined) { play.push({ t: e.t, dur: e.dur, value: e.value, ...mute }); continue }
     // source models (src/voice/worklets/modal-synth.ts, pluck-synth.ts)
-    if (MODEL_SOUNDS.has(s)) { play.push({ t: e.t, dur: e.dur, value: e.value, model: s }); continue }
+    if (MODEL_SOUNDS.has(s)) { play.push({ t: e.t, dur: e.dur, value: e.value, model: s, ...mute }); continue }
     const lay = map.layerInfo(v)
     let layerTrim = 0
     if (lay) {
@@ -195,7 +201,8 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     refs.set(url, { sound: ref.sound, license: ref.license, credit: ref.credit })
     if (!urlIndex.has(url)) { urlIndex.set(url, urls.length); urls.push(url) }
     const trim = layerTrim ? (ref.trim ?? 0) + layerTrim : ref.trim
-    play.push({ t: e.t, dur: e.dur, value: e.value, sample: urlIndex.get(url), root: ref.root, loop: ref.loop, soundfont: ref.soundfont, trim })
+    if (!opts.mute?.[i]) heard.add(url)
+    play.push({ t: e.t, dur: e.dur, value: e.value, sample: urlIndex.get(url), root: ref.root, loop: ref.loop, soundfont: ref.soundfont, trim, ...mute })
   }
   if (refused.size) throw new SoundSetError(opts.sounds!, [...refused.values()])
   const packBytes = new Map<string, Buffer>()
@@ -207,7 +214,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     if (fromPack) {
       const { address, bytes } = await readPackFile(fromPack.pack, fromPack.file)
       packBytes.set(u, bytes)
-      played.push({ file: address, sha256: sha(bytes), bytes: bytes.length, ...ref })
+      if (heard.has(u)) played.push({ file: address, sha256: sha(bytes), bytes: bytes.length, ...ref })
       continue
     }
     // an engine sound: is the file the one the manifest lists? A render held to a set plays no other.
@@ -216,7 +223,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     const sha256 = sha(bytes)
     const listed = soundFile(file)?.sha256 === sha256
     if (!listed && opts.sounds) throw new Error(`the sound file ${file} in ${dir} is not the one the manifest lists (its bytes differ), so this render cannot be held to the ${opts.sounds} set`)
-    played.push({ file, sha256, bytes: bytes.length, ...ref, ...(listed ? {} : { changed: true as const }) })
+    if (heard.has(u)) played.push({ file, sha256, bytes: bytes.length, ...ref, ...(listed ? {} : { changed: true as const }) })
   }
   played.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
   dbg(`resolved ${play.length} events, ${urls.length} samples`)
