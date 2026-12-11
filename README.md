@@ -12,7 +12,7 @@ setcpm(120 / 4)
 
 $: s("bd*4").bank("RolandTR909").gain(0.9)
 $: note("<c2 c2 eb2 f2>").s("sawtooth").lpf(600).release(0.2)
-$: chord("<Cm7 Fm7>").voicing().s("gm_epiano1").room(0.3)
+$: chord("<Cm7 Fm7>").voicing().s("triangle").room(0.3)
 ```
 
 Status: early. The engine is being brought over from the research it was
