@@ -4,15 +4,20 @@
 // master({ceiling}) dBTP (default -1).
 //
 // `evaluate` RUNS the piece's code (it is JavaScript). Call this only with code you would run yourself.
+import { createHash } from 'node:crypto'
 import type { Browser } from 'playwright'
+import pkg from '../../package.json' with { type: 'json' }
 import { truePeakDb, type Stereo } from '../master/loudness.ts'
 import { finishMaster, type MasterReport } from '../master/master.ts'
 import { evaluate, type PatternEvent } from '../pattern/index.ts'
-import { renderEvents } from './render.ts'
+import type { License, SoundSet } from '../sounds/samples.ts'
+import { renderEvents, type PlayedFile } from './render.ts'
 
 export interface RenderPieceOptions {
   /** length of the render in seconds */
   seconds: number
+  /** which sounds may play: `cc0` or `cc-by` (see RenderEventsOptions) */
+  sounds: SoundSet
   soundsDir?: string
   sampleRate?: number
   seed?: number
@@ -30,11 +35,32 @@ export interface RenderPieceResult {
   truePeakIn: number
   missing: string[]
   failedUrls: string[]
-  played: string[]
-  browser: string
+  /** what made this render, to keep beside the audio */
+  provenance: Provenance
   /** milliseconds: evaluating the code, and rendering in the page */
   evaluateMs: number
   renderMs: number
+}
+
+/** What a render was made from. The same engine, browser build, sounds, code and seed give the same audio
+ *  to within float noise; anything else is another render. */
+export interface Provenance {
+  engine: { name: string; version: string }
+  /** the browser build that rendered, e.g. "142.0.7444.60" */
+  browser: string
+  /** the sound set and the version of its files */
+  sounds: { set: SoundSet; version: string }
+  code: { sha256: string }
+  seconds: number
+  sampleRate: number
+  seed: number
+  /** the licences of every sound file heard, sorted. Synthesized sources are the engine's own and add none. */
+  licenses: License[]
+  /** the credits owed: one line per sound that is not CC0 */
+  credits: { sound: string; license: License; credit: string }[]
+  /** every sound file played */
+  files: PlayedFile[]
+  master: MasterReport
 }
 
 export async function renderPiece(code: string, opts: RenderPieceOptions): Promise<RenderPieceResult> {
@@ -43,9 +69,25 @@ export async function renderPiece(code: string, opts: RenderPieceOptions): Promi
   const events = piece.events(opts.seconds)
   const evaluateMs = Date.now() - t0
   const mix = piece.automation(opts.seconds)
-  const r = await renderEvents(events, { seconds: opts.seconds, soundsDir: opts.soundsDir, sampleRate: opts.sampleRate, seed: opts.seed, browser: opts.browser, cps: piece.cps, mix })
+  const seed = opts.seed ?? 1
+  const r = await renderEvents(events, { seconds: opts.seconds, sounds: opts.sounds, soundsDir: opts.soundsDir, sampleRate: opts.sampleRate, seed, browser: opts.browser, cps: piece.cps, mix })
   const truePeakIn = truePeakDb(r.audio)
   const m = mix?.master ?? {}
   const master = finishMaster(r.audio, r.sampleRate, { lufs: m.lufs, ceiling: m.ceiling, maxgr: m.maxgr, release: m.limitrelease })
-  return { audio: r.audio, sampleRate: r.sampleRate, events, cps: piece.cps, master, truePeakIn, missing: r.missing, failedUrls: r.failedUrls, played: r.played, browser: r.browser, evaluateMs, renderMs: r.renderMs }
+  const credits = new Map<string, { sound: string; license: License; credit: string }>()
+  for (const f of r.played) if (f.license !== 'CC0 1.0') credits.set(f.sound, { sound: f.sound, license: f.license, credit: f.credit })
+  const provenance: Provenance = {
+    engine: { name: pkg.name, version: pkg.version },
+    browser: r.browser,
+    sounds: r.sounds,
+    code: { sha256: createHash('sha256').update(code).digest('hex') },
+    seconds: opts.seconds,
+    sampleRate: r.sampleRate,
+    seed,
+    licenses: [...new Set(r.played.map((f) => f.license))].sort(),
+    credits: [...credits.values()].sort((a, b) => (a.sound < b.sound ? -1 : 1)),
+    files: r.played,
+    master,
+  }
+  return { audio: r.audio, sampleRate: r.sampleRate, events, cps: piece.cps, master, truePeakIn, missing: r.missing, failedUrls: r.failedUrls, provenance, evaluateMs, renderMs: r.renderMs }
 }
