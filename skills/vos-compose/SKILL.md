@@ -103,12 +103,12 @@ it misleads), `references/brief.md`.
 - Electronic genres use the drum machines (`.bank("RolandTR909")` and the others). The acoustic kit belongs to
   acoustic genres.
 - One or two short shared reverbs with pre-delay and a high-passed return, mono below 120 Hz, a kick sidechain
-  sized to the genre, `master()` left at its defaults.
+  sized to the genre, and a master that does nothing but set the level (`master({ monobass: 120, lufs: -14 })`).
 
 **Traps in the notation** (all in `references/notation.md`)
 
 - Double-quoted strings are patterns. `lead()` and `line()` take single-quoted text.
-- `.gain()` sets, it does not multiply. `arrange()` restarts each section's bar count.
+- `.gain()` sets, it does not multiply. Inside `arrange()` each section counts its own bars from 0.
 - Nothing may start before 0 s. Swing first, shift after.
 - Only `$:` statements play. A misspelt bank or an unknown chord symbol fails silently.
 - The render does not fade the end: finish the music inside the length.

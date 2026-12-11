@@ -12,6 +12,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { launchBrowser, renderPiece, SoundSetError } from '../../../packages/music/src/node/index.ts'
+import { evaluate } from '../../../packages/music/src/pattern/index.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const refs = join(here, '../references')
@@ -65,7 +66,9 @@ if (withBlocks) {
       for (i++; i < lines.length && !/^```\s*$/.test(lines[i]); i++) body.push(lines[i])
       const code = body.join('\n')
       if (!/^\s*\$:/m.test(code)) continue
-      await render(`${file.slice(join(here, '..').length + 1)}:${start}`, code, 6, dirname(file))
+      // a block may open with rests (a transition shown at its seam): render from 0 s to 8 s past its first event
+      const first = evaluate(code).events(64)[0]?.t ?? 0
+      await render(`${file.slice(join(here, '..').length + 1)}:${start}`, code, Math.ceil(first) + 8, dirname(file))
     }
   }
 }

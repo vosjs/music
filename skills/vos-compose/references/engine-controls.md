@@ -1,0 +1,550 @@
+# Engine controls: buses, automation, sends, performance, voice, filters, helpers
+
+Look a name up here for its meaning, unit, range and default. Every name was read in the engine's code.
+Each section ends with a piece that evaluates by itself. Units unless a row says otherwise: s, Hz, dB, 0 to 1.
+A cycle is one 4/4 bar. A range with the word try is a working start; any other range is what the code accepts.
+
+Rules that hold for the whole page:
+
+- A control is per note and is written on a part: `.lpf(800)`. A bus or master parameter is a key of `mix()` or
+  `master()`. The sends (`room`, `delay`, `duck`) are per note, never bus keys.
+- A double-quoted string in a piece is mini-notation. Value words work in double quotes: `.roomtype("plate")`.
+  Arguments of the plain functions `lead()` and `line()` take single quotes.
+- Parts are `$:` statements. `_$:` mutes one.
+
+## 1. Values that move while a note sounds
+
+Without these, a control holds one value for the whole note, read at the note's start.
+
+| name | what it does | arguments |
+|---|---|---|
+| `ramp(from, to, shape, seconds)` | a ramp tied to the note: from at its start, to at its end, then held | shape: lin (default), exp (slow then fast), log (fast then slow), s (ease in and out), or a number for the curvature (exp is 4, log is -4). With seconds it reaches to after that time and holds |
+| `.cont()` | on a signal or pattern: the value is read every 5 ms while the note sounds, at the note's place on the timeline | none. Write it last: `sine.range(300, 3000).slow(8).cont()` |
+| `.rangex(min, max)` | maps 0..1 onto min..max along an exponential curve, so a frequency sweep sounds even | both above 0 |
+
+Controls that can move inside a note: `gain`, `postgain`, `lpf`, `hpf`, `bpf`, `lpq`, `hpq`, `bpq`, `pan`, `room`,
+`delay`, `dry`, `vib`, `vibmod`, `bend`, `speed`, `tremolo`, `phaser`, `phaserdepth`, `chorus`, `chorusrate`,
+`autopan`, `autopandepth`, and the EQ controls (`lshelf`, `peak`, `notch` and their partners).
+
+- Any other control given a ramp or `.cont()` is read once, at the note's start. That includes `velocity`, `sync`,
+  `res`, `drive`, `pw` and `fmorph`: change those per note with a pattern.
+- Through the release the value holds where the note ended. A very long note is read in coarser steps.
+- Without `.cont()`, `lpf(sine.range(200, 2000))` is one value per note.
+
+```js
+setcpm(96 / 4)
+$: note("c2").slow(4).s("sawtooth").lpf(ramp(200, 3000, 'exp')).gain(0.5)
+$: note("<[c3,e3,g3]>").s("supersaw").pan(sine.cont()).lpf(saw.rangex(300, 4000).slow(8).cont()).gain(0.3)
+$: note("a4 ~ e4 ~").s("sine").gain(ramp(0, 0.5, 's')).bend(ramp(-2, 0, 'exp', 0.15))
+```
+
+## 2. Buses
+
+`.orbit(n)` sends a part to bus n (default 1). `mix(orbit, {...})` sets that bus; `bus` is the same function.
+Repeated calls for one bus merge. A bus processes the sum of its parts plus their reverb and delay returns.
+
+Chain order: EQ (low shelf, peak, peak 2, high shelf, notch), high-pass, low-pass, band-pass, saturation,
+compressor, tremolo, auto-pan, phaser, chorus, width and mono bass, tape stop and stutter, `gain`.
+`wet` and `dry` scale the two paths before the chain. Ducking acts on the bus output, after `gain`.
+
+### Compressor
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `comp` | threshold. Setting it switches the compressor on | dBFS, try -30 to -10 | off |
+| `ratio` | 4 means 4:1 | 1 and up | 2 |
+| `compattack` | attack. `attack` is accepted for it | s, try 0.003 to 0.03 | 0.01 |
+| `comprelease` | release. `release` is accepted for it | s, try 0.1 to 0.3 | 0.15 |
+| `knee` | soft knee width, 0 is a hard knee | dB | 6 |
+| `makeup` | gain after compression | dB | 0 |
+| `compmix` | parallel compression: 0 dry, 1 fully compressed | 0 to 1 | 1 |
+| `sidechain` | the orbit whose sum drives the detector (pumping from a kick) | an orbit number | none |
+| `schpf` | high-pass on the detector, so bass does not drive it | Hz | none |
+
+The detector is peak sensing and stereo linked. The keying orbit plays normally. To key from a part that should
+not be heard, put it on its own orbit k and set `mix(k, { gain: 0 })`: the key is taken before that gain.
+
+### Saturation
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `sat` | drive into a clipper, level compensated so quiet material keeps its level | 0 to 1 (0 to 24 dB of drive) | off |
+| `sattype` | tape: symmetric, odd harmonics. tube: asymmetric, adds even harmonics. hard: hard clip | a word | tape |
+| `satmix` | dry to wet | 0 to 1 | 1 |
+| `satsub` | below this the signal stays clean (24 dB per octave crossover). 0 saturates everything | Hz | 100 |
+
+### EQ and filters
+
+| name | what it does | unit | default |
+|---|---|---|---|
+| `lshelf`, `lshelfdb` | low shelf corner and gain | Hz, dB | off, 0 |
+| `hshelf`, `hshelfdb` | high shelf corner and gain | Hz, dB | off, 0 |
+| `peak`, `peakdb`, `peakq` | peaking band: centre, gain, Q | Hz, dB, Q | off, 0, 1 |
+| `peak2`, `peak2db`, `peak2q` | a second peaking band | Hz, dB, Q | off, 0, 1 |
+| `notch`, `notchq` | notch | Hz, Q | off, 2 |
+| `hpf`, `hpq`, `hpslope` | high-pass, corner peak, slope | Hz, dB, 12 or 24 dB per octave | off, flat, 12 |
+| `lpf`, `lpq`, `lpslope` | low-pass (the group filter for a build), corner peak, slope | Hz, dB, 12 or 24 | off, flat, 12 |
+| `bpf`, `bpq` | band-pass, always one 12 dB stage | Hz, Q | off, 1 |
+
+The shelf, peak and notch names are also per note controls: `.peak(3000).peakdb(-4)`. In a voice they sit after
+the filters. The slopes are bus keys only.
+
+### Level, stereo, modulation, edits
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `gain` | bus fader. Automate it for fades and mutes | linear | 1 |
+| `wet` | level of the reverb and delay returns on this bus | linear | 1 |
+| `dry` | level of the dry signal on this bus | linear | 1 |
+| `width` | mid/side width: 0 mono, 2 doubles the side | 0 to 2 | 1 |
+| `monobass` | below this the side signal is removed (24 dB per octave) | Hz, try 100 to 150 | off |
+| `tremolo`, `phaser`, `chorus`, `autopan` and their partners | the modulation effects of section 8, with the same names, on the whole bus | see section 8 | off |
+| `tapestop` | a tape stop: one edit or a list | see below | none |
+| `stutter` | a beat repeat: one edit or a list | see below | none |
+
+Edit lists are written in cycles: `mix(n, { tapestop: [at, len, curve] })` and
+`mix(n, { stutter: [at, len, count, gate, pitch, decay] })`. Each may also be an object with those keys, or a
+list of several edits.
+
+| field | meaning | default |
+|---|---|---|
+| at | start, in cycles from the start of the piece | required |
+| len | tape stop: how long the stop takes. Stutter: the slice length. In cycles | required |
+| curve | tape stop: 1 slows evenly, above 1 holds speed longer and then brakes. Playback resumes after len | 1 |
+| count | stutter: how many times the slice plays, the original included. It covers count times len cycles | 4 |
+| gate | stutter: the part of each repeat that sounds (0.5 is choppy) | 1 |
+| pitch | stutter: each repeat drops this many semitones | 0 |
+| decay | stutter: level multiplier per repeat | 1 |
+
+### Automating a bus or the master
+
+A parameter can be a number, a mini-notation string or a pattern such as `saw.range(0.5, 1).slow(16)`. It is
+read every 5 ms along the piece's timeline, starting at cycle 0. No `.cont()` is needed here.
+
+- These follow the automation: `gain`, `wet`, `dry`, `width`, `monobass`, every EQ and filter frequency, gain and
+  Q, `sat`, `satmix`, `comp`, `ratio`, `compattack`, `comprelease`, `knee`, `makeup`, `compmix`, `schpf`, the rates
+  `tremolo`, `phaser`, `autopan`, and `phaserdepth`, `autopandepth`, `chorus`, `chorusrate`.
+- Everything else is read once at the start: slopes, `satsub`, the word values, the other modulation settings,
+  `sidechain`, and the master's tape and loudness keys.
+
+Starting values that worked:
+
+| job | setting |
+|---|---|
+| pad pumping from the kick on orbit 1 | `mix(2, { comp: -30, ratio: 6, sidechain: 1, compattack: 0.003, comprelease: 0.18 })` |
+| parallel glue on the drum bus | `mix(1, { comp: -12, ratio: 3, compattack: 0.02, makeup: 2, compmix: 0.6 })` |
+| warm bass bus, sub untouched | `mix(3, { sat: 0.5, sattype: "tube", satsub: 120 })` |
+| clean up and air on a chord bus | `mix(2, { hpf: 150, hpslope: 24, peak: 400, peakdb: -3, peakq: 1.5, hshelf: 9000, hshelfdb: 2 })` |
+| filter a bus down into a drop | `mix(4, { lpf: "<20000 20000 20000 [2000 400]>", lpslope: 24 })` |
+| cut the reverb tail on bar 4 | `mix(3, { wet: "<1 1 1 0>" })` |
+
+```js
+setcpm(122 / 4)
+$: s("bd*4").bank("RolandTR909").orbit(1)
+$: note("<[c3,g3,e4] [a2,e3,c4]>").s("supersaw").lpf(1800).gain(0.4).room(0.3).orbit(2)
+$: note("c2 ~ c2 [~ eb2]").s("sawtooth").lpf(500).orbit(3)
+mix(1, { comp: -12, ratio: 3, compattack: 0.02, makeup: 2, compmix: 0.6 })
+mix(2, { comp: -30, ratio: 6, sidechain: 1, compattack: 0.003, comprelease: 0.18, hpf: 150, hpslope: 24 })
+mix(2, { lpf: "<8000 8000 2000 400>", gain: saw.range(0.5, 1).slow(16), wet: "<1 1 1 0>" })
+mix(3, { sat: 0.5, sattype: "tube", satsub: 120, stutter: [[3.5, 0.125, 4, 0.5, 12]], tapestop: [7, 1, 2] })
+```
+
+## 3. Master
+
+`master({...})` runs the same chain, with the same keys, on the sum of all buses. Repeated calls merge. It adds:
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `wow`, `wowrate` | tape wow: slow pitch wander (a sine plus a smooth random part), depth and rate. Wow and flutter sit after width, before the tape edits | cents, Hz | off, 0.5 |
+| `flutter`, `flutterrate` | tape flutter: fast pitch wobble, depth and rate | cents, Hz | off, 6 |
+| `lufs` | integrated loudness target for the finished file | LUFS, for example -14 | none: the piece keeps its level |
+| `ceiling` | true-peak ceiling of the limiter | dBTP | -1 |
+| `maxgr` | the most the limiter may take off. A hotter piece is turned down as a whole instead | dB | 3 |
+| `limitrelease` | limiter release | s | 0.15 |
+| `monobass` | as on a bus: keeps the low end in the middle of the whole mix | Hz, try 100 to 150 | off |
+
+- After the master chain the render applies the loudness target, then the trim that `maxgr` asks for, then the
+  true-peak limiter. `maxgr` wins over `lufs`: a piece with tall peaks lands under its target.
+- The render prints the loudness, the true peak, the trim and the gain reduction. Read them after every render.
+- Starting values that worked for glue:
+  `master({ comp: -14, ratio: 1.5, knee: 8, comprelease: 0.3, monobass: 120, lufs: -14 })`.
+
+```js
+setcpm(90 / 4)
+$: s("bd ~ sd ~").bank("RolandTR808")
+$: note("<[d3,f3,a3,c4] [g2,b2,d3,f3]>").s("felt_piano").room(0.3)
+master({ comp: -14, ratio: 1.5, knee: 8, comprelease: 0.3, monobass: 120, lufs: -14, ceiling: -1 })
+master({ wow: 6, wowrate: 0.5, flutter: 2, flutterrate: 6, width: "<1 1 1 1.4>" })
+```
+
+## 4. Sends and space (per note)
+
+Each orbit has its own reverbs and delay lines. Notes on one orbit with different room settings get separate
+reverbs, so a part can have a short room while another on the same bus has a hall.
+
+### Reverb
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `room` | send level into the reverb | 0 to 1 | 0 |
+| `roomsize` (`size`, `sz`) | tail length: the tail is 60 dB down after about this long | s, try 0.5 to 6 | 2 |
+| `roompre` | pre-delay before the reverb starts | s, try 0.01 to 0.05 | 0 |
+| `roomhp` | high-pass on the return (24 dB per octave), for a clean low end | Hz, try 200 to 400 | off |
+| `roomlp` | low-pass on the tail at its start | Hz | 20000, or the type's |
+| `roomdim` | the low-pass the tail closes down to as it decays | Hz | 2000, or the type's |
+| `roomfade` | fade-in of the tail | s | 0.1, or the type's |
+| `roomtype` | the kind of space, see the next table | a word | none: a plain smooth tail |
+| `roomgate` | gated reverb: the tail is cut after this long, with a 10 ms close | s, try 0.15 to 0.4 | off |
+
+| room type | early reflections | tail |
+|---|---|---|
+| room | 10, from 2 to 24 ms | quick onset (4 ms), 12 kHz closing to 3 kHz |
+| plate | none | fastest onset (1.5 ms) and brightest, 16 kHz closing to 6 kHz |
+| hall | 12, from 9 to 75 ms | slow build (35 ms), dark, 9 kHz closing to 1.5 kHz |
+| chamber | 8, from 5 to 40 ms | between room and hall (12 ms), 11 kHz closing to 2.5 kHz |
+
+Every type has the energy of the plain reverb of the same `roomsize`, so swapping types keeps the level.
+
+### Delay
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `delay` | send level into the delay | 0 to 1 | 0 |
+| `delaytime` (`dt`) | delay time. At 120 BPM a dotted 8th is 0.375 and a 16th is 0.125 | s | 0.25 |
+| `delayfeedback` (`dfb`) | how much of each repeat feeds the next | 0 to 0.995 | 0.5 |
+| `dline` | delay line number. Each line on an orbit keeps its own time and feedback | any id | 0 |
+| `delaylp` | low-pass inside the loop: each repeat is darker | Hz, try 2000 to 4000 | off |
+| `delayhp` | high-pass inside the loop: each repeat is thinner | Hz, try 200 to 500 | off |
+| `delaysat` | saturation inside the loop | 0 to 1 | off |
+| `pingpong` | 1: the repeats start on the left, then alternate sides | 0 or 1 | off |
+
+### Ducking by orbit
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `duck` (`duckorbit`) | each note of this part pulls the named orbit down | an orbit number | none |
+| `duckdepth` | how far: the gain falls to 1 minus the square root of the depth | 0 to 1 | 1 |
+| `duckonset` | fall time, at least 6 ms | s | 0.003 |
+| `duckattack` | recovery time back to full level | s, try 0.1 to 0.3 | 0.1 |
+| `duckmode` | all: the whole orbit. wet: its reverb and delay returns. dry: its dry signal | a word | all |
+
+- A kick that clears another part's tail on every hit, the dry signal staying put:
+  `.duck(3).duckmode("wet").duckdepth(0.8).duckattack(0.25)` on the kick part.
+- `dry` per note scales that note's dry signal: `.dry(0)` leaves the sends alone.
+- To fade one note's send, ramp it: `.room(ramp(0.6, 0))`. To cut a whole return at a bar, automate the bus `wet`.
+
+```js
+setcpm(120 / 4)
+$: s("bd*4").bank("RolandTR909").orbit(1).duck(3).duckmode("wet").duckdepth(0.8).duckattack(0.25)
+$: s("~ cp").bank("RolandTR909").orbit(2).room(0.25).roomsize(0.6).roomtype("room").roompre(0.01).roomhp(300)
+$: s("~ ~ ~ sd").bank("LinnDrum").orbit(2).room(0.8).roomtype("plate").roomgate(0.25).delay(0.3).delaytime(0.125).dline(1)
+$: note("~ c5 ~ e5").s("triangle").orbit(3).delay(0.4).delaytime(0.375).delayfeedback(0.55).delaylp(2500).pingpong(1)
+  .room(0.5).roomsize(3).roomtype("hall").roompre(0.03).roomhp(250)
+```
+
+## 5. Performance controls (per note)
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `velocity` | scales the level. On layered sounds it also picks the recorded layer (soft hits are darker) | 0 to 1 | 1 |
+| `veltone` | velocity to tone on any source: softer notes are darker and up to 60 % shorter | 0 to 1 | 0 |
+| `lpvel` (`velcutoff`) | synth voices (not samples, noise or the models; the same for the next two rows): velocity to cutoff, in octaves down at velocity 0 | octaves | 0.5 |
+| `lpenvvel` | synth voices: velocity to filter envelope depth. At 1 a note at velocity 0 gets no envelope | 0 to 1 | 0.5 |
+| `attvel` | synth voices: velocity to attack time. At 1 a note at velocity 0 has 3 times the attack | 0 to 1 | 0 |
+| `rr` | round robin for samples. 1: hits step through the takes. 2: random takes, never the same twice in a row. A sound with one take gets a small variation per hit (8 cents, 0.8 dB) | 0, 1, 2 | 0. Layered sounds: 1 |
+| `strum` | time between chord tones that start together, in pitch order. Later tones are shortened to end together | s, try 0.01 to 0.03 | 0 |
+| `strumdir` | up: low to high. down (or a negative number): high to low | a word | up |
+| `glide` | portamento between touching notes: about 95 % of the interval is covered in this time. It also makes the part mono | s, try 0.04 to 0.12 | 0 |
+| `mono` | mono group id. Notes of the group that touch or overlap play legato: no retrigger, the pitch moves | any id | none |
+| `bend` | pitch offset. Usually a ramp: `.bend(ramp(-2, 0, 'exp', 0.15))` scoops up into the note | semitones | 0 |
+| `vib`, `vibmod` | vibrato rate and depth | Hz, semitones | off, 0.5 |
+| `vibdelay` | the vibrato starts this long into the note | s | 0 |
+| `vibrise` | the vibrato fades in over this long | s | 0 |
+| `drift` | slow random pitch wander of the note | cents, try 2 to 6 | 0 |
+| `driftrate` | how fast the wander moves | Hz | 0.3 |
+| `swell` | reverse swell: the note is rendered alone with its sends, reversed, and placed so it ends on the target with a 50 ms fade-in. The forward note is not played | length in s | off |
+| `swellat` | target of the swell. Notes with one target render together and end together | cycles | the note's own start |
+| `cut` | choke group: a new note in the group stops the ones sounding, with a 4 ms fade | any id | none |
+
+- Mono groups are per orbit and sound. For legato the notes must touch: use `.legato(1)` or a little more.
+  A mono note that does not touch the one before takes over its voice with a 6 ms crossfade.
+- Layered sounds: every drum machine bank, the kit sounds such as `kit_snare`, and layered instruments such as
+  `marimba` and `flute_stac`. The layers split the velocity range evenly. `gain` never picks a layer.
+- On layered sounds the takes rotate unless the note sets `.rr(0)`, or a kit sound sets `n` (then `n` is the file).
+
+```js
+setcpm(92 / 4)
+$: note("<[c3,e3,g3,c4] [a2,e3,a3,c4]>").struct("x ~ x x").s("piano").strum(0.018).strumdir("<up down>")
+  .veltone(0.6).velocity("0.9 0.55 0.75 0.5")
+$: note("c2 c2 eb2 g1").s("sawtooth").lpf(600).legato(1.02).mono(1).glide(0.06)
+$: note("e5 ~ g5 ~").s("triangle").vib(5.5).vibmod(0.3).vibdelay(0.25).vibrise(0.3).drift(4).bend(ramp(-2, 0, 'exp', 0.15))
+$: s("hh*8").bank("RolandTR909").velocity("[0.9 0.35 0.6 0.4]*2").rr(2)
+$: s("<cr ~ ~ ~>").bank("RolandTR909").swell(1.5).room(0.8)
+```
+
+## 6. Voice core and oscillators
+
+The synth sources are `sine`, `sawtooth`, `square`, `triangle`, `pulse`, `supersaw`, `jpsaw` and `user`. In a
+render they behave like an analog polysynth voice by default: free-running phase, small tolerances and drift,
+curved envelopes, a key-tracked filter and velocity-sensitive brightness. Each part has 8 voices in rotation.
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `analog` | amount of analog behaviour. At 1: pitch offset about 1.5 cents per oscillator, about 1 cent of slow drift, cutoff 4 %, envelope times 5 %, level 0.3 dB, pulse width 0.015. 0 gives an exactly repeating voice | 0 to 1, more is allowed | 1 |
+| `oscphase` | pins the oscillator start phase, so every note hits the same way (basses, plucks) | 0 to 1 | free-running |
+| `envcurve` | rc: the attack takes `attack`, decay and release are exponential, and the release reaches -60 dB at 2.3 times `release`. linear: straight segments | a word | rc |
+| `acurve` | attack curvature. Above 0: slow start, then a bloom (4 is exponential). Below 0: fast then slow | number | 0 |
+| `dcurve` | decay curvature. Above 0: falls fast, then slowly | number | 0 |
+| `rcurve` | release curvature, same sense as `dcurve` | number | 0 |
+| `envkey` (`dkt`) | higher notes get shorter envelopes: at 1, half the time two octaves above C4 | 0 to 1 | 0 |
+| `vcasat` | soft saturation after the gain stage: louder notes are slightly thicker | 0 to 1 | 0.15 times `analog` |
+| `drive` | drive before the filter, level compensated: thicker, not clipped. See section 7 for filter models | 0 to 1, more is allowed | 0 |
+| `pw` | pulse width of `pulse` (a `square` is always 0.5) | 0.1 to 0.9 | 0.5 |
+| `pwm` | on `pulse`: pulse-width modulation depth. 0.3 swings a width of 0.5 between 0.2 and 0.8 | width units | off |
+| `pwmrate` | rate of the PWM triangle, with a random start phase per note | Hz | 0.5 |
+| `sync` | hard sync: the oscillator runs at this multiple of the note and restarts every cycle of the note. The heard pitch stays the note; higher values are brighter and more nasal | 1 to 64, try 1.5 to 6 | off |
+| `subosc` | level of a square one octave below, mixed in | 0 to 2, try 0.5 to 1 | off |
+| `suboct` | 2: the sub plays two octaves down | 1 or 2 | 1 |
+| `vcodrift` | random pitch wander inside the waveform | rms cents, try 1 to 3 | 0 |
+| `vcodriftrate` | speed of that wander: 0.5 is a slow wobble, 5 a nervous shimmer | Hz | 0.5 |
+| `vco` | 1: use the modelled oscillator with none of `sync`, `subosc` or `vcodrift` | 0 or 1 | 0 |
+
+- Any non-zero `acurve`, `dcurve` or `rcurve` replaces the rc envelope with a straight one bent by those curves.
+- `sync`, `subosc`, `suboct`, `vcodrift` and `vco` work on `sawtooth`, `square`, `pulse` and `triangle`.
+- `supersaw`: `unison` voices (default 5), `detune` in semitones across the stack (0.18), `spread` in stereo (0.6).
+- `jpsaw` is a JP-8000 style supersaw: 7 saws, a high-pass that follows the note, voices alternating left and
+  right. Its `detune` is the 0 to 1 knob (0.5 puts the outer saws about 18 cents out, 0.75 about 45, 1 about
+  200). `ssmix` is the side-saw mix, 0 to 1 (default 0.5). `spread` defaults to 0.6.
+
+```js
+setcpm(100 / 4)
+$: note("<[c3,e3,g3,b3]>").s("pulse").pwm(0.3).pwmrate(0.4).lpf(1800).attack(0.3).release(1).gain(0.4)
+$: note("c2 ~ c2 eb2").s("sawtooth").oscphase(0).lpf(400).lpenv(3).decay(0.25).sustain(0.2).mono(1).drive(0.3)
+$: note("<[a4,c5,e5]>").s("jpsaw").detune(0.6).ssmix(0.6).attack(0.05).release(0.6).gain(0.3)
+$: note("<c3 ab2 f2 g2>").s("square").subosc(0.7).lpf(900).lpenv(2).release(0.2)
+$: note("c2*8").s("sawtooth").sync("<1.5 2 3 4.5>").lpf(3000).gain(0.3)
+$: note("c5 eb5 g5 bb5").s("triangle").vcodrift(2).analog(0.5).envcurve("linear").acurve(4).attack(0.1)
+```
+
+## 7. Filters
+
+`ftype` picks the model of a voice's `lpf` and `hpf`. The band-pass (`bpf`) is always a plain 12 dB stage.
+
+| filter model | what it is | character | use for |
+|---|---|---|---|
+| 12db | one plain stage, 12 dB per octave | clean | the default |
+| 24db | two plain stages in series | clean, steeper | tighter low-pass without colour |
+| ladder | transistor ladder (Minimoog style), 24 dB | dark knee, bass thins as resonance rises, warm saturation | basses, leads, warm pads |
+| ota (also juno) | Juno-60 style cascade, 24 dB | clean, round resonance that stays tame on loud notes | polysynth pads, strings, chords |
+| diode (also 303) | TB-303 diode ladder | soft slope, squelchy resonance that folds as the level rises | acid lines |
+| svf (also sem) | state-variable, 12 dB | smooth, keeps its bass, can morph to notch and high-pass | pads, brass, sweeps |
+| skf (also ms20) | Sallen-Key, 12 dB | resonance clipped inside the loop: screams when pushed | aggressive leads, resonant sweeps |
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `lpf` (`cutoff`), `hpf`, `bpf` | cutoff. On a model it is the resonant peak | Hz | off |
+| `lpq`, `hpq`, `bpq` | resonance as a peak height. A model maps it to the same peak | dB for low-pass and high-pass, Q for band-pass | 1 |
+| `res` | models, low-pass: resonance. 1 is where self-oscillation starts; above 1 the filter sings a sine at the cutoff | 0 to 1.5 | from `lpq` |
+| `rescomp` | ladder, ota and diode: how much of the bass lost to resonance is made up. 0 is the vintage loss | 0 to 1 | 0.5 |
+| `drive` | on a model: level into the filter's own loop. 0.3 to 0.5 is warm and thick, 1 is fuzz | 0 to 1 (up to 2) | 0 |
+| `fmorph` | svf: 0 low-pass, 0.5 notch, 1 high-pass | 0 to 1 | 0 |
+| `lpkey` (`lpkt`, `keytrack`) | synth voices: key tracking around C4. At 1 the cutoff follows the pitch | 0 to 1 | 0.3 |
+| `hpkey` (`hpkt`) | the same for `hpf` | 0 to 1 | 0 |
+| `lpenv` (`lpe`) | filter envelope depth. Above 0 the envelope opens the cutoff upward by this much; below 0 the cutoff rests that much higher and the envelope pulls it down | octaves, try 1 to 4 | 0 |
+| `lpattack` (`lpa`), `lpdecay` (`lpd`), `lpsustain` (`lps`), `lprelease` (`lpr`) | the filter envelope's own ADSR | s, s, 0 to 1, s | with `lpenv` alone: 0.005, 0.14, 0, 0.1 |
+| `hpenv`, `bpenv` and their ADSR partners | the same for the other two filters | as above | 0 |
+
+- `hpf` with a model name always runs the state-variable core. A self-oscillating filter (`res` above 1) sings
+  for the whole note, release included.
+- A model runs oversampled, so it is heavier to render than a plain stage. `drive` above 0.25 doubles that.
+- `lpvel` and `lpenvvel` (section 5) also move the cutoff. With the defaults a soft note is darker.
+
+```js
+setcpm(128 / 4)
+$: note("c2 c2 c3 c2 eb2 c2 g2 c2").s("sawtooth").ftype("diode").lpf(600).lpenv(3).lpd(0.18).res(0.85).drive(0.3)
+$: note("<[c3,eb3,g3,bb3]>").s("sawtooth").ftype("ota").lpf(1400).lpq(6).lpkey(0.5).attack(0.3).release(0.8).gain(0.3)
+$: note("<c2 f1>").s("sawtooth").ftype("ladder").lpf(ramp(150, 2000, 'exp')).res(0.6).rescomp(0.8).drive(0.4).gain(0.4)
+$: note("c4*2").s("pulse").ftype("svf").lpf(1200).fmorph("<0 0.5 1>").velocity("1 0.4").lpvel(1).gain(0.3)
+```
+
+## 8. Chorus, phaser, tremolo, auto-pan
+
+These are per note controls, and the same names are keys of `mix()` and `master()`. Order in a voice: `distort`,
+tremolo, `compressor`, `pan` with auto-pan, phaser, chorus, `postgain`.
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `chorus` | stereo chorus mix: two modulated delays moving in opposite directions. It widens a mono source | 0 to 1 | off |
+| `chorusrate` | modulation rate. With a chorus type it overrides the type's rate | Hz | 0.6 |
+| `chorusdepth` | modulation depth of the plain chorus | ms | 2 |
+| `chorusdelay` | base delay of the plain chorus | ms | 8 |
+| `chorustype` | a Juno-60 style chorus instead of the plain one, see the next table | a word | none |
+| `phaser` (`ph`) | phaser sweep rate | Hz, try 0.1 to 1 | off |
+| `phaserdepth` (`phd`) | wet amount | 0 to 1 | 0.75 |
+| `phasercenter` (`phc`) | centre of the sweep | Hz | 1000 |
+| `phasersweep` (`phs`) | width of the sweep | Hz | 2000 |
+| `tremolo` (`trem`) | tremolo rate | Hz | off |
+| `tremolosync` (`tremsync`) | instead of a rate: one tremolo period every this many cycles (0.25 is a quarter note) | cycles | off |
+| `tremolodepth` (`tremdepth`) | 0.5 makes the gain swing between 0.5 and 1 | 0 to 1 | 1 |
+| `tremoloshape` (`tremshape`) | ramp: rises, then drops. saw: falls. tri, sine, square | a word | ramp |
+| `tremoloskew` (`tremskew`) | peak position of tri, duty of square | 0 to 1 | 0.5 |
+| `tremolophase` (`tremphase`) | start phase, in periods | 0 to 1 | 0 |
+| `autopan` | auto-pan rate (a sine). It adds to `pan` | Hz, try 0.1 to 1 | off |
+| `autopandepth` | 1 is a full left to right swing | 0 to 1 | 1 |
+
+| chorus type | rate | delay sweep | stereo |
+|---|---|---|---|
+| juno1 | 0.513 Hz triangle | 1.66 to 5.35 ms | left and right move in opposite directions |
+| juno2 | 0.863 Hz triangle | 1.66 to 5.35 ms | left and right move in opposite directions |
+| juno12 | 9.75 Hz sine | 3.3 to 3.7 ms | both channels together: a fast shimmer |
+
+```js
+setcpm(84 / 4)
+$: note("<[e3,g3,b3] [d3,f#3,a3]>").s("felt_piano").tremolo(5).tremoloshape("sine").tremolodepth(0.4)
+  .autopan(0.25).autopandepth(0.6)
+$: note("<[c3,e3,g3,b3]>").s("pulse").pwm(0.3).lpf(1800).attack(0.3).release(1).chorus(1).chorustype("juno1").orbit(2)
+$: note("e2*4").s("sawtooth").lpf(900).phaser(0.3).phaserdepth(0.6).phasercenter(800).phasersweep(1500).orbit(3)
+mix(3, { chorus: 0.5, chorusrate: 0.4, autopan: 0.2, autopandepth: 0.3 })
+master({ tremolosync: 0.25, tremolodepth: 0.3, tremoloshape: "sine" })
+```
+
+## 9. Source models: struck bars and plucked strings
+
+Two synthesized sources, written as a sound name with a preset after a colon. A note plays like a one-shot: it
+rings its natural length unless `clip` or `release` is set, and then the release is the damper. Pitch moves
+(`penv`, `vib`, `bend`, `glide`, `drift`) retune the bar or string. No two hits are identical.
+
+| sound | presets | what it is |
+|---|---|---|
+| `modal` | marimba (default), vibraphone, xylophone, glockenspiel, kalimba, bell | a bank of damped resonators struck by a mallet pulse |
+| `pluck` | nylon (default), steel, harp, koto, synth | a plucked string with a small body; synth is a bright noise-burst pluck |
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `velocity` | also the hit: soft is dark, loud is bright | 0 to 1 | 1 |
+| `hardness` | mallet or plectrum hardness: attack brightness around the velocity's, 2 octaves either way on `modal`, 1.5 on `pluck` | 0 (soft yarn, a fingertip) to 1 (hard plastic, a pick) | 0.5 |
+| `strike` | where the bar or string is struck, as a part of its length. It changes which overtones sound: near the middle is hollow, near the end is bright | `modal` 0 to 1, `pluck` 0.02 to 0.5 | the preset's |
+| `ring` | decay-time multiplier: 0.3 is damped, 2 rings longer than the real instrument | above 0 | 1 |
+| `stiff` | inharmonicity: stretches the upper modes or partials. 0.1 to 0.3 on `pluck` is a piano-like stretch | 0 and up | 0 |
+
+- A bell rings up to 12 s and a vibraphone up to 14 s: set `ring` or `release` where notes should not pile up.
+- Keep the bar presets high in their range. Measured at full velocity, one note's peak rises steeply going
+  down: vibraphone is 2 dB over full scale at C4 and 20 dB over at F3, xylophone 12 dB over at G4, marimba 11 dB
+  over at C2. Write vibraphone from G4, xylophone from C6, marimba from C3, or play softer and read the peak line.
+- Kalimba, bell and every `pluck` preset are even from C2 to C7. Glockenspiel peaks 1 to 6 dB over: lower its `gain`.
+
+```js
+setcpm(100 / 4)
+$: note("c4 e4 g4 [b4 c5]").s("modal:marimba").velocity("0.9 0.5 0.7 0.4").hardness(0.6)
+$: note("<[g4,b4,e5] [a4,c5,e5]>").s("modal:vibraphone").ring(0.6).strike(0.3).gain(0.5)
+$: note("c2 ~ g2 ~").s("pluck:nylon").hardness(0.3).ring(0.8)
+$: note("~ e5 ~ [g5 b5]").s("pluck:koto").stiff(0.2).strike(0.1).clip(1).release(0.2)
+$: note("<c6 ~ ~ ~>").s("modal:bell").ring(0.5).gain(0.3)
+```
+
+## 10. Composition helpers
+
+### Voice-led chords: `lead()` and `.lead()`
+
+Both turn chord symbols into voicings with a fixed number of voices. Common tones are held and every other voice
+moves to the nearest tone of the next chord. Two forms:
+
+- `lead()` is a plain function: a list of symbols, or one single-quoted string of symbols, gives one voicing per
+  chord. Use it for tables and for `line()`.
+- `.lead()` is a method on a chord pattern: `chord("<Dm9 G13>").lead({...})`. Every note comes out as a name. With
+  `n` in the part, `n` indexes the led voicing, so an arpeggio keeps its shape across the changes.
+
+| option | meaning | default |
+|---|---|---|
+| voices | number of upper voices, constant | 4 |
+| range | lowest and highest note of the upper voices, as 'f3:d5' or a pair | 'f3:d5' |
+| rootless | leave the root to the bass. It applies where enough other tones are left for every voice | false |
+| top | a target top line: a note, a list with one note per chord (function), or a pattern read at each chord's start (method). A target that is a chord tone is always in the voicing, and the top voice is pulled hard toward it | none |
+| bass | a range such as 'e1:e2': adds a bass voice below (the slash bass, else the root), nearest the one before | none |
+| start | the voicing before the opening chord, to continue from an earlier section | none |
+| format | function form: stack ('[F3,C4,E4,A4]' for a note pattern), notes ('F3 C4 E4 A4' for `line()`), midi (number lists) | stack |
+
+- Symbols it reads: major, m, 7, maj7 (also ^7 and M7), m7, mM7, 6, m6, 69, 9, maj9, m9, 11, m11, 13, m13, 5,
+  sus2, sus4 (also sus), 7sus4, dim (also o), dim7, m7b5 (also h), aug (also +), add9, add11, the alterations
+  b5 #5 b9 #9 #11 b13, 7alt, and slash chords such as C/E. Explicit tones work too: 'f a c e'.
+- `voicing()` drops several of these without an error (maj7, sus2, sus4, dim and others). `.lead()` reads them.
+- An unreadable symbol throws in `lead()` and is silent in `.lead()`. `parseChord(symbol)` shows what was read.
+- `.lead()` leads in time order from cycle 0, so a chord's voicing depends on the chords before it.
+- The search avoids gaps over an octave between upper voices, close intervals below F3 and minor 9ths. With
+  fewer voices than chord tones it keeps the 3rd, then the 7th or 6th, then extensions, then root and 5th.
+
+```js
+setcpm(88 / 4)
+const V = lead('Dm9 G13 Cmaj9 A7b13', { rootless: true, range: 'f3:c5' })
+$: note('<' + V.join(' ') + '>').s("felt_piano").gain(0.6)
+$: n("0 1 2 3 [2 1] 0").chord("<Dm9 G13 Cmaj9 A7b13>").lead({ rootless: true, range: 'f3:c5' }).s("triangle").gain(0.3)
+$: chord("<Dm9 G13 Cmaj9 A7b13>").lead({ range: 'f3:c5', top: "<c5 b4 b4 a4>", bass: 'e1:e2' })
+  .s("strings_ensemble").gain(0.4)
+```
+
+### Approach notes: `.approach()` and `approachNotes()`
+
+`.approach(kinds, options)` works on a line, usually the bass. A change is a note that starts on the grid with a
+different pitch from the note before. The kinds pattern is read at each change; a rest in it leaves that change
+alone. The note before is shortened and the approach fills the window before the change.
+
+| kind | notes placed before the target |
+|---|---|
+| below, above | a half step below, a half step above |
+| chromatic | a half step from the side of the note before |
+| diatonic (also step) | the scale step from that side (a whole step when no scale is given) |
+| dominant (also fifth) | the 5th above the target, in the octave nearest the note before. If that is the note before, a half step from its side |
+| enclosure | the scale step above, then a half step below: two notes in the window |
+| run | two chromatic steps from the side of the note before |
+| push | no extra note: the target itself starts early by the window, and the note before ends there |
+
+| option | meaning | default |
+|---|---|---|
+| len | length of the approach window, in cycles | 1/8 |
+| grid | changes are looked for on this grid, in cycles (1 is bar lines) | 1 |
+| scale | scale for diatonic steps and enclosures, such as 'C:major' | whole steps |
+| velocity | approach notes play at this factor of the target's velocity | 0.8 |
+| same | true: also approach a repeated pitch | false |
+
+- With no kinds the method uses chromatic. Approach notes copy the target's sound and controls.
+- A change that already has a note in its window is left alone. To push two parts together, stack them and
+  call it on the stack.
+- `approachNotes(target, kind, { from, scale })` returns the same notes as MIDI numbers, for hand-written lines:
+  target 'c3' with enclosure in 'C:major' gives 50 then 47.
+
+### A part written as events: `line()`
+
+`line(events, { bars, grid })`. Each event is a list: bar (from 1), step, length in steps, notes, velocity.
+Notes can tie over bar lines, start early, overlap, and carry their own velocity (default 1).
+
+- grid is the number of steps per bar (default 16). bars is the loop length (default: up to the last event).
+- notes is a single-quoted string of names ('f3 a3 c4 e4' is a chord), a MIDI number, or a list.
+
+```js
+setcpm(96 / 4)
+$: note("<d2 g1 c2 a1>").struct("x ~ ~ x ~ ~ x ~")
+  .approach("<below dominant ~ push enclosure ~ run diatonic>", { scale: 'C:major', len: 1/8 }).s("bass_finger")
+const V = lead('Dm9 G13 Cmaj9', { rootless: true, format: 'notes' })
+$: line([
+  [1, 0, 14, V[0], 0.8],
+  [1, 14, 18, V[1], 0.7],
+  [3, 0, 32, 'e3 g3 b3 d4', 0.75],
+], { bars: 4 }).s("felt_piano")
+```
+
+### Sections in order: `arrange()`
+
+`arrange([bars, pattern], [bars, pattern], ...)` plays each pattern for its number of cycles, one after another,
+then loops the whole.
+
+- A section starts at its own cycle 0 where it begins, not at the piece's bar number. A four-bar pattern such as
+  `"<1 1 1 [1 0]>"` therefore lines up with the section.
+- When the whole arrangement loops, each section continues from the cycle where it stopped.
+- A section that should rest takes `silence`.
+
+```js
+setcpm(120 / 4)
+const drums = s("bd*4, ~ cp, hh*8").bank("RolandTR909")
+const riff = note("<c2 c2 eb2 f2>*2").s("sawtooth").lpf(700)
+$: arrange([4, riff], [8, stack(drums, riff)], [4, drums.mask("<1 1 1 [1 0]>")])
+```

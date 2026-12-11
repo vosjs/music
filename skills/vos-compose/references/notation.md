@@ -148,7 +148,7 @@ $: arrange([2, hats], [6, stack(kick, hats)])      // 2 bars of hats, then 6 wit
 $: bass.mask("<0 0 1 1 1 1 1 1>")                  // one character per bar: 1 plays, 0 rests
 ```
 
-- `arrange([bars, pattern], ...)` plays each pattern for that many bars, then starts over.
+- `arrange([bars, pattern], ...)` plays each pattern for that many bars, then comes round again.
 - `.mask("<...>")` with one entry per bar switches a whole part on and off.
 - `stack(a, b)` layers patterns. `silence` or `"~"` is an empty section.
 - To stop a piece from looping inside its render, make the arrangement longer than the render: end with a
@@ -171,8 +171,9 @@ Each of these broke a real piece.
 
 1. **`.gain()` sets, it does not multiply.** A later `.gain()` replaces an earlier one. `.velocity()` behaves the
    same. Give each layer its final gain once, and write accents as `velocity` in the pattern.
-2. **`arrange()` restarts each section's bar count.** A list such as `"<c d e f>"` inside a section starts from
-   its first entry every time the section begins. Put a list inside the section whose bars it covers.
+2. **Inside `arrange()` each section counts its own bars from 0.** A list such as `"<c d e f>"` in a section that
+   starts at bar 9 plays its first entry at bar 9, not its ninth. When the whole arrangement comes round again, the
+   section carries on from where it stopped. Put a list inside the section whose bars it covers.
 3. **Nothing may start before 0 s.** An event shifted earlier than the start is dropped. A part played "ahead"
    with `.early()` loses its first downbeat. The fix used in the worked examples: every part sits a base amount
    late (15 ms), and a part that leads sits less late.

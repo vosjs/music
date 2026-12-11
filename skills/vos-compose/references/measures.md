@@ -43,8 +43,10 @@ The render does not fade the end. Whatever is sounding at the last second is cut
 
 ## 1. Loudness and peak
 
-The master normalises to its loudness target (`lufs`, default -14) under a true-peak ceiling. Leave `master()` at
-its defaults unless a row tells you otherwise.
+By default the master keeps the mix at the level it was made, trims it so the limiter never works more than 3 dB
+(`maxgr`), and holds true peaks under -1 dBTP (`ceiling`). A loudness target is opt-in: `master({ lufs: -14 })`
+brings the piece to that level. The worked examples that set one write `master({ monobass: 120, lufs: -14 })`.
+Add nothing else to the master unless a row tells you to.
 
 - If the limiter works hard (several dB), the mix is too peaky or one part is far too loud. Fix the part.
 - A quiet intro is allowed. Note it as a doubt if the first bars sit far under the rest.
