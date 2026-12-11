@@ -1,0 +1,53 @@
+// Every render the tests make goes through this file: one browser for a test file, and one place (COMMON)
+// to set an option that every render must carry.
+import type { Browser } from 'playwright'
+import type { Stereo } from '../../src/master/loudness.ts'
+import {
+  launchBrowser, renderEvents as engineRenderEvents, renderPiece as engineRenderPiece,
+  type RenderEventsOptions, type RenderEventsResult, type RenderPieceOptions, type RenderPieceResult, type VoiceEvent,
+} from '../../src/node/index.ts'
+import { evaluate } from '../../src/pattern/index.ts'
+import type { VoicingName } from '../../src/voice/params.ts'
+
+/** the sounds directory. A test file that renders through the engine is skipped without it */
+export const SOUNDS = process.env.VOS_MUSIC_SOUNDS
+
+/** The two synth voicings, named for what they are: the base law (every voice-core default off) and the
+ *  engine's default. The option values are being renamed, so the tests spell them here and nowhere else. */
+export const BASE_VOICING: VoicingName = 'strudel'
+export const CORE_VOICING: VoicingName = 'accord'
+
+/** Options every render in the tests carries. An option set here leaves the wrappers' own parameters,
+ *  so a test cannot pass another value by accident. */
+const COMMON = {}
+type Common = 'browser' | keyof typeof COMMON
+
+let browser: Promise<Browser> | null = null
+/** the browser this test file renders in, launched on first use */
+export const sharedBrowser = (): Promise<Browser> => (browser ??= launchBrowser())
+/** call in afterAll */
+export async function closeBrowser() {
+  const b = browser
+  browser = null
+  if (b) await (await b).close()
+}
+
+/** an event list played by the voice engine */
+export async function renderEvents(events: VoiceEvent[], opts: Omit<RenderEventsOptions, Common>): Promise<RenderEventsResult> {
+  return engineRenderEvents(events, { ...COMMON, ...opts, browser: await sharedBrowser() })
+}
+
+/** a piece's code to a finished master */
+export async function renderPiece(code: string, opts: Omit<RenderPieceOptions, Common>): Promise<RenderPieceResult> {
+  return engineRenderPiece(code, { ...COMMON, ...opts, browser: await sharedBrowser() })
+}
+
+/** a piece's code played at its own tempo with its mix() and master() settings, before the end of the
+ *  master chain (no loudness target, no limiter): what a probe of one control measures */
+export async function renderCode(code: string, seconds: number, opts: Omit<RenderEventsOptions, Common | 'seconds' | 'cps' | 'mix'> = {}): Promise<Stereo> {
+  const piece = evaluate(code)
+  const r = await renderEvents(piece.events(seconds), { ...opts, seconds, cps: piece.cps, mix: piece.automation(seconds) })
+  return r.audio
+}
+
+export type { VoiceEvent }
