@@ -39,6 +39,10 @@
     "./node": {
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
+    },
+    "./checks": {
+      "types": "./dist/checks/index.d.ts",
+      "import": "./dist/checks/index.js"
     }
   },
   "files": [
@@ -49,7 +53,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:render": "vitest run --config vitest.render.config.ts",
-    "render": "tsx scripts/render.ts"
+    "render": "tsx scripts/render.ts",
+    "notes-check": "tsx scripts/notes-check.ts"
   },
   "dependencies": {
     "acorn": "^8.15.0"
