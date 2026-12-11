@@ -3,6 +3,8 @@
  "built": "2026-12-09",
  "kits": {
   "accord808": {
+   "license": "CC0 1.0",
+   "credit": "synthesized by this project from public descriptions of the circuits",
    "title": "TR-808 style",
    "stands_for": "RolandTR808",
    "gainDb": 1.87,
@@ -438,6 +440,8 @@
    }
   },
   "accord909": {
+   "license": "CC0 1.0",
+   "credit": "synthesized by this project from public descriptions of the circuits",
    "title": "TR-909 style",
    "stands_for": "RolandTR909",
    "gainDb": 5.11,
@@ -873,6 +877,8 @@
    }
   },
   "accord80s": {
+   "license": "CC0 1.0",
+   "credit": "synthesized by this project from public descriptions of the circuits",
    "title": "LinnDrum / 80s style",
    "stands_for": "LinnDrum",
    "gainDb": 9.26,
@@ -1310,6 +1316,8 @@
    }
   },
   "accordclean": {
+   "license": "CC0 1.0",
+   "credit": "synthesized by this project from public descriptions of the circuits",
    "title": "modern clean house / pop",
    "stands_for": "RolandTR909",
    "gainDb": 4.26,

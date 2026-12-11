@@ -33,8 +33,20 @@ built in. Nothing is published to npm yet and the interfaces will move.
 
 ```bash
 pnpm install
-VOS_MUSIC_SOUNDS=/path/to/sounds pnpm --filter @vosjs/music render piece.js 48 out.wav
+VOS_MUSIC_SOUNDS=/path/to/sounds pnpm --filter @vosjs/music render piece.js 48 out.wav --set cc0
 ```
+
+`--set` says which sounds may play, and it is always stated:
+
+- `cc0`: only CC0 sounds. What it renders can be released as CC0. A piece
+  that names a sound needing a credit is refused, by name, and nothing is
+  rendered.
+- `cc-by`: adds the sounds that need a credit (an electric piano, a grand
+  piano, the voices). The render lists the credits it owes.
+
+Beside the audio the render writes `out.wav.provenance.json`: the engine
+version, the browser build, the sound set and its version, the hash of the
+code, and every sound file played with its hash, licence and credit.
 
 The sound files are not in git. Hosting them is on the way.
 

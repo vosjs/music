@@ -21,8 +21,27 @@ import { noteToMidi } from '../voice/params.ts'
 
 export { noteToMidi }
 
+/** the licences a sound in the manifests may carry */
+export const LICENSES = ['CC0 1.0', 'CC BY 4.0', 'CC BY 3.0'] as const
+export type License = (typeof LICENSES)[number]
+/** A sound set is named by what its licences allow: `cc0` holds only CC0 sounds, so what is rendered with it
+ *  can be released as CC0; `cc-by` adds the sounds that need a credit wherever they are heard. */
+export type SoundSet = 'cc0' | 'cc-by'
+export const SET_LICENSES: Record<SoundSet, readonly License[]> = { cc0: ['CC0 1.0'], 'cc-by': ['CC0 1.0', 'CC BY 4.0', 'CC BY 3.0'] }
+export const SOUND_SETS = Object.keys(SET_LICENSES) as SoundSet[]
+export const inSet = (set: SoundSet, license: License) => SET_LICENSES[set].includes(license)
+
+/** where a sound comes from: the manifest row that plays it */
+export interface Origin {
+  /** the row's id: a rack or instrument (`keys.rhodes`), a named sound (`timpani`) or a drum kit (`accord909`) */
+  sound: string
+  license: License
+  /** who made it and where it was taken from */
+  credit: string
+}
+
 /** One playable sample: a file plus how to pitch it. */
-export interface SampleRef {
+export interface SampleRef extends Origin {
   /** URL path under the sounds base (SOUNDS_PATH + the file's path inside the sounds directory) */
   url: string
   /** MIDI note the file sounds at when played at rate 1 (pitched sounds); undefined = unpitched (root 36) */
@@ -54,8 +73,14 @@ const STUDIO_PITCHED: Record<string, string> = {
 }
 const KIT_LANES: Record<string, string> = { kick: 'bd', snare: 'sd', clap: 'cp', hat: 'hh', ohat: 'oh', perc: 'rim', shaker: 'sh', tom: 'lt', crash: 'cr' }
 
-function libraryBanks(): Record<string, Bank> {
+const originOf = (i: any): Origin => {
+  if (!LICENSES.includes(i.license)) throw new Error(`the sound ${i.id} has no known licence (${i.license})`)
+  return { sound: i.id, license: i.license, credit: i.credit }
+}
+
+function libraryBanks(): { banks: Record<string, Bank>; origins: Record<string, Origin> } {
   const banks: Record<string, Bank> = {}
+  const origins: Record<string, Origin> = {}
   const racks = (racksJson as any).instruments as any[]
   const insts = (instrumentsJson as any).instruments as any[]
   const byId = new Map<string, any>([...racks, ...insts].map((i) => [i.id, i]))
@@ -64,14 +89,16 @@ function libraryBanks(): Record<string, Bank> {
     if (!i) continue
     if (i.layers) banks[name] = { ...i.layers[Math.floor(i.layers.length / 2)].rr[0] }
     else if (i.samples) banks[name] = { ...i.samples }
+    if (banks[name]) origins[name] = originOf(i)
   }
   for (const i of insts) {
     if (i.kind !== 'kit' || !i.samples) continue
     const bank = i.id === 'kit.acoustic' ? 'acoustic' : 'studio'
-    for (const [lane, f] of Object.entries(i.samples as Record<string, string>)) if (KIT_LANES[lane]) banks[`${bank}_${KIT_LANES[lane]}`] = [f]
+    for (const [lane, f] of Object.entries(i.samples as Record<string, string>)) if (KIT_LANES[lane]) { banks[`${bank}_${KIT_LANES[lane]}`] = [f]; origins[`${bank}_${KIT_LANES[lane]}`] = originOf(i) }
   }
   banks.vinyl = ['fx/vinyl.wav']
-  return banks
+  origins.vinyl = originOf(byId.get('texture.vinyl'))
+  return { banks, origins }
 }
 
 /** One named sound (sounds/sounds.json): its files, how it plays, and where it came from. */
@@ -92,12 +119,15 @@ export interface NamedSound {
   url: string
   checked: string
 }
-export function namedSounds(dir: string): Record<string, NamedSound> {
+/** is this file (a path inside the sounds directory) there? */
+export type HasFile = (path: string) => boolean
+export const filesIn = (dir: string): HasFile => (path) => existsSync(join(dir, path))
+
+export function namedSounds(has: HasFile): Record<string, NamedSound> {
   const all = (soundsJson as any).sounds as Record<string, NamedSound>
   // only sounds whose files exist (the audio is not in git)
-  const lib = dir
   const paths = (s: NamedSound) => [...(Array.isArray(s.files) ? s.files : Object.values(s.files)), ...(s.layered?.files.flat().flatMap((x) => Object.values(x)) ?? [])]
-  return Object.fromEntries(Object.entries(all).filter(([, s]) => paths(s).every((x) => existsSync(join(lib, x)))))
+  return Object.fromEntries(Object.entries(all).filter(([, s]) => paths(s).every((x) => has(x))))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -106,15 +136,14 @@ export function namedSounds(dir: string): Record<string, NamedSound> {
 /** lanes every accord drum machine has (all the lanes Strudel's machines use) */
 export const DRUM_LANES = ['bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'lt', 'mt', 'ht', 'cr', 'rd', 'cb', 'sh', 'perc'] as const
 export interface DrumKitLane { what: string; tune?: string; pitchHz?: number; files: string[]; layers: number; rr: number; layerDb: number[]; targetDb: number }
-export interface DrumKit { title: string; stands_for: string; gainDb: number; lanes: Record<string, DrumKitLane> }
+export interface DrumKit { license: License; credit: string; title: string; stands_for: string; gainDb: number; lanes: Record<string, DrumKitLane> }
 /** velocity-layer layout of an n-indexed sound: n = (group x layers + layer) x rr + take */
 export interface AcousticLayers { groups: number; layers: number; rr: number; refLayer: number; layerDb: number[][] }
 interface DrumManifest { kits: Record<string, DrumKit>; acoustic: Record<string, AcousticLayers> }
-export function drumManifest(dir: string): DrumManifest {
+export function drumManifest(has: HasFile): DrumManifest {
   const m = drumKitsJson as unknown as DrumManifest
   // only kits whose audio is present
-  const lib = dir
-  const kits = Object.fromEntries(Object.entries(m.kits).filter(([, k]) => Object.values(k.lanes).every((l) => l.files.every((x) => existsSync(join(lib, x))))))
+  const kits = Object.fromEntries(Object.entries(m.kits).filter(([, k]) => Object.values(k.lanes).every((l) => l.files.every((x) => has(x)))))
   return { kits, acoustic: m.acoustic ?? {} }
 }
 
@@ -220,19 +249,32 @@ export const SHIP_GAPS: Record<string, string> = {
 export class SampleMap {
   private maps: SetMap[] = []
   private subs: Record<string, NamedSound> = {}
-  /** `dir`: the sounds directory (the folder that holds the audio files the manifests name) */
-  constructor(readonly dir: string) {}
+  private origins: Record<string, Origin> = {}
+  /** `has`: which sound files are there (filesIn(dir) for a directory). A sound whose files are missing is
+   *  treated as unknown. */
+  constructor(readonly has: HasFile) {}
 
   private drums: DrumManifest = { kits: {}, acoustic: {} }
 
   init() {
-    this.maps.push({ base: LIB, banks: libraryBanks() })
-    this.subs = namedSounds(this.dir)
-    this.maps.push({ base: LIB, banks: Object.fromEntries(Object.entries(this.subs).map(([k, v]) => [k, v.files])) })
-    this.drums = drumManifest(this.dir)
+    // the first map that knows a name plays it, so the first origin recorded for a name is the one that holds
+    const add = (banks: Record<string, Bank>, origin: (key: string) => Origin) => {
+      this.maps.push({ base: LIB, banks })
+      for (const key of Object.keys(banks)) this.origins[key] ??= origin(key)
+    }
+    const lib = libraryBanks()
+    add(lib.banks, (k) => lib.origins[k])
+    this.subs = namedSounds(this.has)
+    add(Object.fromEntries(Object.entries(this.subs).map(([k, v]) => [k, v.files])), (k) => {
+      const v = this.subs[k]
+      if (!LICENSES.includes(v.license as License)) throw new Error(`the sound ${k} has no known licence (${v.license})`)
+      return { sound: k, license: v.license as License, credit: `${v.source} — ${v.url}` }
+    })
+    this.drums = drumManifest(this.has)
     const banks: Record<string, Bank> = {}
-    for (const [kit, k] of Object.entries(this.drums.kits)) for (const [lane, l] of Object.entries(k.lanes)) banks[`${kit}_${lane}`] = l.files
-    this.maps.push({ base: LIB, banks })
+    const kitOf: Record<string, string> = {}
+    for (const [kit, k] of Object.entries(this.drums.kits)) for (const [lane, l] of Object.entries(k.lanes)) { banks[`${kit}_${lane}`] = l.files; kitOf[`${kit}_${lane}`] = kit }
+    add(banks, (k) => ({ sound: kitOf[k], license: this.drums.kits[kitOf[k]].license, credit: this.drums.kits[kitOf[k]].credit }))
     return this
   }
 
@@ -287,6 +329,7 @@ export class SampleMap {
     const key = this.keyFor(s, v.bank)
     if (!key) return null
     const { base, bank } = this.find(key)!
+    const origin = this.origins[key]
     let trim: number | undefined = SHIP_TRIM[v.bank ? `${v.bank}_${s}` : s]
     // accord drum kits: the files carry headroom (gainDb gives it back)
     const kitGain = v.bank ? this.drums.kits[key.replace(/_[a-z]+$/, '')]?.gainDb : undefined
@@ -295,7 +338,7 @@ export class SampleMap {
     if (Array.isArray(bank)) {
       const n = Math.floor(Number(v.n ?? 0))
       const f = bank[((n % bank.length) + bank.length) % bank.length]
-      return { url: base + f, trim, soundfont: sub?.sustain }
+      return { ...origin, url: base + f, trim, soundfont: sub?.sustain }
     }
     // pitched map: the closest recorded note
     const midi = noteToMidi(v.note ?? (v.n !== undefined ? Number(v.n) + 60 : 60))
@@ -309,9 +352,9 @@ export class SampleMap {
       const layer = Math.min(lay.layers - 1, pick.layer)
       const f = lay.files[layer][pick.take % lay.rr][best]
       const db = lay.noteDb?.[best] ?? lay.layerDb
-      return { url: base + f, root: noteToMidi(best), trim: (trim ?? 0) + db[lay.refLayer] - db[layer], soundfont: sub?.sustain, loop: sub?.loops?.[f] }
+      return { ...origin, url: base + f, root: noteToMidi(best), trim: (trim ?? 0) + db[lay.refLayer] - db[layer], soundfont: sub?.sustain, loop: sub?.loops?.[f] }
     }
-    return { url: base + bank[best], root: noteToMidi(best), trim, soundfont: sub?.sustain, loop: sub?.loops?.[best] ?? sub?.loops?.[bank[best]] }
+    return { ...origin, url: base + bank[best], root: noteToMidi(best), trim, soundfont: sub?.sustain, loop: sub?.loops?.[best] ?? sub?.loops?.[bank[best]] }
   }
 
   /** how many takes (files) a sampled sound has in this set (round robin); 1 for pitched maps */
@@ -325,8 +368,8 @@ export class SampleMap {
 }
 
 /** The shipping map as a table, for docs: Strudel name -> accord source (or gap). */
-export function shippingTable(dir: string, names: string[], banks: string[]): { name: string; source: string }[] {
-  const lib = libraryBanks()
+export function shippingTable(has: HasFile, names: string[], banks: string[]): { name: string; source: string }[] {
+  const lib = libraryBanks().banks
   const rows: { name: string; source: string }[] = []
   for (const b of banks) {
     const kit = SHIP_KIT_FOR_BANK[b] ?? DEFAULT_KIT
@@ -334,7 +377,7 @@ export function shippingTable(dir: string, names: string[], banks: string[]): { 
       ? `${kit} (accord-synthesized, library/drum-kits.json): ${DRUM_LANES.join(' ')}; 4 velocity layers x 4 round robins`
       : `kit.${kit === 'studio' ? 'electronic' : 'acoustic'} lanes (bd sd cp hh oh rim sh lt cr; mt/ht -> lt)` })
   }
-  const subs = namedSounds(dir)
+  const subs = namedSounds(has)
   for (const n of names) {
     if (subs[n]) { rows.push({ name: n, source: `${subs[n].source} (${subs[n].license})` }); continue }
     const k = SHIP_PITCHED[n] ?? (lib[n] ? n : undefined)
