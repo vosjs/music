@@ -10,3 +10,9 @@ export { exactArrangement, perBarConditionals, type ExactArrangement, type Layer
 export { classifyLanes, rhythmArrangement, type Lane as ArrangementLane, type RhythmArrangement } from './arrangement-rhythm.ts'
 export { endingOf, stemAnalogues, type Ending as ArrangementEnding, type StemAnalogues } from './arrangement-stems.ts'
 export { pieceEvents, type ArrRole as ArrangementRole, type PieceEvents } from './arrangement-load.ts'
+// Checks of a render's audio: how clear the mix is, from the master, its stems and the events.
+export {
+  bandCorrelation, checkClarity, CLARITY, drumCrest, eventOnsets, formatClarityReport, highFloorDb, lowMidShare, percentile, reverbReturn,
+  SOURCES as CLARITY_SOURCES, STEREO_BANDS, STOCK_GROUPS, STOCK_LOWMID, STOCK_STEREO, STOCK_STEREO_ALL, stockWindow,
+  type ClarityInput, type ClarityReport, type ClarityRow, type StockGroup,
+} from './clarity.ts'

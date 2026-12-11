@@ -63,7 +63,8 @@
     "notes-check": "tsx scripts/notes-check.ts",
     "arrangement-check": "tsx scripts/arrangement-check.ts",
     "check": "tsx scripts/check.ts",
-    "cards": "tsx scripts/cards.ts"
+    "cards": "tsx scripts/cards.ts",
+    "clarity-check": "tsx scripts/clarity-check.ts"
   },
   "dependencies": {
     "acorn": "^8.15.0"

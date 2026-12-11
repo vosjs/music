@@ -30,6 +30,11 @@ export interface PlayEvent {
   trim?: number
   /** a registered source model plays this event (set by node.ts, ship sample set only: 'modal', 'pluck') */
   model?: string
+  /** A stem render: the event is built whole and is not heard. It still takes its turn in everything the
+   *  events share (the random draws, voice numbers, choke groups, the ducks it keys, the delay line's
+   *  settings), so the events that are heard sound exactly as they do in the full render. Where a bus or the
+   *  master has a compressor, it also still drives that compressor: the stem gets the gain the full mix gets. */
+  mute?: boolean
 }
 
 export interface EngineInput {
@@ -403,8 +408,14 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
   const vname: VoicingName = input.voicing ?? 'strudel'
   evs = prepare(evs, vname)
 
+  // A stem render (some events muted) of a piece with a compressor on a bus or on the master is "held": the
+  // buses are built twice, layer 0 with every event (it is not heard; its compressors work as in the full
+  // render) and layer 1 with the heard events, whose compressors take their gain from layer 0's.
+  const held = evs.some((e) => e.mute) && [...Object.values(input.mix?.buses ?? {}), input.mix?.master ?? {}].some((P) => P && P.comp !== undefined && P.comp !== null)
+
   // rendered reverse swells: each group renders on its own (with its sends), reversed, ending on its target
-  const placed: { buf: AudioBuffer; at: number; orbit: number }[] = []
+  // (`buf`: what is heard of it; `whole`: all of it, for layer 0 of a held stem render)
+  const placed: { buf?: AudioBuffer; whole?: AudioBuffer; at: number; orbit: number }[] = []
   const swellGroups = new Map<string, Ev[]>()
   evs = evs.filter((e) => {
     if (!(num(e.value.swell, 0) > 0)) return true
@@ -418,27 +429,37 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     const t0 = Math.min(...g.map((e) => e.t))
     const len = Math.max(...g.map((e) => num(e.value.swell, 0)))
     const target = g[0].value.swellat !== undefined ? Number(first(g[0].value.swellat)) / input.cps : t0
-    const sub = await renderPass(len, g.map((e) => ({ ...e, t: e.t - t0 })), { windows: false, seed: input.seed ^ 0x5e11 })
+    // a stem render: a swell nobody hears is not rendered (a sub-pass has its own random streams), unless a
+    // compressor has to hear it
+    const silent = g.every((e) => e.mute)
+    if (silent && !held) continue
+    // a swell heard in part is placed where the whole swell is: its start is read from all of its events
+    const whole = await renderPass(len, g.map((e) => ({ ...e, t: e.t - t0, mute: undefined })), { windows: false, seed: input.seed ^ 0x5e11 })
+    const sub = !g.some((e) => e.mute) ? whole : silent ? null : await renderPass(len, g.map((e) => ({ ...e, t: e.t - t0 })), { windows: false, seed: input.seed ^ 0x5e11 })
     // the swell ends where the sub-render becomes audible (-80 dB re its peak): a wet-only send starts
     // a millisecond or so after its note, and the reversed swell should still land on the beat
     let pk = 0, lead = 0
-    for (let c = 0; c < 2; c++) { const x = sub.getChannelData(c); for (let i = 0; i < x.length; i++) pk = Math.max(pk, Math.abs(x[i])) }
-    lead = sub.length
-    for (let c = 0; c < 2; c++) { const x = sub.getChannelData(c); for (let i = 0; i < lead; i++) if (Math.abs(x[i]) > pk * 1e-4) { lead = i; break } }
-    if (lead >= sub.length) lead = 0
-    const rb = new AudioBuffer({ numberOfChannels: 2, length: sub.length, sampleRate: sr })
-    const fade = Math.min(sub.length, Math.round(0.05 * sr))
-    for (let c = 0; c < 2; c++) {
-      const x = sub.getChannelData(c), y = rb.getChannelData(c)
-      for (let i = 0; i < x.length; i++) y[i] = x[x.length - 1 - i]
-      for (let i = 0; i < fade; i++) y[i] *= (1 - Math.cos((Math.PI * i) / fade)) / 2
+    for (let c = 0; c < 2; c++) { const x = whole.getChannelData(c); for (let i = 0; i < x.length; i++) pk = Math.max(pk, Math.abs(x[i])) }
+    lead = whole.length
+    for (let c = 0; c < 2; c++) { const x = whole.getChannelData(c); for (let i = 0; i < lead; i++) if (Math.abs(x[i]) > pk * 1e-4) { lead = i; break } }
+    if (lead >= whole.length) lead = 0
+    const reversed = (sub: AudioBuffer) => {
+      const rb = new AudioBuffer({ numberOfChannels: 2, length: sub.length, sampleRate: sr })
+      const fade = Math.min(sub.length, Math.round(0.05 * sr))
+      for (let c = 0; c < 2; c++) {
+        const x = sub.getChannelData(c), y = rb.getChannelData(c)
+        for (let i = 0; i < x.length; i++) y[i] = x[x.length - 1 - i]
+        for (let i = 0; i < fade; i++) y[i] *= (1 - Math.cos((Math.PI * i) / fade)) / 2
+      }
+      return rb
     }
-    placed.push({ buf: rb, at: target - (sub.length - lead) / sr, orbit: Number(first(g[0].value.orbit ?? 1)) })
+    const buf = sub ? reversed(sub) : undefined
+    placed.push({ buf, whole: !held ? undefined : sub === whole ? buf : reversed(whole), at: target - (whole.length - lead) / sr, orbit: Number(first(g[0].value.orbit ?? 1)) })
   }
-  return renderPass(input.seconds, evs, { windows: true, seed: input.seed, mix: input.mix, placed })
+  return renderPass(input.seconds, evs, { windows: true, seed: input.seed, mix: input.mix, placed, held })
 
   // ------------------------------------------------------------------------------------------------
-  async function renderPass(seconds: number, evs: Ev[], opts: { windows: boolean; seed: number; mix?: MixInput; placed?: typeof placed }): Promise<AudioBuffer> {
+  async function renderPass(seconds: number, evs: Ev[], opts: { windows: boolean; seed: number; mix?: MixInput; placed?: typeof placed; held?: boolean }): Promise<AudioBuffer> {
     const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(seconds * sr)), sr)
     const rand = rng(opts.seed)
     const rand2 = rng(opts.seed ^ 0x51ed27)
@@ -521,12 +542,27 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     const reversed = new Map<AudioBuffer, AudioBuffer>()
 
     // ---- master and bus chains
-    const masterIn = ctx.createGain()
-    const masterOut = mixP?.master && Object.keys(mixP.master).length ? busChain(masterIn, mixP.master) : masterIn
-    masterOut.connect(ctx.destination)
+    // Layers: a render has one set of buses, layer 0, which is heard. A held stem render has two: layer 0
+    // gets every event and is not heard, layer 1 gets the heard events and is. `Hold` carries, from a layer-0
+    // chain to its layer-1 twin, the compressor whose gain the twin applies and the random draws the chain
+    // made (so the twin makes the same ones and the streams stay where a full render leaves them).
+    type Hold = { comp?: AudioNode; draws: number[] }
+    const LAYERS = opts.held ? [0, 1] : [0]
+    const HEARD = LAYERS.length - 1
+    const masterIn = LAYERS.map(() => ctx.createGain())
+    {
+      const P = mixP?.master && Object.keys(mixP.master).length ? mixP.master : null
+      const hold: Hold = { draws: [] }
+      for (const L of LAYERS) {
+        const out = P ? busChain(masterIn[L], P, undefined, opts.held ? hold : undefined, L) : masterIn[L]
+        if (L === HEARD) out.connect(ctx.destination)
+      }
+    }
 
-    function busChain(inp: AudioNode, P: Record<string, any>, key?: () => AudioNode | undefined): AudioNode {
+    function busChain(inp: AudioNode, P: Record<string, any>, key?: () => AudioNode | undefined, hold?: Hold, layer = 0): AudioNode {
       let h: AudioNode = inp
+      // layer 0 of a held render records its draws, layer 1 replays them
+      const rnd = !hold ? rand2 : layer === 0 ? () => { const x = rand2(); hold.draws.push(x); return x } : () => hold.draws.shift() ?? 0
       const link = (n: AudioNode) => { h.connect(n); h = n }
       const has = (k: string) => P[k] !== undefined && P[k] !== null
       for (const st of eqStages(ctx, P, 0)) link(st)
@@ -545,40 +581,56 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       filt('lowpass', 'lpf', 'lpq', 'lpslope')
       filt('bandpass', 'bpf', 'bpq', 'bpslope')
       if (has('sat')) h = saturation(ctx, h, P)
-      if (has('comp')) h = compressor(ctx, h, { ...P, compattack: P.compattack ?? P.attack, comprelease: P.comprelease ?? P.release }, key?.())
+      if (has('comp') && hold && layer === 1) {
+        // the twin of a layer-0 compressor: the gain that one computes from the full mix, applied to the stem
+        const g = ctx.createGain()
+        g.gain.value = 0
+        hold.comp!.connect(g.gain, 1)
+        link(g)
+      } else if (has('comp')) {
+        h = compressor(ctx, h, { ...P, compattack: P.compattack ?? P.attack, comprelease: P.comprelease ?? P.release }, key?.(), 0, !!hold)
+        if (hold) hold.comp = h
+      }
       if (has('tremolo') || has('tremolosync')) h = tremolo(ctx, h, P, 0, seconds, input.cps)
       if (has('autopan')) { const pn = ctx.createStereoPanner(); autopan(ctx, pn, P, 0, seconds); link(pn) }
       if (has('phaser')) h = phaser(ctx, h, P, 0, seconds)
       if (has('chorus')) h = chorus(ctx, h, P, 0, seconds)
       if (has('width') || has('monobass')) h = width(ctx, h, P)
-      if (num(P.wow, 0) > 0 || num(P.flutter, 0) > 0) h = wowFlutter(ctx, h, P, seconds, rand2)
+      if (num(P.wow, 0) > 0 || num(P.flutter, 0) > 0) h = wowFlutter(ctx, h, P, seconds, rnd)
       if (has('tapestop') || has('stutter')) h = edits(ctx, h, P.tapestop ?? [], P.stutter ?? [])
       if (has('gain')) { const g = ctx.createGain(); setParam(g.gain, P.gain, 0); link(g) }
       return h
     }
 
     // ---- orbits
-    const orbits = new Map<number, Orbit>()
-    const orbit = (n: number): Orbit => {
-      if (orbits.has(n)) return orbits.get(n)!
+    const orbits = new Map<string, Orbit>()
+    const holds = new Map<number, Hold>()
+    const orbit = (n: number, layer = 0): Orbit => {
+      const id = `${layer}|${n}`
+      if (orbits.has(id)) return orbits.get(id)!
+      // layer 1 is the twin of a layer-0 bus that already exists
+      if (layer === 1) orbit(n, 0)
+      const hold = opts.held ? (holds.get(n) ?? holds.set(n, { draws: [] }).get(n)!) : undefined
       const out = ctx.createGain()
-      out.connect(masterIn)
+      out.connect(masterIn[layer])
       const sum = ctx.createGain()
       const dry = ctx.createGain(), dryDuck = ctx.createGain(), wet = ctx.createGain(), wetDuck = ctx.createGain()
       dry.connect(dryDuck); dryDuck.connect(sum)
       wet.connect(wetDuck); wetDuck.connect(sum)
       const o: Orbit = { out, sum, dry, dryDuck, wet, wetDuck, reverb: new Map(), lines: new Map() }
-      orbits.set(n, o)
+      orbits.set(id, o)
       const P = busP(n)
       if (P && Object.keys(P).length) {
         if (P.wet !== undefined) setParam(wet.gain, P.wet, 0)
         if (P.dry !== undefined) setParam(dry.gain, P.dry, 0)
         const sc = P.sidechain !== undefined && P.sidechain !== null ? Number(P.sidechain) : undefined
-        busChain(sum, P, sc !== undefined && sc !== n ? () => orbit(sc).sum : undefined).connect(out)
+        busChain(sum, P, sc !== undefined && sc !== n ? () => orbit(sc).sum : undefined, hold, layer).connect(out)
       } else sum.connect(out)
       return o
     }
-    if (mixP) for (const k of Object.keys(mixP.buses ?? {})) orbit(Number(k))
+    /** the buses a voice of orbit `n` can reach: every layer */
+    const orbitLayers = (n: number): Orbit[] => LAYERS.map((L) => orbit(n, L))
+    if (mixP) for (const k of Object.keys(mixP.buses ?? {})) orbitLayers(Number(k))
 
     const irCache = new Map<string, AudioBuffer>()
     const defaultIR = (size: number, fade: number, lp: number, dim: number) => {
@@ -1209,28 +1261,35 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
 
       // ---- orbit
       const on = Number(v.orbit ?? 1)
-      const o = orbit(on)
-      if (v.dry !== undefined) { const dg = ctx.createGain(); setParam(dg.gain, v.dry, t0); head.connect(dg); dg.connect(o.dry) }
-      else head.connect(o.dry)
-      const room = Number(first(v.room ?? 0))
-      if ((room > 0 || isLane(v.room)) && cal.reverb) {
-        const send = ctx.createGain()
-        setParam(send.gain, v.room, t0)
-        head.connect(send)
-        send.connect(reverbIn(o, v))
-      }
-      const dl = Number(first(v.delay ?? 0))
-      if (dl > 0 || isLane(v.delay)) {
-        const send = ctx.createGain()
-        setParam(send.gain, v.delay, t0)
-        head.connect(send)
-        const line = delayIn(o, on, String(v.dline ?? 0))
-        send.connect(line.inp)
-        for (const d of line.delays) d.delayTime.setValueAtTime(Number(v.delaytime ?? cal.delaytime), t0)
-        for (const fb of line.fbs) fb.gain.setValueAtTime(Math.min(0.995, Number(v.delayfeedback ?? cal.delayfeedback)), t0)
-        for (const f of line.filters) {
-          const x = f.type === 'lowpass' ? v.delaylp : v.delayhp
-          if (x !== undefined) f.frequency.setValueAtTime(Math.min(sr / 2, Math.max(10, Number(first(x)))), t0)
+      // A muted event (a stem render) reaches no bus that is heard: there it only sets what a heard event
+      // would set on the delay line. In a held render it still reaches layer 0, where the compressors listen.
+      for (const [L, o] of orbitLayers(on).entries()) {
+        const sent = !e.mute || L !== HEARD
+        if (!sent) { /* not connected */ }
+        else if (v.dry !== undefined) { const dg = ctx.createGain(); setParam(dg.gain, v.dry, t0); head.connect(dg); dg.connect(o.dry) }
+        else head.connect(o.dry)
+        const room = Number(first(v.room ?? 0))
+        if (sent && (room > 0 || isLane(v.room)) && cal.reverb) {
+          const send = ctx.createGain()
+          setParam(send.gain, v.room, t0)
+          head.connect(send)
+          send.connect(reverbIn(o, v))
+        }
+        const dl = Number(first(v.delay ?? 0))
+        if (dl > 0 || isLane(v.delay)) {
+          const line = delayIn(o, on, String(v.dline ?? 0))
+          if (sent) {
+            const send = ctx.createGain()
+            setParam(send.gain, v.delay, t0)
+            head.connect(send)
+            send.connect(line.inp)
+          }
+          for (const d of line.delays) d.delayTime.setValueAtTime(Number(v.delaytime ?? cal.delaytime), t0)
+          for (const fb of line.fbs) fb.gain.setValueAtTime(Math.min(0.995, Number(v.delayfeedback ?? cal.delayfeedback)), t0)
+          for (const f of line.filters) {
+            const x = f.type === 'lowpass' ? v.delaylp : v.delayhp
+            if (x !== undefined) f.frequency.setValueAtTime(Math.min(sr / 2, Math.max(10, Number(first(x)))), t0)
+          }
         }
       }
       return { stopAt, outs: [head] }
@@ -1238,11 +1297,15 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
 
     // swells rendered in sub-passes go straight into their orbit's sum
     for (const p of opts.placed ?? []) {
-      const src = ctx.createBufferSource()
-      src.buffer = p.buf
-      src.connect(orbit(p.orbit).sum)
-      if (p.at >= 0) src.start(p.at)
-      else src.start(0, -p.at)
+      for (const [L, o] of orbitLayers(p.orbit).entries()) {
+        const buf = L === HEARD ? p.buf : p.whole
+        if (!buf) continue
+        const src = ctx.createBufferSource()
+        src.buffer = buf
+        src.connect(o.sum)
+        if (p.at >= 0) src.start(p.at)
+        else src.start(0, -p.at)
+      }
     }
 
     // Voices are built window by window while the offline render runs (ctx.suspend), and finished voices
@@ -1273,9 +1336,8 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     // along an exponential ramp over `duckattack`
     const byTarget = new Map<string, typeof ducks>()
     for (const d of ducks) { const k = `${d.orbit}|${d.mode}`; if (!byTarget.has(k)) byTarget.set(k, []); byTarget.get(k)!.push(d) }
-    for (const [k, ds] of byTarget) {
-      const [n, mode] = k.split('|')
-      const o = orbit(Number(n))
+    for (const [k, ds] of byTarget) for (const o of orbitLayers(Number(k.split('|')[0]))) {
+      const mode = k.split('|')[1]
       ds.sort((a, b) => a.t - b.t)
       const p = mode === 'wet' ? o.wetDuck.gain : mode === 'dry' ? o.dryDuck.gain : o.out.gain
       p.setValueAtTime(1, 0)

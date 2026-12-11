@@ -11,7 +11,8 @@ import { truePeakDb, type Stereo } from '../master/loudness.ts'
 import { finishMaster, type MasterReport } from '../master/master.ts'
 import { evaluate, type PatternEvent } from '../pattern/index.ts'
 import { UNKNOWN, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
-import { renderEvents, type PlayedFile } from './render.ts'
+import type { MixInput } from '../voice/engine.ts'
+import { renderEvents, type PlayedFile, type RenderEventsResult } from './render.ts'
 
 export interface RenderPieceOptions {
   /** length of the render in seconds */
@@ -76,24 +77,33 @@ export async function renderPiece(code: string, opts: RenderPieceOptions): Promi
   const mix = piece.automation(opts.seconds)
   const seed = opts.seed ?? 1
   const r = await renderEvents(events, { seconds: opts.seconds, sounds: opts.sounds, packs: piece.packs, packsDir: opts.packsDir, soundsDir: opts.soundsDir, sampleRate: opts.sampleRate, seed, browser: opts.browser, cps: piece.cps, mix })
+  return finishPiece(code, r, { events, cps: piece.cps, mix, seed, seconds: opts.seconds, evaluateMs })
+}
+
+/** The end of a piece's render: the end of the master chain on the engine's output (in place), and what made it. */
+export function finishPiece(code: string, r: RenderEventsResult, p: { events: PatternEvent[]; cps: number; mix: MixInput | undefined; seed: number; seconds: number; evaluateMs: number }): RenderPieceResult {
   const truePeakIn = truePeakDb(r.audio)
-  const m = mix?.master ?? {}
+  const m = p.mix?.master ?? {}
   const master = finishMaster(r.audio, r.sampleRate, { lufs: m.lufs, ceiling: m.ceiling, maxgr: m.maxgr, release: m.limitrelease })
+  const provenance: Provenance = { ...provenanceOf(code, r, p.seed, p.seconds), master }
+  return { audio: r.audio, sampleRate: r.sampleRate, events: p.events, cps: p.cps, master, truePeakIn, missing: r.missing, failedUrls: r.failedUrls, provenance, evaluateMs: p.evaluateMs, renderMs: r.renderMs }
+}
+
+/** what a render of the engine was made from: everything in a Provenance but the master */
+export function provenanceOf(code: string, r: RenderEventsResult, seed: number, seconds: number): Omit<Provenance, 'master'> {
   const credits = new Map<string, { sound: string; license: SoundLicense; credit: string }>()
   for (const f of r.played) if (f.license !== 'CC0 1.0' && f.license !== UNKNOWN) credits.set(f.sound, { sound: f.sound, license: f.license, credit: f.credit })
-  const provenance: Provenance = {
+  return {
     engine: { name: pkg.name, version: pkg.version },
     browser: r.browser,
     sounds: r.sounds,
     code: { sha256: createHash('sha256').update(code).digest('hex') },
-    seconds: opts.seconds,
+    seconds,
     sampleRate: r.sampleRate,
     seed,
     licenses: [...new Set(r.played.map((f) => f.license))].sort(),
     credits: [...credits.values()].sort((a, b) => (a.sound < b.sound ? -1 : 1)),
     packs: [...new Set(r.played.filter((f) => f.license === UNKNOWN).map((f) => f.credit))].sort(),
     files: r.played,
-    master,
   }
-  return { audio: r.audio, sampleRate: r.sampleRate, events, cps: piece.cps, master, truePeakIn, missing: r.missing, failedUrls: r.failedUrls, provenance, evaluateMs, renderMs: r.renderMs }
 }
