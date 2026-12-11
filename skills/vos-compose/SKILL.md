@@ -28,6 +28,7 @@ pnpm --filter @vosjs/music check /abs/piece.js 45 --card <slug> --set cc0     # 
 pnpm --filter @vosjs/music cards --mood <word>                                # list reference cards; also --genre, --bpm 100-120
 pnpm --filter @vosjs/music cards <slug>                                       # one card in short; the file holds the rest
 pnpm --filter @vosjs/music notes-check /abs/piece.js 45                       # the note checks alone
+pnpm --filter @vosjs/music tempo 31:payoff!,12.5:cut --bpm 110-122            # a brief with cues: the tempos that put them on bar lines
 ```
 
 The reference tools read a track, or your render, bar by bar. Build their environment once

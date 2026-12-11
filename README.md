@@ -66,11 +66,12 @@ machine.
 
 | Command | What |
 | --- | --- |
-| `vos-music render <piece.js> <seconds> <out.wav>` | the piece as a mastered 24-bit WAV, with what made it written beside it |
+| `vos-music render <piece.js> <seconds> <out.wav>` | the piece as a mastered 24-bit WAV, with what made it and what it is written beside it |
 | `vos-music check <piece.js> <seconds>` | everything that can be measured about a piece without ears, in one report |
 | `vos-music cards` | the reference cards: the measured structure of CC0 tracks, to list, filter and open |
 | `vos-music reference fetch <slug>` | download a card's track (CC0 only) into a folder outside the repository, to read it bar by bar |
 | `vos-music sounds fetch <dir>`, `sounds verify` | download the sound files, or check an address that serves them |
+| `vos-music tempo <cues> --bpm <low>-<high>` | the tempos at which moments in seconds fall on bar lines |
 | `vos-music notes-check <piece.js> <seconds>` | the notes of a piece, checked from its events |
 | `vos-music arrangement-check <piece.js> <seconds>` | the arrangement of a piece beside its targets |
 | `vos-music clarity-check <piece.js> <seconds>` | how clear the mix is, measured from a render with its stems |
@@ -91,8 +92,11 @@ writeFileSync('out.wav', encodeWav24(audio, sampleRate))
 console.log(`${master.lufs.toFixed(1)} LUFS, peak ${master.truePeak.toFixed(1)} dBTP`)
 ```
 
-`@vosjs/music` is the notation (`evaluate`) and the end of the master chain,
-with no browser; `@vosjs/music/node` renders through Playwright.
+`@vosjs/music` is the notation (`evaluate`), the tempo fit (`fitTempo`) and
+the end of the master chain, with no browser; `@vosjs/music/node` renders
+through Playwright; `@vosjs/music/checks` reads a piece (`pieceFacts`, and the
+checks behind `vos-music check`); `@vosjs/music/cli` is the command line, for
+another one to host.
 
 ### In this repository
 
@@ -126,6 +130,38 @@ The sounds are CC0 or CC BY. `LICENSES.md` and `CREDITS.md`, fetched with them
 and kept in `packages/music/sounds/` (they come with the package too), say
 where each came from and which need a credit; the manifests carry the same
 licence per sound, and a render writes down what it played.
+
+### What a render writes
+
+Beside `out.wav` a render writes two files. `out.wav.provenance.json` is what
+made it: the engine and browser build, a hash of the code, and every sound
+file heard with its licence. `out.wav.facts.json` is what the piece is, read
+from its own events and so exact: its tempo, the length of a bar and a beat
+in seconds (bar lines are whole multiples of the bar, from zero), the bars
+that sound, the bar lines at which a part comes in or goes out, and how it
+ends.
+
+### Music for a film
+
+A piece keeps one tempo and starts at zero, so its tempo decides where every
+bar line falls. When the music has moments to meet (a cut, the second the
+product appears), `tempo` answers the tempos that put them on bar lines:
+
+```bash
+npx vos-music tempo 31:payoff!,12.5:cut --bpm 100-124
+```
+
+```
+123.87 bpm (setcpm(123.87 / 4); a bar is 1.938 s), fit 0.67
+  payoff (main) at 31.00 s: a bar line, after a whole number of 8-bar blocks (the downbeat of bar 17, +0 ms)
+  cut at 12.50 s: no line (nearest beat: bar 7, beat 3, -94 ms)
+```
+
+A cue is seconds from the start, with a name after a colon; the one that ends
+in `!` matters most. Every tempo offered puts at least one cue exactly on a
+bar line. A line after 8, 16 or 24 bars is worth most (an arrangement turns
+there), then 4, then 2, then any bar line, then a beat. From code it is
+`fitTempo`.
 
 ### Stems and clarity
 

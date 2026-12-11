@@ -14,6 +14,7 @@ export default defineConfig([
       'reference/index': 'src/reference/cards.ts',
       // the installed command (package.json bin): its first line names node, and the build keeps it
       cli: 'src/cli/bin.ts',
+      'cli/index': 'src/cli/index.ts',
     },
     format: ['esm'],
     dts: true,

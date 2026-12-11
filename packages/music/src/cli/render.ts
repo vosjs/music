@@ -1,6 +1,7 @@
 // A piece's code -> a 24-bit WAV.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { pieceFacts } from '../checks/facts.ts'
 import { encodeWav24 } from '../master/index.ts'
 import { launchBrowser, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
 import { SOUND_SETS, type SoundSet } from '../sounds/index.ts'
@@ -8,11 +9,12 @@ import { typed, usage, type Command } from './command.ts'
 
 export const render: Command = {
   name: 'render',
-  summary: 'a piece to a mastered 24-bit WAV, with what made it written beside it',
+  summary: 'a piece to a mastered 24-bit WAV, with what made it and what it is written beside it',
   usage: ['<piece.js> <seconds> <out.wav> [--set cc0|cc-by] [--sounds <dir>] [--pinned] [--stems groups|parts|orbits]'],
   help: `A render plays whatever the piece names, sound packs it loads with samples() included (a relative pack is
-read from the piece's own directory). The render's provenance is written beside the audio, as
-<out.wav>.provenance.json.
+read from the piece's own directory). Two files are written beside the audio: <out.wav>.provenance.json,
+what made the render, and <out.wav>.facts.json, what the piece is as its own events say it: its tempo, where
+its bars and beats fall, where parts come in and go out, and how it ends.
 
 --set     holds the render to a sound set: cc0 (a render that can be released as CC0) or cc-by (adds the
           sounds that need a credit). A sound outside the set stops it.
@@ -55,6 +57,7 @@ Exits 1 when a sound the piece names is missing or a held render is refused.`,
     }
     const p = r.provenance
     writeFileSync(`${out}.provenance.json`, JSON.stringify(p, null, 2) + '\n')
+    writeFileSync(`${out}.facts.json`, JSON.stringify(pieceFacts(code, Number(secs)), null, 2) + '\n')
     writeFileSync(out, encodeWav24(r.audio, r.sampleRate))
     const m = r.master
     console.log(`${out}: ${r.events.length} events (${r.evaluateMs} ms), rendered ${r.renderMs} ms in ${p.browser}, ${m.lufs.toFixed(1)} LUFS, peak ${m.truePeak.toFixed(1)} dBTP (before master ${r.truePeakIn.toFixed(1)} dBTP, ${m.lufsIn.toFixed(1)} LUFS; trim ${m.trimDb.toFixed(1)} dB, limiter max GR ${m.maxGrDb.toFixed(1)} dB), ${p.files.length} sound files (${p.sounds.set ? `held to ${p.sounds.set}: ` : ''}${p.licenses.join(' + ') || 'synth sources only'})`)
