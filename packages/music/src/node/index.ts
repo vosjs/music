@@ -5,3 +5,4 @@ export { renderPiece, type Provenance, type RenderPieceOptions, type RenderPiece
 export { peakDb, planStems, renderStems, stemResidualDb, type RenderStemsOptions, type RenderStemsResult, type Stem, type StemBy, type StemPart, type StemProvenance } from './stems.ts'
 export { defaultSoundsDir, renderEvents, SoundSetError, type PlayedFile, type RenderEventsOptions, type RenderEventsResult, type VoiceEvent } from './render.ts'
 export { loadPacks, readPackFile } from './packs.ts'
+export { pieceForm, type PieceForm, type PieceFormOptions } from './form.ts'
