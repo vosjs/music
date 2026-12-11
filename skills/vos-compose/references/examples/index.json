@@ -1,0 +1,17 @@
+{
+  "examples": [
+    { "file": "disco-funk.js", "notes": "disco-funk.md", "seconds": 48, "bpm": 120, "set": "cc0", "verdict": "passed as human-made, use 5 of 5", "method": "reference-led" },
+    { "file": "hopeful-cinematic.js", "notes": "hopeful-cinematic.md", "seconds": 50, "bpm": 102, "set": "cc0", "verdict": "passed as human-made, use 5 of 5", "method": "reference-led" },
+    { "file": "feelgood-pop.js", "notes": "feelgood-pop.md", "seconds": 40, "bpm": 126, "set": "cc-by", "credited": ["salamander"], "verdict": "passed as human-made, use 5 of 5", "method": "reference-led" },
+    { "file": "neo-soul.js", "notes": "neo-soul.md", "seconds": 48, "bpm": 90, "set": "cc-by", "credited": ["rhodes"], "verdict": "marked AI-made, use 5 of 5", "method": "reference-led" },
+    { "file": "ambient-electronica.js", "notes": "ambient-electronica.md", "seconds": 45, "bpm": 112, "set": "cc0", "verdict": "marked AI-made, use 4 of 5", "method": "reference-led" },
+    { "file": "nu-disco.js", "notes": "nu-disco.md", "seconds": 50, "bpm": 118, "set": "cc0", "verdict": "passed as human-made, use 5 of 5", "method": "through-written" },
+    { "file": "cinematic-piano.js", "notes": "cinematic-piano.md", "seconds": 50, "bpm": 82, "set": "cc0", "verdict": "passed as human-made, use 5 of 5", "method": "through-written" },
+    { "file": "downtempo.js", "notes": "downtempo.md", "seconds": 45, "bpm": 92, "set": "cc-by", "credited": ["rhodes"], "verdict": "passed as human-made, use 5 of 5", "method": "through-written" },
+    { "file": "funk-hiphop.js", "notes": "funk-hiphop.md", "seconds": 30, "bpm": 90, "set": "cc-by", "credited": ["rhodes"], "verdict": "passed as human-made, use 5 of 5", "method": "through-written" },
+    { "file": "synth-funk-hook.js", "notes": "synth-funk.md", "seconds": 37, "bpm": 112, "set": "cc0", "verdict": "marked AI-made at use 4 of 5; human 4 of 5 with designed patches", "method": "through-written" },
+    { "file": "synth-funk-overfilled.js", "notes": "synth-funk.md", "seconds": 37, "bpm": 108, "set": "cc0", "verdict": "human 2 of 5, worse than the piece it replaced", "method": "reference-led" },
+    { "file": "chillwave-one-cell.js", "notes": "chillwave.md", "seconds": 45, "bpm": 92, "set": "cc0", "verdict": "marked AI-made at use 4 of 5; human 3 of 5", "method": "through-written" },
+    { "file": "chillwave-from-structure.js", "notes": "chillwave.md", "seconds": 45, "bpm": 96, "set": "cc0", "verdict": "human 4 of 5", "method": "reference-led" }
+  ]
+}
