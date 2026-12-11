@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { dirname, join } from 'node:path'
 import { hostedSoundUrl, namedFiles, SOUND_RECORDS, SOUNDS_HOST, SOUNDS_VERSION, soundFile } from '../sounds/index.ts'
 import { packageFile, read, typed, usage, type Command, type Where } from './command.ts'
+import { download, type DownloadOptions } from './download.ts'
 
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const mb = (n: number) => `${(n / 1e6).toFixed(0)} MB`
 
 export const sounds: Command = {
@@ -25,11 +25,14 @@ public one, or a mirror named with --base) serves exactly the sounds this engine
 --only  narrows either to the paths under a prefix (drums/, racks/piano.salamander/).
 --jobs  how many files are downloaded at once (default 8).
 
+A host that answers "too many requests" (429), an error of its own (5xx) or drops the connection is asked
+again after a wait that grows from 2 seconds, six times in all, before a file is given up on and named.
 Exits 1 when any file failed.`,
-  run: runSounds,
+  run: (args, at) => runSounds(args, at),
 }
 
-async function runSounds(args: string[], at: Where): Promise<number> {
+/** `hooks` are for tests: the waits between tries of one file */
+export async function runSounds(args: string[], at: Where, hooks: Pick<DownloadOptions, 'sleep' | 'random'> = {}): Promise<number> {
   const { opt, positional: [cmd, dirArg] } = read(args, ['--base', '--only', '--jobs'])
   if ((cmd !== 'fetch' && cmd !== 'verify') || (cmd === 'fetch' && !dirArg)) { console.error(usage(sounds, at)); return 2 }
   const base = opt('--base') ?? SOUNDS_HOST
@@ -37,21 +40,16 @@ async function runSounds(args: string[], at: Where): Promise<number> {
   const jobs = Math.max(1, Number(opt('--jobs') ?? 8))
   const dir = dirArg ? typed(at, dirArg) : undefined
 
-  /** the body of an address, tried three times; a 4xx is an answer and is not retried */
-  async function get(url: string): Promise<{ status: number; body?: Buffer; error?: string }> {
-    let last: { status: number; body?: Buffer; error?: string } = { status: 0 }
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        const res = await fetch(url, { headers: { 'user-agent': 'vos-music-sounds' } })
-        last = { status: res.status, body: res.ok ? Buffer.from(await res.arrayBuffer()) : undefined }
-        if (res.status < 500) return last
-      } catch (e) {
-        last = { status: 0, error: String((e as Error).cause ?? e) }
-      }
-      await sleep(1_000 * attempt)
-    }
-    return last
-  }
+  // a refusal is said once per wave, not once per job
+  let saidWait = 0
+  const get = (url: string) => download(url, {
+    ...hooks,
+    onWait: ({ why, ms }) => {
+      if (Date.now() - saidWait < 2_000) return
+      saidWait = Date.now()
+      console.log(`  the host answered ${why}; asking again in ${Math.round(ms / 1000)} s`)
+    },
+  })
 
   const paths = namedFiles().filter((p) => p.startsWith(only))
   const total = paths.reduce((n, p) => n + soundFile(p)!.bytes, 0)
