@@ -50,6 +50,9 @@
     },
     "./reference/cards/*": "./reference/cards/*"
   },
+  "bin": {
+    "vos-music": "./dist/cli.js"
+  },
   "files": [
     "dist",
     "reference"
