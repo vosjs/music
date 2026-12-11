@@ -16,11 +16,6 @@
   ],
   "bpm": 100,
   "durationSeconds": 28.9,
-  "opponentIn": [
-    { "test": "x5", "brief": "lofi" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 28.9,
     "summaryWindowSeconds": 60.0,

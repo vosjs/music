@@ -17,12 +17,6 @@
   ],
   "bpm": 159.2,
   "durationSeconds": 37.1,
-  "opponentIn": [
-    { "test": "x1", "brief": "launch-upbeat" },
-    { "test": "x6", "brief": "synth-funk" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 37.1,
     "summaryWindowSeconds": 60.0,

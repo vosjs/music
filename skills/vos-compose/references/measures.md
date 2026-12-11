@@ -23,7 +23,6 @@ pnpm --filter @vosjs/music check /abs/piece.js 45 --card <slug> --set cc0
 # the reference cards
 pnpm --filter @vosjs/music cards --mood chill          # moods: upbeat, chill, groove, cinematic, minimal
 pnpm --filter @vosjs/music cards --genre funk          # matches a model's guess at what is heard, and titles
-pnpm --filter @vosjs/music cards --test x9             # leaves out the opponents of that blind test
 pnpm --filter @vosjs/music cards <slug>                # one card in short
 
 # the note checks alone

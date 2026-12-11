@@ -16,9 +16,6 @@
   ],
   "bpm": 100,
   "durationSeconds": 39.9,
-  "opponentIn": [],
-  "referenceIn": [],
-  "reproduced": true,
   "analysis": {
     "analysedSeconds": 39.9,
     "summaryWindowSeconds": 60.0,

@@ -15,11 +15,6 @@
   ],
   "bpm": 100.2,
   "durationSeconds": 129.1,
-  "opponentIn": [
-    { "test": "x6", "brief": "tropical-house" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 120.0,
     "summaryWindowSeconds": 60.0,

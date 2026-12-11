@@ -17,11 +17,6 @@
   ],
   "bpm": 140.2,
   "durationSeconds": 137.1,
-  "opponentIn": [
-    { "test": "x5", "brief": "liquid-dnb" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 120.0,
     "summaryWindowSeconds": 60.0,

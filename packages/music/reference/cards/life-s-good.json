@@ -21,11 +21,6 @@
   ],
   "bpm": 139.9,
   "durationSeconds": 51.5,
-  "opponentIn": [
-    { "test": "x5", "brief": "deep-house" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 51.5,
     "summaryWindowSeconds": 60.0,

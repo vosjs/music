@@ -21,12 +21,6 @@
   ],
   "bpm": 144.9,
   "durationSeconds": 140.8,
-  "opponentIn": [
-    { "test": "x1", "brief": "brand-cinematic" },
-    { "test": "x6", "brief": "cinematic-piano" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 120.0,
     "summaryWindowSeconds": 60.0,

@@ -15,12 +15,6 @@
   ],
   "bpm": 111.7,
   "durationSeconds": 73.5,
-  "opponentIn": [
-    { "test": "x4", "brief": "brand-cinematic" },
-    { "test": "x8", "brief": "cinematic-hope" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 73.5,
     "summaryWindowSeconds": 60.0,

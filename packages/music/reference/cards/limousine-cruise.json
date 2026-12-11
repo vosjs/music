@@ -19,11 +19,6 @@
   ],
   "bpm": 147.4,
   "durationSeconds": 33.1,
-  "opponentIn": [
-    { "test": "x5", "brief": "future-garage" }
-  ],
-  "referenceIn": [],
-  "reproduced": false,
   "analysis": {
     "analysedSeconds": 33.1,
     "summaryWindowSeconds": 60.0,
