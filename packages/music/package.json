@@ -1,6 +1,6 @@
 {
   "name": "@vosjs/music",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Music written as code: a Tidal-style notation that evaluates to an event list, and an audio engine that plays the list offline in Web Audio. For vos.",
   "type": "module",
   "license": "MIT",
