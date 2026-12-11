@@ -50,3 +50,17 @@ is not this repository's business.
 `packages/music/sounds/files.json` lists every sound file with its SHA-256,
 and a render checks the files it plays against it. After adding or replacing
 a file, run `pnpm --filter @vosjs/music exec tsx scripts/hash-sounds.ts`.
+
+## A pull request
+
+- The title says what the engine does now, in a user's words, and is the
+  one line `main` keeps (pull requests are squashed).
+- The description states the problem, then what changes, behaviour to know
+  about, what was checked (what was run, with counts) and what is not in the
+  change.
+- A change is one thing. A fix found on the way is its own pull request.
+
+Security reports go through [SECURITY.md](./SECURITY.md), never a public
+issue. Everyone taking part follows the
+[code of conduct](./CODE_OF_CONDUCT.md).
+

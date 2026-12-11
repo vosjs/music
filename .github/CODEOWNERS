@@ -1,0 +1,9 @@
+# A change to a workflow, to the dependency pins or to what may run at
+# install time is reviewed by the maintainer, whoever opened it. So is a
+# change to the list of sound files and their hashes, which is what a
+# download is held to.
+/.github/ @hblee12294
+/package.json @hblee12294
+/pnpm-lock.yaml @hblee12294
+/pnpm-workspace.yaml @hblee12294
+/packages/music/sounds/files.json @hblee12294
