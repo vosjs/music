@@ -37,6 +37,25 @@ pnpm install
 VOS_MUSIC_SOUNDS=/path/to/sounds pnpm --filter @vosjs/music render piece.js 48 out.wav
 ```
 
+### Stems and clarity
+
+`--stems groups` also writes the piece as stems, to `out.wav.stems/`: drums,
+bass and other (or `parts`: one per `$:` statement, `orbits`: one per bus). A
+stem is the whole piece played with only its own events heard, taken before
+the limiter, so the stems add up to the mix as it stood there; a stem still
+ducks and compresses as it does in the mix. `stems.json` beside them says
+what each holds and which sound files are heard in it.
+
+```bash
+VOS_MUSIC_SOUNDS=/path/to/sounds pnpm --filter @vosjs/music render piece.js 48 out.wav --stems groups
+VOS_MUSIC_SOUNDS=/path/to/sounds pnpm --filter @vosjs/music clarity-check piece.js 48 --genre upbeat
+```
+
+`clarity-check` renders the piece with its stems and measures how clear the
+mix is (how wet, how thick in the low mids, how crisp the drums, how clean
+between the hits, how wide), then its loudness and true peak. It is advice:
+it never stops a render.
+
 ### Sounds and their licences
 
 The engine plays whatever a piece names. Its own sounds each carry a licence
