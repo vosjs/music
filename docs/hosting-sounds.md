@@ -175,11 +175,12 @@ with `wrangler r2 bucket cors set vos-music-sounds --file cors.json`:
 }
 ```
 
-R2 answers it with a static `Access-Control-Allow-Origin: *` (never the request's origin) and only when
-the request carries an `Origin`, and it answers preflights. That is not enough once responses are cached:
-the edge cache ignores `Vary: Origin`, so a response cached from a request with no `Origin` would reach a
-browser with no CORS header. So the zone also sets the header on every response from the host, after the
-cache. Rules > Transform Rules > Modify Response Header, phase `http_response_headers_transform`:
+With it, R2 answers every GET with a static `Access-Control-Allow-Origin: *` (never the request's origin,
+and also when the request carries no `Origin`), and it answers preflights. A response cached before the
+policy was set would still lack the header, and the edge cache ignores `Vary: Origin`, so the zone also
+sets the header on every response from the host, after the cache, with `Cross-Origin-Resource-Policy` for
+pages that require it. Rules > Transform Rules > Modify Response Header, phase
+`http_response_headers_transform`:
 
 ```json
 {
