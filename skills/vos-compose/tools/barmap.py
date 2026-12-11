@@ -57,19 +57,28 @@ def active(table: dict) -> dict[str, list[bool]]:
     return out
 
 
-def settled(flags: list[bool]) -> list[bool]:
-    """The same flags with every one-bar flip taken back: a band or a drum lane that is out for a single bar,
-    or back for one, has not left or entered. It is a hole or a hit inside the loop."""
+def settled(flags: list[bool], hold: int = 2) -> list[bool]:
+    """The same flags with every hole and every blip shorter than `hold` bars taken back: a band that is out
+    for a single bar, or a drum lane that is read out and in again within a bar or two, has not left or
+    entered. Holes are filled first, so a layer that rests one bar in every four is on throughout. A run that
+    reaches the first or the last bar is kept: a track may open or end on it."""
     out = list(flags)
-    for i in range(1, len(out) - 1):
-        if out[i] != out[i - 1] and out[i + 1] != out[i]:
-            out[i] = out[i - 1]
+    for state in (False, True):  # short holes, then short blips
+        i = 0
+        while i < len(out):
+            j = i
+            while j < len(out) and out[j] == out[i]:
+                j += 1
+            if out[i] == state and 0 < i and j < len(out) and j - i < hold:
+                out[i:j] = [not state] * (j - i)
+            i = j
     return out
 
 
 def held(act: dict[str, list[bool]]) -> dict[str, list[bool]]:
-    """Activity as the moves read it: stems as they are, bands and drum lanes settled."""
-    return {k: (v if k in STEMS else settled(v)) for k, v in act.items()}
+    """Activity as the moves read it: stems as they are, bands settled over 2 bars and drum lanes over 4 (a
+    lane's reading is the least steady: a soft hit read as a full one turns a lane on for a bar)."""
+    return {k: (v if k in STEMS else settled(v, 4 if k in DRUM_LANES else 2)) for k, v in act.items()}
 
 
 def ranges(bars: list[int]) -> str:
@@ -108,9 +117,9 @@ def sections(table: dict, act: dict[str, list[bool]] | None = None) -> list[dict
 
 
 def moves(table: dict, act: dict[str, list[bool]] | None = None) -> list[dict]:
-    """Bars where something happens: a stem enters or leaves, a band or a drum lane enters or leaves for two
-    bars or more, a stem or band that is heard steps 6 dB or more against the bar before, or the mix steps
-    3 dB or more."""
+    """Bars where something happens: a stem enters or leaves, a band of the music stem does for 2 bars or more,
+    a drum lane does for 4 bars or more, a stem or band that is heard steps 6 dB or more against the bar before,
+    or the mix steps 3 dB or more."""
     act = held(act or active(table))
     lv = table["levels"]
     out = []
@@ -192,12 +201,13 @@ def form(table: dict) -> dict:
     2 dB or more louder than another, or a part whose rhythm is at least twice as busy in one 4-bar block as
     in another. A loop has none of these: every row of its bar map reads the same from bar 3 to the last.
     The first two bars and the final bar are left out: a pickup into a loop is not a form, and every track ends.
+    A drum lane that comes or goes is shown among the moves and is not counted here: on separated stems a
+    lane's reading changes from one split to the next, and a form has to be there in both.
     """
     act = active(table)
     n = bars_of(table)
     mv = [m for m in moves(table, act) if 3 <= m["bar"] < n]
     layer_bars = sorted({m["bar"] for m in mv if [k for k in m["enters"] + m["leaves"] if k not in DRUM_LANES]})
-    lane_bars = sorted({m["bar"] for m in mv if [k for k in m["enters"] + m["leaves"] if k in DRUM_LANES]} - set(layer_bars))
     step_bars = sorted({m["bar"] for m in mv if m["steps"]} - set(layer_bars))
     rng = block_range(table)
     busy = []
@@ -210,8 +220,6 @@ def form(table: dict) -> dict:
     facts = []
     if layer_bars:
         facts.append(f"a stem or a band of the music stem enters or leaves at bar {ranges(layer_bars)}")
-    if lane_bars:
-        facts.append(f"a drum lane enters or leaves at bar {ranges(lane_bars)}")
     if step_bars:
         facts.append(f"a stem or band steps 6 dB or more at bar {ranges(step_bars)}")
     if rng >= 2:
@@ -285,7 +293,7 @@ def format_barmap(table: dict, legend: bool = True) -> str:
         out.append(f"  {say(k):<6} {where(act[k])}")
 
     mv = moves(table, act)
-    out += ["", "Moves (a stem enters or leaves; a band or drum lane does for 2 bars or more; a stem or band steps 6 dB; the mix steps 3 dB)"]
+    out += ["", "Moves (a stem enters or leaves; a band does for 2 bars or more, a drum lane for 4; a stem or band steps 6 dB; the mix steps 3 dB)"]
     for m in mv:
         parts = []
         if m["enters"]:

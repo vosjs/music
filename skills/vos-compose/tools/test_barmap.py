@@ -60,7 +60,17 @@ class BarMap(unittest.TestCase):
 
     def test_a_one_bar_flip_of_a_band_or_lane_is_not_a_move(self) -> None:
         self.assertEqual(barmap.settled([True, False, True, True, False, False, True]), [True, True, True, True, False, False, True])
-        self.assertEqual(barmap.settled([False, True, False, True, False]), [False, False, False, False, False])
+        self.assertEqual(barmap.settled([False, True, False, True, False]), [False, True, True, True, False])
+        self.assertEqual(barmap.settled([False, False, True, False, False]), [False, False, False, False, False])
+        on_off = [True, False, False, True, True, True, True, True, False, False, True, True, True, True]
+        self.assertEqual(barmap.settled(on_off, 4), [True] * 14)
+        self.assertEqual(barmap.settled([False] * 4 + [True] * 6 + [False]), [False] * 4 + [True] * 6 + [False])
+
+    def test_a_drum_lane_read_in_and_out_is_not_a_form(self) -> None:
+        loop = table("small-loop")
+        for bar in (1, 2, 5):
+            loop["lanes"]["snare"][bar] = "................"
+        self.assertFalse(barmap.form(loop)["has"])
 
     def test_patterns_are_lettered_by_how_often_they_play(self) -> None:
         pats, line = barmap.pattern_runs(self.song["lanes"]["kick"])
