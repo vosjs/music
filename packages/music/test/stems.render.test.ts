@@ -16,9 +16,10 @@ import { differences, fingerprint, type Fingerprint } from './golden/fingerprint
 import { closeBrowser, sharedBrowser, SOUNDS } from './helpers/render.ts'
 
 const HERE = import.meta.dirname
-/** the sum of the stems is held this far under the mix. Measured: -139 to -140 dB, and -116 to -125 dB on
- *  x6-nu-disco, whose reversed swell makes two full renders of it differ by -125 dB */
-const RESIDUAL_DB = -100
+/** the sum of the stems is held this far under the mix. Measured: -139 to -140 dB, and on x6-nu-disco, whose
+ *  reversed swell makes two full renders of it differ, -116 to -125 dB on macOS arm64 and -89.5 dB on Linux
+ *  x86 */
+const RESIDUAL_DB = -80
 /** each piece, its length, the stock it is compared with, and its clarity numbers as measured:
  *  reverb return (dB), 200-500 Hz share (%), drum crest (dB), 4-16 kHz floor (dB), and the rows that fail */
 const PIECES: [name: string, seconds: number, genre: StockGroup, clarity: [number, number, number, number], fails: string[]][] = [
