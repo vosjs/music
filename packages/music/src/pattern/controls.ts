@@ -1,0 +1,107 @@
+// Controls: plain setters that store a named value in each event, with Strudel's stored names
+// (`.lpf()` stores `cutoff`, `.hpf()` `hcutoff`, ...). Every alias below was checked against the events
+// Strudel exports, except those marked "unverified".
+
+import { Pattern, pure, reify } from './pattern.ts'
+
+/** Stored name -> aliases (method names that store under it). */
+const CONTROLS: Record<string, string[]> = {
+  s: ['sound'], n: [], note: [], gain: [], velocity: [], postgain: [], pan: [], orbit: [], bank: [],
+  attack: ['att'], decay: ['dec'], sustain: ['sus'], release: ['rel'], hold: [],
+  cutoff: ['lpf', 'ctf', 'lp'], resonance: ['lpq'], hcutoff: ['hpf', 'hp'], hresonance: ['hpq'],
+  bandf: ['bpf', 'bp'], bandq: ['bpq'],
+  lpenv: ['lpe'], lpattack: ['lpa'], lpdecay: ['lpd'], lpsustain: ['lps'], lprelease: ['lpr'],
+  hpenv: ['hpe'], hpattack: ['hpa'], hpdecay: ['hpd'], hpsustain: ['hps'], hprelease: ['hpr'],
+  bpenv: ['bpe'], bpattack: ['bpa'], bpdecay: ['bpd'], bpsustain: ['bps'], bprelease: ['bpr'],
+  ftype: [], fanchor: [], vowel: [],
+  room: [], roomsize: ['size', 'sz', 'rsize'], roomfade: ['rfade'], roomlp: ['rlp'], roomdim: ['rdim'], iresponse: ['ir'],
+  delay: [], delaytime: ['dt', 'delayt'], delayfeedback: ['dfb', 'delayfb'],
+  speed: [], begin: [], end: [], loop: [], loopBegin: ['loopb'], loopEnd: ['loope'], cut: [], unit: [],
+  clip: ['legato'], shape: [], distort: ['dist'], crush: [], coarse: [], noise: [],
+  unison: [], detune: ['det'], spread: [],
+  penv: [], pattack: ['patt'], pdecay: ['pdec'], psustain: ['psus'], prelease: ['prel'], panchor: [], pcurve: [],
+  vib: ['vibrato', 'v'], vibmod: ['vmod'],
+  fmi: ['fm'], fmh: [], fmattack: [], fmdecay: [], fmsustain: [], fmrelease: [], fmenv: [], fmwave: [],
+  duckorbit: ['duck'], duckdepth: [], duckattack: [], duckonset: [],
+  partials: [], phases: [], density: [], freq: [], chord: [], dict: [], anchor: [], mode: [], offset: [], octave: [],
+  cps: [], channel: [], color: [], dry: [], squiz: [], lpfwave: [], compressor: [], amp: [], legatoMode: [],
+  transpose: [], degree: [], midichan: [], wt: [], warp: [], scaleTrans: [],
+  // Strudel names (meaning from strudel.cc docs + black-box probes, see docs/engine-extensions.md)
+  tremolo: ['trem'], tremolosync: ['tremsync'], tremolodepth: ['tremdepth'], tremoloskew: ['tremskew'],
+  tremolophase: ['tremphase'], tremoloshape: ['tremshape'],
+  phaser: ['ph'], phaserdepth: ['phd', 'phasdp'], phasercenter: ['phc'], phasersweep: ['phs'],
+  // accord's own extensions (docs/engine-extensions.md)
+  chorus: [], chorusrate: [], chorusdepth: [], chorusdelay: [], autopan: [], autopandepth: [],
+  acurve: [], dcurve: [], rcurve: [], veltone: [], rr: [], glide: [], mono: [], bend: [],
+  vibdelay: [], vibrise: [], drift: [], driftrate: [], strum: [], strumdir: [],
+  lshelf: [], lshelfdb: [], hshelf: [], hshelfdb: [], peak: [], peakdb: [], peakq: [], peak2: [], peak2db: [],
+  peak2q: [], notch: [], notchq: [],
+  roompre: [], roomtype: [], roomhp: [], roomgate: [],
+  dline: [], delaylp: [], delayhp: [], delaysat: [], pingpong: [], duckmode: [],
+  swell: [], swellat: [],
+  // accord voice core (docs/engine-extensions.md section 9)
+  analog: [], oscphase: [], envcurve: [], lpkey: ['lpkt', 'keytrack'], hpkey: ['hpkt'], envkey: ['dkt'],
+  lpvel: ['velcutoff'], lpenvvel: [], attvel: [], vcasat: [], drive: [], pw: [], pwm: [], pwmrate: [], ssmix: [],
+  chorustype: [],
+  // analog-model filters and oscillators (engineer 2, src/voice/worklets/)
+  res: [], rescomp: [], fmorph: [], sync: [], subosc: [], suboct: [], vco: [], vcodrift: [], vcodriftrate: [],  // (drive: above, shared with the voice core)
+  // source models modal / pluck (engineer 3)
+  hardness: [], strike: [], ring: [], stiff: [],
+}
+
+/** Controls whose "a:b:c" values spread over several names. */
+const COMPOSITE: Record<string, string[]> = {
+  s: ['s', 'n', 'gain'],
+  note: ['note', 'n'],
+  distort: ['distort', 'distortvol'],
+}
+
+/** Controls whose array arguments are a single value (not a sequence). */
+const LIST_VALUED = new Set(['partials', 'phases'])
+
+function controlValue(name: string, v: any): Record<string, any> {
+  if (Array.isArray(v) && !LIST_VALUED.has(name)) {
+    const names = COMPOSITE[name]
+    if (names) {
+      const out: Record<string, any> = {}
+      v.forEach((x, i) => {
+        if (i < names.length) out[names[i]] = x
+      })
+      return out
+    }
+    return { [name]: v[0] }
+  }
+  return { [name]: v }
+}
+
+function argPattern(name: string, arg: any): Pattern {
+  if (Array.isArray(arg) && LIST_VALUED.has(name)) return pure(arg)
+  return reify(arg)
+}
+
+/** Standalone control function, e.g. s("bd sd"), note("c3 e3"). */
+export function controlFn(name: string) {
+  return (arg: any) => argPattern(name, arg).fmap((v: any) => controlValue(name, v))
+}
+
+/** method name -> stored name */
+export const CONTROL_NAMES: Record<string, string> = {}
+for (const [stored, aliases] of Object.entries(CONTROLS)) {
+  CONTROL_NAMES[stored] = stored
+  for (const a of aliases) CONTROL_NAMES[a] = stored
+}
+
+/** Attach every control as a Pattern method. */
+const proto = Pattern.prototype as any
+for (const [method, stored] of Object.entries(CONTROL_NAMES)) {
+  if (method in proto) continue
+  const make = controlFn(stored)
+  proto[method] = function (this: Pattern, arg: any) {
+    return this.set(make(arg))
+  }
+}
+
+/** Global control functions keyed by method name. */
+export const controlFunctions: Record<string, (arg: any) => Pattern> = Object.fromEntries(
+  Object.entries(CONTROL_NAMES).map(([method, stored]) => [method, controlFn(stored)]),
+)

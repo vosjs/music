@@ -1,0 +1,7 @@
+// scales and voicings across tonics (oracle probe)
+setcpm(120)
+$: n("-3 0 1 2 3 4 5 6 7 9 13").scale("<Bb2:blues F#:altered Db4:chromatic Ab:phrygian G#3:whole:tone E:hungarian:minor Cb:major A#:lydian:dominant>").orbit(1)
+$: n("0 .. 9").scale("<Eb:bebop D:minor:pentatonic F:ritusen B:locrian Gb:dorian:b2 c:harmonic:major>").orbit(2)
+$: n("0 2 4 6 -1 -5").chord("<C#m9 Ebo Ab7alt Gb13sus B^7#11 F#-69 Db7b13 E7#9 A#m11>").voicing().orbit(3)
+$: chord("<Bbm7 D9 Gsus F#h7 C#aug Eb2 Ab5 Bmaj7 E7sus Fm6>").voicing().orbit(4)
+$: chord("<[C,G] [Dm7 G7]>").voicing().orbit(5)

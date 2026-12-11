@@ -1,0 +1,194 @@
+// renderEvents(events, {seconds, soundsDir}) -> stereo audio: the voice engine run offline in a headless
+// browser. The page is served from a made-up origin by request interception, so nothing listens on a port
+// and the page reaches no network: it gets the engine bundle and the sound files it was told to fetch.
+import { existsSync, statSync } from 'node:fs'
+import { join, normalize, sep } from 'node:path'
+import type { Browser } from 'playwright'
+import type { Stereo } from '../master/loudness.ts'
+import { pickLayer, SampleMap, SOUNDS_PATH, velocityLayer } from '../sounds/samples.ts'
+import type { CAL, MixInput, PlayEvent } from '../voice/engine.ts'
+import { SYNTHS } from '../voice/engine.ts'
+import { normalize as normValue, type VoicingName } from '../voice/params.ts'
+import { voiceBundle } from './bundle.ts'
+import { launchBrowser } from './launch.ts'
+
+/** sounds played by a worklet source model (registered in src/voice/browser.ts) */
+const MODEL_SOUNDS = new Set(['modal', 'pluck'])
+
+export interface VoiceEvent { t: number; dur: number; value: Record<string, any> }
+export interface RenderEventsOptions {
+  seconds: number
+  sampleRate?: number
+  /** the sounds directory: the folder that holds the audio the manifests name. Default: $VOS_MUSIC_SOUNDS */
+  soundsDir?: string
+  /** tempo in cycles per second (unit "c" samples); default 0.5 */
+  cps?: number
+  seed?: number
+  browser?: Browser
+  cal?: Partial<typeof CAL>
+  /** bus / master processing: piece.automation(seconds) (accord extension) */
+  mix?: MixInput
+  /** synth voicing: 'accord' (default: the voice-core defaults) or 'strudel' (every default off: the base law) */
+  voicing?: VoicingName
+}
+export interface RenderEventsResult {
+  audio: Stereo
+  sampleRate: number
+  renderMs: number
+  /** sounds no file answers to (those events were silent) */
+  missing: string[]
+  /** sound files the page could not fetch or decode */
+  failedUrls: string[]
+  /** every sound file this render played, as paths inside the sounds directory, sorted */
+  played: string[]
+  /** the browser that rendered, e.g. "Chrome/142.0.7444.60" */
+  browser: string
+}
+
+/** the sounds directory a render uses when none is handed in */
+export function defaultSoundsDir(): string {
+  const dir = process.env.VOS_MUSIC_SOUNDS
+  if (!dir) throw new Error('no sounds directory: pass soundsDir, or set VOS_MUSIC_SOUNDS to the folder that holds the sound files')
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new Error(`the sounds directory is not a folder: ${dir}`)
+  return dir
+}
+
+const ORIGIN = 'https://voice.local'
+const maps = new Map<string, SampleMap>()
+const sampleMap = (dir: string) => {
+  if (!maps.has(dir)) maps.set(dir, new SampleMap(dir).init())
+  return maps.get(dir)!
+}
+
+export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptions): Promise<RenderEventsResult> {
+  const T0 = Date.now()
+  const dbg = (m: string) => process.env.VOICE_DEBUG && console.error(`[voice ${Date.now() - T0} ms] ${m}`)
+  const sr = opts.sampleRate ?? 48000
+  const dir = normalize(opts.soundsDir ?? defaultSoundsDir())
+  const map = sampleMap(dir)
+  const urls: string[] = []
+  const urlIndex = new Map<string, number>()
+  const missing = new Set<string>()
+  const play: PlayEvent[] = []
+  // round robin (`rr`): successive hits of the same sound rotate through its takes (rr 1: in order,
+  // rr 2: random, never the same take twice in a row); a sound with one take gets small per-hit
+  // variation instead (pitch +-8 cents, level +-0.8 dB).
+  // Velocity layers (the synthesized drum kits, kit_* sounds): velocity picks the layer, round robin rotates
+  // the takes inside it, on by default (rr 1) unless the event sets rr or (kit_*) an explicit n.
+  const rrCount = new Map<string, number>()
+  const rrLast = new Map<string, number>()
+  const rrRand = (() => { let x = (opts.seed ?? 1) * 2654435761 >>> 0; return () => { x = (x + 0x6d2b79f5) >>> 0; let t = Math.imul(x ^ (x >>> 15), x | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } })()
+  for (const e0 of events) {
+    let e = e0
+    let v = normValue(e.value)
+    const s = String(v.s ?? 'triangle')
+    if (SYNTHS.has(s) || v.s === undefined) { play.push({ t: e.t, dur: e.dur, value: e.value }); continue }
+    // source models (src/voice/worklets/modal-synth.ts, pluck-synth.ts)
+    if (MODEL_SOUNDS.has(s)) { play.push({ t: e.t, dur: e.dur, value: e.value, model: s }); continue }
+    const lay = map.layerInfo(v)
+    let layerTrim = 0
+    if (lay) {
+      const explicitN = v.n !== undefined
+      const rr = v.rr !== undefined ? Number(v.rr) : explicitN ? 0 : 1
+      const pick = pickLayer(lay, v, (group, layer) => {
+        if (!(rr > 0) || lay.rr < 2) return null
+        const key = `${lay.key}:${group}:${layer}`
+        const i = rrCount.get(key) ?? 0
+        rrCount.set(key, i + 1)
+        if (rr < 2) return i % lay.rr
+        let k = Math.floor(rrRand() * lay.rr)
+        if (k === rrLast.get(key)) k = (k + 1 + Math.floor(rrRand() * (lay.rr - 1))) % lay.rr
+        rrLast.set(key, k)
+        return k
+      })
+      layerTrim = pick.trimDb
+      e = { ...e, value: { ...e.value, n: pick.n } }
+      v = normValue(e.value)
+    }
+    const rr = lay || map.pitchedLayers(v) ? 0 : Number(v.rr ?? 0)
+    if (rr > 0) {
+      const key = `${v.bank ?? ''}_${s}`
+      const takes = map.takes(v)
+      const i = rrCount.get(key) ?? 0
+      rrCount.set(key, i + 1)
+      if (takes > 1) {
+        let k = i % takes
+        if (rr >= 2) { k = Math.floor(rrRand() * takes); if (k === rrLast.get(key)) k = (k + 1 + Math.floor(rrRand() * (takes - 1))) % takes }
+        rrLast.set(key, k)
+        const n = Math.floor(Number(v.n ?? 0)) + k
+        e = { ...e, value: { ...e.value, n } }
+      } else {
+        const cents = (rrRand() * 2 - 1) * 8, db = (rrRand() * 2 - 1) * 0.8
+        const sp = e.value.speed
+        e = { ...e, value: { ...e.value, speed: typeof sp === 'object' ? sp : Number(sp ?? 1) * 2 ** (cents / 1200), velocity: Number(e.value.velocity ?? 1) * 10 ** (db / 20) } }
+      }
+      v = normValue(e.value)
+    }
+    // pitched velocity layers (marimba, flutes, ...): velocity picks the layer, takes rotate inside it
+    // (on by default, as for the drum layers; rr 2 random)
+    const pl = lay ? null : map.pitchedLayers(v)
+    let pick: { layer: number; take: number } | undefined
+    if (pl) {
+      const layer = velocityLayer(v.velocity, pl.layers)
+      const rrMode = v.rr !== undefined ? Number(v.rr) : 1
+      let take = 0
+      if (rrMode > 0 && pl.rr > 1) {
+        const key = `${pl.key}:${layer}`
+        const i = rrCount.get(key) ?? 0
+        rrCount.set(key, i + 1)
+        take = i % pl.rr
+        if (rrMode >= 2) { take = Math.floor(rrRand() * pl.rr); if (take === rrLast.get(key)) take = (take + 1 + Math.floor(rrRand() * (pl.rr - 1))) % pl.rr; rrLast.set(key, take) }
+      }
+      pick = { layer, take } // resolve() adds the layer's level compensation on its note
+    }
+    const ref = map.resolve(v, pick)
+    if (!ref) { missing.add(v.bank ? `${v.bank}_${s}` : s); continue }
+    const url = ref.url
+    if (!urlIndex.has(url)) { urlIndex.set(url, urls.length); urls.push(url) }
+    const trim = layerTrim ? (ref.trim ?? 0) + layerTrim : ref.trim
+    play.push({ t: e.t, dur: e.dur, value: e.value, sample: urlIndex.get(url), root: ref.root, loop: ref.loop, soundfont: ref.soundfont, trim })
+  }
+  dbg(`resolved ${play.length} events, ${urls.length} samples`)
+  const bundle = await voiceBundle()
+  dbg('bundled')
+  const browser = opts.browser ?? (await launchBrowser())
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.route(`${ORIGIN}/**`, async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/voice.html') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><script src="/voice.js"></script>' })
+    if (url.pathname === '/voice.js') return route.fulfill({ path: bundle, contentType: 'text/javascript' })
+    // a sound file: only a path inside the sounds directory, only a file this render asked for
+    const path = decodeURIComponent(url.pathname)
+    if (!path.startsWith(SOUNDS_PATH) || !urlIndex.has(path)) return route.fulfill({ status: 404, body: 'not found' })
+    const file = normalize(join(dir, path.slice(SOUNDS_PATH.length)))
+    if (!file.startsWith(dir + sep) || !existsSync(file) || !statSync(file).isFile()) return route.fulfill({ status: 404, body: 'not found' })
+    return route.fulfill({ path: file })
+  })
+  try {
+    await page.goto(`${ORIGIN}/voice.html`)
+    const input = { seconds: opts.seconds, sampleRate: sr, events: play, cps: opts.cps ?? 0.5, seed: opts.seed ?? 1, cal: opts.cal, mix: opts.mix, voicing: opts.voicing ?? 'accord', urls: urls.map((u) => ORIGIN + u) }
+    dbg('page ready')
+    const info = await page.evaluate((inp) => (window as any).__voice.render(inp), input as any)
+    dbg(`rendered (${info.renderMs} ms in page)`)
+    const chunk = 1 << 20
+    const audio = [new Float32Array(info.frames), new Float32Array(info.frames)] as Stereo
+    for (let ch = 0; ch < 2; ch++) {
+      for (let start = 0; start < info.frames; start += chunk) {
+        const b64: string = await page.evaluate(([c, s, l]) => (window as any).__voice.readChunk(c, s, l), [ch, start, chunk])
+        const bytes = Buffer.from(b64, 'base64')
+        audio[ch].set(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4), start)
+      }
+    }
+    dbg('read back')
+    const played = urls.map((u) => u.slice(SOUNDS_PATH.length)).sort()
+    return { audio, sampleRate: sr, renderMs: info.renderMs, missing: [...missing], failedUrls: info.failed, played, browser: browser.version() }
+  } catch (e) {
+    throw new Error(`voice render failed: ${(e as Error).message}${errors.length ? `\npage errors:\n${errors.join('\n')}` : ''}`)
+  } finally {
+    await context.close()
+    if (!opts.browser) await browser.close()
+  }
+}

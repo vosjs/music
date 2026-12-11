@@ -1,0 +1,8 @@
+packages:
+  - 'packages/*'
+
+# The only dependencies allowed to run install scripts: every other package is
+# files. esbuild's postinstall fetches its binary when the platform package is
+# missing.
+onlyBuiltDependencies:
+  - esbuild

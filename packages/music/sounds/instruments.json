@@ -1,0 +1,566 @@
+{
+  "$comment": "The whitelist the LLM may use. kind=synth renders with Tone.js voices (always available). kind=sampler/kit/texture with samples needs files under library/samples (pnpm fetch-samples); instruments whose files are missing are hidden from the LLM. 'trim' is gain staging in dB, set by `pnpm calibrate --write`. 'fx' are fixed insert effects: drift (slow pitch wobble), saturate (soft tape-style clipping), chorus, tremolo, width.",
+  "instruments": [
+    {
+      "id": "kit.electronic",
+      "kind": "kit",
+      "roles": [
+        "drums"
+      ],
+      "description": "Sampled electronic kit (house kick with a synth sub layer, crisp snare, finger snap as clap, tight hats, open hat, toms, crash). The default for modern tech/launch music.",
+      "trim": -13,
+      "kickSub": true,
+      "samples": {
+        "kick": "kit/kick.wav",
+        "snare": "kit/snare.wav",
+        "clap": "kit/clap.wav",
+        "hat": "kit/hat.wav",
+        "ohat": "kit/ohat.wav",
+        "perc": "kit/perc.wav",
+        "shaker": "kit/shaker.wav",
+        "tom": "kit/tom.wav",
+        "crash": "kit/crash.wav"
+      }
+    },
+    {
+      "id": "kit.acoustic",
+      "kind": "kit",
+      "roles": [
+        "drums"
+      ],
+      "description": "Sampled acoustic drum kit (real kick, snare, hats, rimshot, shaker, tom, crash). Warm and human; for organic 'inspiring' or lo-fi beds.",
+      "trim": -5,
+      "samples": {
+        "kick": "kit-acoustic/kick.wav",
+        "snare": "kit-acoustic/snare.wav",
+        "clap": "kit-acoustic/clap.wav",
+        "hat": "kit-acoustic/hat.wav",
+        "ohat": "kit-acoustic/ohat.wav",
+        "perc": "kit-acoustic/perc.wav",
+        "shaker": "kit-acoustic/shaker.wav",
+        "tom": "kit-acoustic/tom.wav",
+        "crash": "kit-acoustic/crash.wav"
+      }
+    },
+    {
+      "id": "kit.synth",
+      "kind": "kit",
+      "roles": [
+        "drums"
+      ],
+      "description": "Fully synthesized 808/909-style kit. Clean and electronic; use for minimal or retro-synth styles.",
+      "trim": -10.5
+    },
+    {
+      "id": "bass.sub",
+      "kind": "synth",
+      "roles": [
+        "bass"
+      ],
+      "description": "Sine sub bass with gentle saturation so it reads on small speakers. Deep and clean; best with sparse, rhythmic lines.",
+      "voice": "MonoSynth",
+      "trim": -21,
+      "fx": [
+        "saturate"
+      ],
+      "options": {
+        "oscillator": {
+          "type": "sine"
+        },
+        "envelope": {
+          "attack": 0.004,
+          "decay": 0.2,
+          "sustain": 0.9,
+          "release": 0.12
+        },
+        "filter": {
+          "type": "lowpass",
+          "Q": 0.5,
+          "rolloff": -24
+        },
+        "filterEnvelope": {
+          "attack": 0.001,
+          "decay": 0.1,
+          "sustain": 1,
+          "release": 0.2,
+          "baseFrequency": 400,
+          "octaves": 0
+        }
+      }
+    },
+    {
+      "id": "bass.warm",
+      "kind": "synth",
+      "roles": [
+        "bass"
+      ],
+      "description": "Warm plucky analog-style saw bass (filter envelope, slight drift and saturation). Audible on small speakers; good for driving 8th/16th lines.",
+      "voice": "MonoSynth",
+      "trim": -8,
+      "fx": [
+        "drift",
+        "saturate"
+      ],
+      "options": {
+        "oscillator": {
+          "type": "fatsawtooth",
+          "count": 2,
+          "spread": 10
+        },
+        "envelope": {
+          "attack": 0.004,
+          "decay": 0.3,
+          "sustain": 0.6,
+          "release": 0.12
+        },
+        "filter": {
+          "type": "lowpass",
+          "Q": 1.2,
+          "rolloff": -24
+        },
+        "filterEnvelope": {
+          "attack": 0.002,
+          "decay": 0.22,
+          "sustain": 0.25,
+          "release": 0.2,
+          "baseFrequency": 110,
+          "octaves": 3.2
+        }
+      }
+    },
+    {
+      "id": "keys.piano",
+      "kind": "sampler",
+      "roles": [
+        "chords",
+        "lead",
+        "arp"
+      ],
+      "description": "Sampled upright piano. Real and intimate; the core of 'organic inspiring' music. Great for simple broken chords and 1-3 note motifs.",
+      "trim": -6.5,
+      "release": 1.2,
+      "fx": [
+        "width"
+      ],
+      "samples": {
+        "C2": "piano/C2.wav",
+        "G2": "piano/G2.wav",
+        "C3": "piano/C3.wav",
+        "G3": "piano/G3.wav",
+        "C4": "piano/C4.wav",
+        "G4": "piano/G4.wav",
+        "C5": "piano/C5.wav",
+        "G5": "piano/G5.wav",
+        "C6": "piano/C6.wav",
+        "G6": "piano/G6.wav"
+      }
+    },
+    {
+      "id": "strings.ensemble",
+      "kind": "sampler",
+      "roles": [
+        "pad",
+        "chords"
+      ],
+      "description": "Sampled string section (cellos low, violins high) with natural vibrato. Emotional, cinematic lift; use long held chords ('x _ _ _'), best from mid-energy upward.",
+      "trim": 2,
+      "attack": 0.12,
+      "release": 1.5,
+      "fx": [
+        "width"
+      ],
+      "samples": {
+        "G2": "strings/G2.wav",
+        "B2": "strings/B2.wav",
+        "D3": "strings/D3.wav",
+        "F3": "strings/F3.wav",
+        "A3": "strings/A3.wav",
+        "C4": "strings/C4.wav",
+        "D4": "strings/D4.wav",
+        "F#4": "strings/Fs4.wav",
+        "A4": "strings/A4.wav",
+        "C5": "strings/C5.wav",
+        "E5": "strings/E5.wav",
+        "G5": "strings/G5.wav",
+        "B5": "strings/B5.wav",
+        "D6": "strings/D6.wav"
+      }
+    },
+    {
+      "id": "harp",
+      "kind": "sampler",
+      "roles": [
+        "arp",
+        "lead",
+        "chords"
+      ],
+      "description": "Sampled concert harp. Shimmering plucked arpeggios; elegant and hopeful. Excellent for 8th/16th arpeggios with chord tones.",
+      "trim": 0,
+      "release": 1.5,
+      "samples": {
+        "D2": "harp/D2.wav",
+        "A2": "harp/A2.wav",
+        "C3": "harp/C3.wav",
+        "E3": "harp/E3.wav",
+        "G3": "harp/G3.wav",
+        "B3": "harp/B3.wav",
+        "D4": "harp/D4.wav",
+        "F4": "harp/F4.wav",
+        "A4": "harp/A4.wav",
+        "C5": "harp/C5.wav",
+        "E5": "harp/E5.wav",
+        "G5": "harp/G5.wav",
+        "B5": "harp/B5.wav",
+        "D6": "harp/D6.wav"
+      }
+    },
+    {
+      "id": "glock",
+      "kind": "sampler",
+      "roles": [
+        "arp",
+        "lead"
+      ],
+      "description": "Sampled glockenspiel. Bright, sparkly bell tone; use sparingly for a high motif or a few accents (sounds best with octave -1 to keep it from piercing).",
+      "trim": 7.5,
+      "release": 1.2,
+      "samples": {
+        "G5": "glock/G5.wav",
+        "C6": "glock/C6.wav",
+        "G6": "glock/G6.wav",
+        "C7": "glock/C7.wav",
+        "G7": "glock/G7.wav",
+        "C8": "glock/C8.wav"
+      }
+    },
+    {
+      "id": "keys.ep",
+      "kind": "synth",
+      "roles": [
+        "chords",
+        "arp",
+        "lead"
+      ],
+      "description": "Soft FM electric piano with tremolo and chorus. Warm, rounded; good for hopeful chord stabs and gentle arpeggios.",
+      "voice": "Poly:FMSynth",
+      "trim": -5.5,
+      "fx": [
+        "drift",
+        "tremolo",
+        "chorus"
+      ],
+      "options": {
+        "harmonicity": 1,
+        "modulationIndex": 2.5,
+        "oscillator": {
+          "type": "sine"
+        },
+        "modulation": {
+          "type": "sine"
+        },
+        "envelope": {
+          "attack": 0.004,
+          "decay": 1.4,
+          "sustain": 0.25,
+          "release": 0.9
+        },
+        "modulationEnvelope": {
+          "attack": 0.002,
+          "decay": 0.4,
+          "sustain": 0.1,
+          "release": 0.5
+        }
+      }
+    },
+    {
+      "id": "chords.stab",
+      "kind": "synth",
+      "roles": [
+        "chords"
+      ],
+      "description": "Bright detuned-saw chord stab with chorus and saturation. Use rhythmically (offbeats, syncopated hits) in high-energy sections.",
+      "voice": "Poly:Synth",
+      "trim": -13.5,
+      "lowpass": 3800,
+      "fx": [
+        "saturate",
+        "chorus"
+      ],
+      "options": {
+        "oscillator": {
+          "type": "fatsawtooth",
+          "count": 3,
+          "spread": 22
+        },
+        "envelope": {
+          "attack": 0.004,
+          "decay": 0.28,
+          "sustain": 0.12,
+          "release": 0.3
+        }
+      }
+    },
+    {
+      "id": "pad.warm",
+      "kind": "synth",
+      "roles": [
+        "pad"
+      ],
+      "description": "Wide, warm analog-style pad (detuned saws, drift, chorus). Its brightness follows section energy; add fx 'sweep' to a build section for a filter rise.",
+      "voice": "Poly:MonoSynth",
+      "trim": -21.5,
+      "energyFilter": true,
+      "fx": [
+        "drift",
+        "chorus",
+        "width"
+      ],
+      "options": {
+        "oscillator": {
+          "type": "fatsawtooth",
+          "count": 3,
+          "spread": 28
+        },
+        "envelope": {
+          "attack": 0.7,
+          "decay": 0.5,
+          "sustain": 0.85,
+          "release": 2.2
+        },
+        "filter": {
+          "type": "lowpass",
+          "Q": 0.6,
+          "rolloff": -24
+        },
+        "filterEnvelope": {
+          "attack": 1.2,
+          "decay": 1,
+          "sustain": 0.7,
+          "release": 2,
+          "baseFrequency": 700,
+          "octaves": 2.2
+        }
+      }
+    },
+    {
+      "id": "pad.glass",
+      "kind": "synth",
+      "roles": [
+        "pad"
+      ],
+      "description": "Airy, glassy AM pad with chorus. Soft and clean; sits well under voiceover.",
+      "voice": "Poly:AMSynth",
+      "trim": -11.5,
+      "fx": [
+        "chorus",
+        "width"
+      ],
+      "options": {
+        "harmonicity": 2,
+        "oscillator": {
+          "type": "sine"
+        },
+        "modulation": {
+          "type": "triangle"
+        },
+        "envelope": {
+          "attack": 1,
+          "decay": 0.3,
+          "sustain": 0.9,
+          "release": 2.5
+        },
+        "modulationEnvelope": {
+          "attack": 0.5,
+          "decay": 0.2,
+          "sustain": 1,
+          "release": 2
+        }
+      }
+    },
+    {
+      "id": "pluck.bright",
+      "kind": "synth",
+      "roles": [
+        "arp",
+        "lead"
+      ],
+      "description": "Short bright synth pluck with chorus. Classic for 16th-note arpeggios in tech/launch music; pairs well with a delay send.",
+      "voice": "Poly:Synth",
+      "trim": -10,
+      "lowpass": 5200,
+      "fx": [
+        "chorus"
+      ],
+      "options": {
+        "oscillator": {
+          "type": "fatsquare",
+          "count": 2,
+          "spread": 12
+        },
+        "envelope": {
+          "attack": 0.002,
+          "decay": 0.2,
+          "sustain": 0,
+          "release": 0.22
+        }
+      }
+    },
+    {
+      "id": "arp.glass",
+      "kind": "synth",
+      "roles": [
+        "arp",
+        "lead"
+      ],
+      "description": "FM glass/bell pluck with a long ring. Sparkly; good for sparse motifs and intros.",
+      "voice": "Poly:FMSynth",
+      "trim": -9,
+      "fx": [
+        "width"
+      ],
+      "options": {
+        "harmonicity": 3.01,
+        "modulationIndex": 1.2,
+        "oscillator": {
+          "type": "sine"
+        },
+        "modulation": {
+          "type": "sine"
+        },
+        "envelope": {
+          "attack": 0.002,
+          "decay": 0.5,
+          "sustain": 0,
+          "release": 0.6
+        },
+        "modulationEnvelope": {
+          "attack": 0.002,
+          "decay": 0.25,
+          "sustain": 0,
+          "release": 0.3
+        }
+      }
+    },
+    {
+      "id": "lead.soft",
+      "kind": "synth",
+      "roles": [
+        "lead"
+      ],
+      "description": "Soft monophonic analog-style saw lead with light glide and drift. For a simple hook in the hero section only; keep it out of voiceover sections.",
+      "voice": "MonoSynth",
+      "trim": -18.5,
+      "fx": [
+        "drift",
+        "saturate"
+      ],
+      "options": {
+        "portamento": 0.03,
+        "oscillator": {
+          "type": "fatsawtooth",
+          "count": 2,
+          "spread": 14
+        },
+        "envelope": {
+          "attack": 0.02,
+          "decay": 0.3,
+          "sustain": 0.6,
+          "release": 0.4
+        },
+        "filter": {
+          "type": "lowpass",
+          "Q": 1,
+          "rolloff": -24
+        },
+        "filterEnvelope": {
+          "attack": 0.02,
+          "decay": 0.4,
+          "sustain": 0.5,
+          "release": 0.5,
+          "baseFrequency": 800,
+          "octaves": 2.5
+        }
+      }
+    },
+    {
+      "id": "texture.vinyl",
+      "kind": "texture",
+      "roles": [
+        "texture"
+      ],
+      "description": "Vinyl hiss and crackle bed (unpitched, loops seamlessly). Adds warmth and 'record' character for lo-fi or intimate sections; keep gain low (-12 to -6).",
+      "trim": 1.5,
+      "samples": {
+        "loop": "fx/vinyl.wav"
+      }
+    },
+    {
+      "id": "pad.supersaw",
+      "kind": "synth",
+      "voice": "Poly:Synth",
+      "roles": [
+        "pad",
+        "chords",
+        "lead"
+      ],
+      "trim": -19.5,
+      "description": "Wide, thick supersaw pad (two detuned unison stacks panned apart): lush and big, for uplifting, cinematic and trance-like beds; filter it down for warmth, open it for a build (mod lowpass).",
+      "stereo": {
+        "width": 0.85,
+        "offset": 7
+      },
+      "options": {
+        "oscillator": {
+          "type": "fatsawtooth",
+          "count": 5,
+          "spread": 40
+        },
+        "envelope": {
+          "attack": 0.35,
+          "decay": 0.6,
+          "sustain": 0.85,
+          "release": 1.8
+        }
+      }
+    },
+    {
+      "id": "bass.acid",
+      "kind": "synth",
+      "voice": "MonoSynth",
+      "roles": [
+        "bass",
+        "arp",
+        "lead"
+      ],
+      "trim": -9.5,
+      "description": "Squelchy acid bass (resonant saw, snappy filter envelope, a little drive): driving 16th lines for electronic, trance and energetic launch music.",
+      "fx": [
+        "saturate"
+      ],
+      "options": {
+        "oscillator": {
+          "type": "sawtooth"
+        },
+        "envelope": {
+          "attack": 0.002,
+          "decay": 0.2,
+          "sustain": 0.35,
+          "release": 0.08
+        },
+        "filter": {
+          "type": "lowpass",
+          "Q": 6,
+          "rolloff": -24
+        },
+        "filterEnvelope": {
+          "attack": 0.002,
+          "decay": 0.18,
+          "sustain": 0.12,
+          "release": 0.1,
+          "baseFrequency": 160,
+          "octaves": 3.6
+        }
+      }
+    }
+  ]
+}

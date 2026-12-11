@@ -1,0 +1,77 @@
+{
+  "name": "@vosjs/music",
+  "version": "0.0.0",
+  "description": "Music written as code: a Tidal-style notation that evaluates to an event list, and an audio engine that plays the list offline in Web Audio. For vos.",
+  "type": "module",
+  "license": "MIT",
+  "author": "vosso",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vosjs/music.git",
+    "directory": "packages/music"
+  },
+  "bugs": {
+    "url": "https://github.com/vosjs/music/issues"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./pattern": {
+      "types": "./dist/pattern/index.d.ts",
+      "import": "./dist/pattern/index.js"
+    },
+    "./voice": {
+      "types": "./dist/voice/index.d.ts",
+      "import": "./dist/voice/index.js"
+    },
+    "./master": {
+      "types": "./dist/master/index.d.ts",
+      "import": "./dist/master/index.js"
+    },
+    "./sounds": {
+      "types": "./dist/sounds/index.d.ts",
+      "import": "./dist/sounds/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "import": "./dist/node/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:render": "vitest run --config vitest.render.config.ts",
+    "render": "tsx scripts/render.ts"
+  },
+  "dependencies": {
+    "acorn": "^8.15.0"
+  },
+  "peerDependencies": {
+    "playwright": ">=1.50.0"
+  },
+  "peerDependenciesMeta": {
+    "playwright": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "playwright": "^1.50.0",
+    "tsup": "^8.5.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.0.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

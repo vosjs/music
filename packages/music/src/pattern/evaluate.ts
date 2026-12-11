@@ -1,0 +1,125 @@
+// Evaluates a Strudel-style piece: `setcpm(...)`, `$:` parts, `_$:` muted parts, plain JS helpers.
+// The source is rewritten with acorn: labelled `$:` statements become part registrations, and
+// double-quoted strings and plain template strings become mini-notation patterns (single-quoted
+// strings stay JS strings), as in Strudel.
+
+import * as acorn from 'acorn'
+import { F, Fraction } from './fraction.ts'
+import { Pattern, reify, setCps } from './pattern.ts'
+import { library } from './library.ts'
+import { type Automation, Mixer, resolveLanes } from './automation.ts'
+
+export type PatternEvent = { t: number; dur: number; value: any }
+export type Piece = {
+  cps: number
+  parts: Pattern[]
+  /** Events with onsets in [0, seconds), sorted by time. */
+  events(seconds: number): PatternEvent[]
+  /** bus / master settings from mix() and master(), sampled at control rate (accord extension) */
+  automation(seconds: number): Automation | undefined
+}
+
+type Edit = { start: number; end: number; text: string }
+
+/** Rewrites the source; exported for tests. */
+export function transpile(code: string): string {
+  const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true }) as any
+  const edits: Edit[] = []
+  const visit = (node: any, parent: any, key: string) => {
+    if (!node || typeof node.type !== 'string') return
+    if (node.type === 'LabeledStatement' && (node.label.name === '$' || node.label.name === '_$') && node.body.type === 'ExpressionStatement') {
+      const fn = node.label.name === '$' ? '__part' : '__mute'
+      edits.push({ start: node.start, end: node.body.expression.start, text: `${fn}(` })
+      edits.push({ start: node.body.expression.end, end: node.body.expression.end, text: ')' })
+    }
+    if (node.type === 'Literal' && typeof node.value === 'string' && node.raw?.startsWith('"')) {
+      const isKey = parent?.type === 'Property' && key === 'key' && !parent.computed
+      const isImport = parent?.type === 'ImportDeclaration' || parent?.type === 'ExportNamedDeclaration'
+      if (!isKey && !isImport) edits.push({ start: node.start, end: node.end, text: `__mini(${node.raw})` })
+    }
+    if (node.type === 'TemplateLiteral' && node.expressions.length === 0 && parent?.type !== 'TaggedTemplateExpression') {
+      edits.push({ start: node.start, end: node.end, text: `__mini(${JSON.stringify(node.quasis[0].value.cooked)})` })
+    }
+    for (const k of Object.keys(node)) {
+      if (k === 'type' || k === 'start' || k === 'end') continue
+      const v = node[k]
+      if (Array.isArray(v)) v.forEach((c) => visit(c, node, k))
+      else if (v && typeof v === 'object' && typeof v.type === 'string') visit(v, node, k)
+    }
+  }
+  visit(ast, undefined, '')
+  edits.sort((a, b) => b.start - a.start || b.end - a.end)
+  let out = code
+  for (const e of edits) out = out.slice(0, e.start) + e.text + out.slice(e.end)
+  return out
+}
+
+/** Runs a piece and returns its tempo, parts and an event query. */
+export function evaluate(code: string): Piece {
+  const parts: Pattern[] = []
+  let cps = 0.5
+  const mixer = new Mixer()
+  const scope: Record<string, any> = {
+    ...library,
+    mix: (orbit: number, params: Record<string, any>) => mixer.mix(orbit, params ?? {}),
+    bus: (orbit: number, params: Record<string, any>) => mixer.mix(orbit, params ?? {}),
+    master: (params: Record<string, any>) => mixer.setMaster(params ?? {}),
+    setcpm: (cpm: number) => {
+      cps = Number(cpm) / 60
+      setCps(cps)
+    },
+    setcps: (c: number) => {
+      cps = Number(c)
+      setCps(cps)
+    },
+    setCps: (c: number) => {
+      cps = Number(c)
+      setCps(cps)
+    },
+    samples: () => {},
+    hush: () => {
+      parts.length = 0
+    },
+    __part: (p: any) => {
+      const pat = reify(p)
+      parts.push(pat)
+      return pat
+    },
+    __mute: (p: any) => p,
+    __mini: (s: string) => library.mini(s),
+  }
+  const names = Object.keys(scope).filter((k) => /^[A-Za-z_$][\w$]*$/.test(k))
+  const body = transpile(code)
+  // library names are parameters of the outer function, the piece runs in an inner function so its
+  // own top-level consts may shadow them
+  const factory = new Function(...names, `return function () {\n${body}\n}`)
+  factory(...names.map((k) => scope[k]))()
+  return {
+    cps,
+    parts,
+    events: (seconds: number) => queryEvents(parts, cps, seconds),
+    automation: (seconds: number) => (mixer.empty ? undefined : mixer.automation(seconds, cps, library.mini)),
+  }
+}
+
+/** Events with onsets in [0, seconds): t and dur in seconds; dur includes `clip` (legato). */
+export function queryEvents(parts: Pattern[], cps: number, seconds: number): PatternEvent[] {
+  setCps(cps)
+  const end: Fraction = F(seconds).mul(F(cps))
+  const out: (PatternEvent & { k: number })[] = []
+  let k = 0
+  for (const p of parts) {
+    for (const h of p.queryArc(0, end)) {
+      if (!h.whole || !h.hasOnset()) continue
+      if (h.whole.begin.lt(F(0)) || h.whole.begin.gte(end)) continue
+      const v = h.value
+      const clip = v && typeof v === 'object' && typeof v.clip === 'number' ? v.clip : 1
+      const t = h.whole.begin.valueOf() / cps
+      const whole = h.whole.end.sub(h.whole.begin).valueOf()
+      const dur = (whole / cps) * clip
+      out.push({ t, dur, value: resolveLanes(v, dur, cps, whole), k: k++ })
+    }
+  }
+  out.sort((a, b) => a.t - b.t || a.k - b.k)
+  return out.map(({ t, dur, value }) => ({ t, dur, value }))
+}

@@ -1,0 +1,7 @@
+// random mini-notation operators (oracle probe)
+setcpm(60)
+$: s("a*16?, b*16?, c*16?0.3").orbit(1)
+$: s("a? b? c? d?").fast(4).orbit(2)
+$: s("[a|b|c]*8").orbit(3)
+$: s("x [p|q|r]").orbit(4)
+$: s("e*8?0.7").orbit(5)

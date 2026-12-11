@@ -1,0 +1,45 @@
+# Contributing
+
+Read [CLEANROOM.md](CLEANROOM.md) first. It is short and it is not optional:
+a contribution informed by copyleft source cannot be merged.
+
+## Layout
+
+```
+packages/music     @vosjs/music
+  src/pattern        the notation: code -> an event list (pure, no audio)
+  src/voice          the audio engine: an event list -> audio, in an OfflineAudioContext
+  src/master         loudness, the limiter, the WAV writer (pure)
+  src/sounds         which file a sound name plays
+  src/node           rendering from Node, through a headless browser
+  sounds/            the manifests: every sound, its source and its licence
+```
+
+## Commands
+
+```bash
+pnpm install
+pnpm test            # the notation and the pure maths: no browser, no sounds
+pnpm typecheck
+pnpm build
+pnpm test:render     # renders: needs Chrome and the sounds directory
+```
+
+A render needs the sound files, which are not in git. Point
+`VOS_MUSIC_SOUNDS` at the folder that holds them.
+
+## Changing how something sounds
+
+A piece that renders today must render the same tomorrow. A change to an
+existing law (an envelope, a filter, a default) must leave the goldens
+identical. New behaviour arrives as a new control, a new sound name or a new
+default set, never as a changed meaning for an old one.
+
+Two renders of the same piece differ by about 150 dB below the signal (the
+browser's own threads). Anything larger is a change.
+
+## Sounds
+
+Every sound has a row that names its source and its licence. A sound with no
+licence does not enter. A CC BY sound is credited and never enters a render
+labelled CC0.
