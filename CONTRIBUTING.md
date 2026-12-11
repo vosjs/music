@@ -26,8 +26,9 @@ pnpm build
 pnpm test:render     # renders: needs Chrome and the sounds directory
 ```
 
-A render needs the sound files, which are not in git. Point
-`VOS_MUSIC_SOUNDS` at the folder that holds them.
+A render needs the sound files, which are not in git. Download them once
+with `pnpm --filter @vosjs/music sounds fetch <dir>` (about 1.1 GB, each file
+held to its hash) and point `VOS_MUSIC_SOUNDS` at that folder.
 
 ## Changing how something sounds
 

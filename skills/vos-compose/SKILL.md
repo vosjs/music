@@ -17,7 +17,8 @@ Work in the engine repo. Set the sounds folder once. A path is read from the fol
 an absolute path always works.
 
 ```bash
-export VOS_MUSIC_SOUNDS=/path/to/the/sound/files
+pnpm --filter @vosjs/music sounds fetch ~/vos-music-sounds                    # once: downloads the sound files, about 1.1 GB
+export VOS_MUSIC_SOUNDS=~/vos-music-sounds
 pnpm --filter @vosjs/music render /abs/piece.js 45 /abs/piece.wav --set cc0   # render; stops at a sound that is not CC0
 pnpm --filter @vosjs/music check /abs/piece.js 45 --card <slug> --set cc0     # the gate: render, clarity, note checks, arrangement, the card
 pnpm --filter @vosjs/music cards --mood <word>                                # list reference cards; also --genre, --bpm 100-120

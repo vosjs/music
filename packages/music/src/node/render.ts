@@ -93,7 +93,7 @@ export class SoundSetError extends Error {
 /** the sounds directory a render uses when none is handed in */
 export function defaultSoundsDir(): string {
   const dir = process.env.VOS_MUSIC_SOUNDS
-  if (!dir) throw new Error('no sounds directory: pass soundsDir, or set VOS_MUSIC_SOUNDS to the folder that holds the sound files')
+  if (!dir) throw new Error('no sounds directory: pass soundsDir, or set VOS_MUSIC_SOUNDS to the folder that holds the sound files (`pnpm --filter @vosjs/music sounds fetch <dir>` downloads them)')
   if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new Error(`the sounds directory is not a folder: ${dir}`)
   return dir
 }

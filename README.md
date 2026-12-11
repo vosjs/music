@@ -32,10 +32,32 @@ built in. Nothing is published to npm yet and the interfaces will move.
 
 ## Render a piece
 
+The sound files are not in git. Download them once (about 1.1 GB), then point
+`VOS_MUSIC_SOUNDS` at the folder:
+
 ```bash
 pnpm install
-VOS_MUSIC_SOUNDS=/path/to/sounds pnpm --filter @vosjs/music render piece.js 48 out.wav
+pnpm --filter @vosjs/music sounds fetch ~/vos-music-sounds
+export VOS_MUSIC_SOUNDS=~/vos-music-sounds
+pnpm --filter @vosjs/music render piece.js 48 out.wav
 ```
+
+### The sounds
+
+Every sound file the engine names is listed in
+`packages/music/sounds/files.json` with its SHA-256 and size, and published at
+`https://sounds.vos.so/sounds/<set version>/<path>`. A published file never
+changes: a changed sound is a new set version at its own address.
+
+- `sounds fetch <dir>` downloads the set and keeps a file only when it matches
+  its hash. A run that stops resumes.
+- `sounds verify` downloads every file and compares it with the list, keeping
+  nothing. `--base <address>` checks a mirror the same way.
+- `--only <prefix>` narrows either to a folder (`drums/`).
+
+The sounds are CC0 or CC BY. `LICENSES.md` and `racks/CREDITS.md`, fetched with
+them, say where each came from and which need a credit; the manifests carry the
+same licence per sound, and a render writes down what it played.
 
 ### Stems and clarity
 
@@ -47,8 +69,8 @@ ducks and compresses as it does in the mix. `stems.json` beside them says
 what each holds and which sound files are heard in it.
 
 ```bash
-VOS_MUSIC_SOUNDS=/path/to/sounds pnpm --filter @vosjs/music render piece.js 48 out.wav --stems groups
-VOS_MUSIC_SOUNDS=/path/to/sounds pnpm --filter @vosjs/music clarity-check piece.js 48 --genre upbeat
+pnpm --filter @vosjs/music render piece.js 48 out.wav --stems groups
+pnpm --filter @vosjs/music clarity-check piece.js 48 --genre upbeat
 ```
 
 `clarity-check` renders the piece with its stems and measures how clear the
