@@ -33,20 +33,35 @@ built in. Nothing is published to npm yet and the interfaces will move.
 
 ```bash
 pnpm install
-VOS_MUSIC_SOUNDS=/path/to/sounds pnpm --filter @vosjs/music render piece.js 48 out.wav --set cc0
+VOS_MUSIC_SOUNDS=/path/to/sounds pnpm --filter @vosjs/music render piece.js 48 out.wav
 ```
 
-`--set` says which sounds may play, and it is always stated:
+### Sounds and their licences
 
-- `cc0`: only CC0 sounds. What it renders can be released as CC0. A piece
-  that names a sound needing a credit is refused, by name, and nothing is
-  rendered.
-- `cc-by`: adds the sounds that need a credit (an electric piano, a grand
-  piano, the voices). The render lists the credits it owes.
+The engine plays whatever a piece names. Its own sounds each carry a licence
+(most are CC0; an electric piano, a grand piano and the voices need a credit),
+and a piece can load sounds from anywhere else:
 
-Beside the audio the render writes `out.wav.provenance.json`: the engine
-version, the browser build, the sound set and its version, the hash of the
-code, and every sound file played with its hash, licence and credit.
+```js
+samples('github:user/repo')                       // a repository that publishes a strudel.json
+samples('./my-pack')                              // a directory beside the piece
+samples({ thud: 'thud.wav' }, 'https://example.com/sounds/')
+```
+
+What a sound from outside may be used for is yours to know: buy it, license
+it, record it. The engine does not ask. It keeps its own names (a pack adds
+names, it does not replace a sound), and it writes down what it played:
+beside the audio, `out.wav.provenance.json` holds the engine version, the
+browser build, the hash of the code, and every sound file played with its
+hash, its licence and its credit or the pack it came from.
+
+When you need a guarantee, hold the render to a sound set with `--set`:
+
+- `--set cc0`: only CC0 sounds, so the result can be released as CC0.
+- `--set cc-by`: adds the engine's sounds that need a credit, and lists them.
+
+A held render stops, naming the sound, at anything outside the set, a pack
+from outside included.
 
 The sound files are not in git. Hosting them is on the way.
 

@@ -17,7 +17,12 @@ export type Piece = {
   events(seconds: number): PatternEvent[]
   /** bus / master settings from mix() and master(), sampled at control rate (accord extension) */
   automation(seconds: number): Automation | undefined
+  /** the sound packs the piece loads with samples(), in order */
+  packs: PackRequest[]
 }
+
+/** what samples() was called with: a pack by address, or a map of sound names written in the piece */
+export type PackRequest = { from: string } | { map: Record<string, unknown>; base?: string }
 
 type Edit = { start: number; end: number; text: string }
 
@@ -25,8 +30,10 @@ type Edit = { start: number; end: number; text: string }
 export function transpile(code: string): string {
   const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true }) as any
   const edits: Edit[] = []
-  const visit = (node: any, parent: any, key: string) => {
+  // `plain`: inside samples(...), where a string is an address or a file name and never a pattern
+  const visit = (node: any, parent: any, key: string, plain = false) => {
     if (!node || typeof node.type !== 'string') return
+    if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'samples') plain = true
     if (node.type === 'LabeledStatement' && (node.label.name === '$' || node.label.name === '_$') && node.body.type === 'ExpressionStatement') {
       const fn = node.label.name === '$' ? '__part' : '__mute'
       edits.push({ start: node.start, end: node.body.expression.start, text: `${fn}(` })
@@ -35,16 +42,16 @@ export function transpile(code: string): string {
     if (node.type === 'Literal' && typeof node.value === 'string' && node.raw?.startsWith('"')) {
       const isKey = parent?.type === 'Property' && key === 'key' && !parent.computed
       const isImport = parent?.type === 'ImportDeclaration' || parent?.type === 'ExportNamedDeclaration'
-      if (!isKey && !isImport) edits.push({ start: node.start, end: node.end, text: `__mini(${node.raw})` })
+      if (!isKey && !isImport && !plain) edits.push({ start: node.start, end: node.end, text: `__mini(${node.raw})` })
     }
-    if (node.type === 'TemplateLiteral' && node.expressions.length === 0 && parent?.type !== 'TaggedTemplateExpression') {
+    if (node.type === 'TemplateLiteral' && node.expressions.length === 0 && parent?.type !== 'TaggedTemplateExpression' && !plain) {
       edits.push({ start: node.start, end: node.end, text: `__mini(${JSON.stringify(node.quasis[0].value.cooked)})` })
     }
     for (const k of Object.keys(node)) {
       if (k === 'type' || k === 'start' || k === 'end') continue
       const v = node[k]
-      if (Array.isArray(v)) v.forEach((c) => visit(c, node, k))
-      else if (v && typeof v === 'object' && typeof v.type === 'string') visit(v, node, k)
+      if (Array.isArray(v)) v.forEach((c) => visit(c, node, k, plain))
+      else if (v && typeof v === 'object' && typeof v.type === 'string') visit(v, node, k, plain)
     }
   }
   visit(ast, undefined, '')
@@ -59,6 +66,7 @@ export function evaluate(code: string): Piece {
   const parts: Pattern[] = []
   let cps = 0.5
   const mixer = new Mixer()
+  const packs: PackRequest[] = []
   const scope: Record<string, any> = {
     ...library,
     mix: (orbit: number, params: Record<string, any>) => mixer.mix(orbit, params ?? {}),
@@ -76,7 +84,10 @@ export function evaluate(code: string): Piece {
       cps = Number(c)
       setCps(cps)
     },
-    samples: () => {},
+    samples: (source: unknown, base?: unknown) => {
+      if (typeof source === 'string') packs.push({ from: source })
+      else if (source && typeof source === 'object') packs.push({ map: source as Record<string, unknown>, base: typeof base === 'string' ? base : undefined })
+    },
     hush: () => {
       parts.length = 0
     },
@@ -97,6 +108,7 @@ export function evaluate(code: string): Piece {
   return {
     cps,
     parts,
+    packs,
     events: (seconds: number) => queryEvents(parts, cps, seconds),
     automation: (seconds: number) => (mixer.empty ? undefined : mixer.automation(seconds, cps, library.mini)),
   }
