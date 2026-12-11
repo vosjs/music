@@ -65,7 +65,7 @@
     "./reference/cards/*": "./reference/cards/*"
   },
   "bin": {
-    "vos-music": "./dist/cli.js"
+    "vos-music": "dist/cli.js"
   },
   "files": [
     "dist",
