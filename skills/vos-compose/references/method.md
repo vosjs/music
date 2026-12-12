@@ -243,6 +243,18 @@ Your render is read from the engine's own stems, so it needs no splitter. The re
 stems, which bleed into each other: the compare says so and marks the rows this touches. Entries, exits and steps
 of 6 dB survive it. A difference of 2 dB in a marked row does not.
 
+To hear or measure some bars of the piece on their own, render those bars. Do not write a second file for it:
+
+```bash
+npx vos-music render /abs/piece.js /abs/bars.wav --bars 9..12 --times 4 --set cc0 --stems groups
+<skill>/tools/reftrack read /abs/bars.wav --bpm 120 --name bars-r1
+<skill>/tools/reftrack compare bars-r1 bring-on-the-fever --map 1-16=5-8
+```
+
+That is bars 9 to 12 as they stand in the piece, four times over, read like the loop of the loop round. Use it
+to lay your fullest bars beside the reference's once the arrangement exists, and to check that a section is
+still the loop you committed to. What rings past the last bar is cut at each repeat.
+
 **Do at least three full rounds after the loop round.** A round is a full render, the check, the reading and the
 compare, then changes for what they showed. Three is the floor. In each round:
 

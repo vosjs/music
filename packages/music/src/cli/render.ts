@@ -1,21 +1,31 @@
 // A piece's code -> a 24-bit WAV.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { pieceFacts } from '../checks/facts.ts'
 import { encodeWav24 } from '../master/index.ts'
-import { launchBrowser, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
+import { barSpan, launchBrowser, parseBars, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
 import { SOUND_SETS, type SoundSet } from '../sounds/index.ts'
 import { typed, usage, type Command } from './command.ts'
 
 export const render: Command = {
   name: 'render',
   summary: 'a piece to a mastered 24-bit WAV, with what made it and what it is written beside it',
-  usage: ['<piece.js> <seconds> <out.wav> [--set cc0|cc-by] [--sounds <dir>] [--pinned] [--stems groups|parts|orbits]'],
+  usage: [
+    '<piece.js> <seconds> <out.wav> [--set cc0|cc-by] [--sounds <dir>] [--pinned] [--stems groups|parts|orbits]',
+    '<piece.js> <out.wav> --bars <a>..<b> [--times <n>] [the same flags]',
+  ],
   help: `A render plays whatever the piece names, sound packs it loads with samples() included (a relative pack is
 read from the piece's own directory). Two files are written beside the audio: <out.wav>.provenance.json,
 what made the render, and <out.wav>.facts.json, what the piece is as its own events say it: its tempo, where
 its bars and beats fall, where parts come in and go out, and how it ends.
 
+--bars    renders only those bars of the piece, counted from 1 and both included: --bars 9..12, or --bars 9
+          for one. The length is then the bars' own, so <seconds> is left out. The piece is still played
+          from its start, so the bars hold what they hold in the piece: what rings into them from the bars
+          before, and the mix as it stands there. The loudness, the trim and the limiter are the excerpt's
+          own. No facts file is written for an excerpt: the facts are the piece's, from a whole render.
+--times   plays the bars that many times end to end (a loop to listen to or to measure): the same audio
+          again, so what rings past the last bar is cut at each seam.
 --set     holds the render to a sound set: cc0 (a render that can be released as CC0) or cc-by (adds the
           sounds that need a credit). A sound outside the set stops it.
 --sounds  the sounds directory. Default: $VOS_MUSIC_SOUNDS.
@@ -35,17 +45,28 @@ Exits 1 when a sound the piece names is missing or a held render is refused.`,
     const soundsDir = flag('--sounds')
     const set = flag('--set') as SoundSet | undefined
     const by = flag('--stems') as 'groups' | 'parts' | 'orbits' | undefined
+    const barsArg = flag('--bars'), timesArg = flag('--times')
     const pinned = args.includes('--pinned')
     if (pinned) args.splice(args.indexOf('--pinned'), 1)
-    const [fileArg, secs, outArg] = args
+    const bars = parseBars(barsArg)
+    const times = timesArg === undefined ? 1 : Number(timesArg)
+    // with --bars the length is the bars' own: <piece.js> <out.wav>
+    const [fileArg, secs, outArg] = bars && args.length === 2 ? [args[0], undefined, args[1]] : args
     const file = fileArg && typed(at, fileArg), out = outArg && typed(at, outArg)
-    if (!file || !secs || !out || (set && !SOUND_SETS.includes(set)) || (by && !['groups', 'parts', 'orbits'].includes(by))) { console.error(usage(render, at)); return 2 }
+    const badBars = (barsArg !== undefined && !bars) || (timesArg !== undefined && (!bars || !(Number.isInteger(times) && times >= 1)))
+    if (!file || (!secs && !bars) || !out || badBars || (set && !SOUND_SETS.includes(set)) || (by && !['groups', 'parts', 'orbits'].includes(by))) { console.error(usage(render, at)); return 2 }
     const code = readFileSync(file, 'utf8')
+    const span = bars ? barSpan(code, bars[0], bars[1]) : null
+    if (span && secs && span.to > Number(secs) + 1e-6) {
+      console.error(`bars ${bars![0]}..${bars![1]} end at ${span.to.toFixed(2)} s of the piece, past the ${secs} s asked for. Leave <seconds> out, or ask for bars inside it.`)
+      return 2
+    }
+    const seconds = span ? span.to : Number(secs)
     const browser = await launchBrowser({ channel: pinned ? 'chromium' : undefined })
     let st: RenderStemsResult | null = null
     let r: RenderPieceResult
     try {
-      const opts = { seconds: Number(secs), sounds: set, soundsDir, browser, packsDir: dirname(file) }
+      const opts = { seconds, sounds: set, soundsDir, browser, packsDir: dirname(file), ...(span ? { excerpt: { from: span.from, times } } : {}) }
       st = by ? await renderStems(code, { ...opts, by }) : null
       r = st ? st.piece : await renderPiece(code, opts)
     } catch (e) {
@@ -57,10 +78,13 @@ Exits 1 when a sound the piece names is missing or a held render is refused.`,
     }
     const p = r.provenance
     writeFileSync(`${out}.provenance.json`, JSON.stringify(p, null, 2) + '\n')
-    writeFileSync(`${out}.facts.json`, JSON.stringify(pieceFacts(code, Number(secs)), null, 2) + '\n')
+    // an excerpt has no facts of its own, and one left beside this file by a whole render would now be wrong
+    if (span) rmSync(`${out}.facts.json`, { force: true })
+    else writeFileSync(`${out}.facts.json`, JSON.stringify(pieceFacts(code, seconds), null, 2) + '\n')
     writeFileSync(out, encodeWav24(r.audio, r.sampleRate))
     const m = r.master
     console.log(`${out}: ${r.events.length} events (${r.evaluateMs} ms), rendered ${r.renderMs} ms in ${p.browser}, ${m.lufs.toFixed(1)} LUFS, peak ${m.truePeak.toFixed(1)} dBTP (before master ${r.truePeakIn.toFixed(1)} dBTP, ${m.lufsIn.toFixed(1)} LUFS; trim ${m.trimDb.toFixed(1)} dB, limiter max GR ${m.maxGrDb.toFixed(1)} dB), ${p.files.length} sound files (${p.sounds.set ? `held to ${p.sounds.set}: ` : ''}${p.licenses.join(' + ') || 'synth sources only'})`)
+    if (span) console.log(`bars ${bars![0]}${bars![1] > bars![0] ? `..${bars![1]}` : ''}: ${span.from.toFixed(2)} to ${span.to.toFixed(2)} s of the piece (a bar is ${span.bar.toFixed(3)} s)${times > 1 ? `, played ${times} times` : ''}, ${(r.audio[0].length / r.sampleRate).toFixed(2)} s of audio`)
     for (const from of p.packs) console.log(`from outside the engine: ${from}`)
     for (const c of p.credits) console.log(`credit: ${c.sound} (${c.license}): ${c.credit}`)
     if (st) {

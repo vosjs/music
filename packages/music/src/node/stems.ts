@@ -32,7 +32,7 @@ import type { Stereo } from '../master/loudness.ts'
 import { evaluate, type PatternEvent } from '../pattern/index.ts'
 import type { MixInput } from '../voice/engine.ts'
 import { launchBrowser } from './launch.ts'
-import { finishPiece, provenanceOf, type Provenance, type RenderPieceOptions, type RenderPieceResult } from './piece.ts'
+import { excerptOf, finishPiece, provenanceOf, type Provenance, type RenderPieceOptions, type RenderPieceResult } from './piece.ts'
 import { renderEvents, type RenderEventsResult } from './render.ts'
 
 /** one part of the piece (a `$:` statement), as the stems see it */
@@ -189,14 +189,19 @@ export async function renderStems(code: string, opts: RenderStemsOptions): Promi
   try {
     const done = await pool(jobs, Math.max(1, opts.concurrency ?? 4), opts.onRender)
     const full = done[0]
-    const premaster: Stereo = [full.audio[0].slice(), full.audio[1].slice()]
-    const result = finishPiece(code, full, { events, cps: piece.cps, mix, seed, seconds: opts.seconds, evaluateMs })
+    // a stretch of the piece: every render but the full one is cut here, the full one by finishPiece
+    const ex = opts.excerpt
+    if (ex) for (const r of done.slice(1)) r.audio = excerptOf(r.audio, r.sampleRate, ex)
+    const held = (k: number) => !ex || events[k].t >= ex.from - 1e-9
+    const plays = ex ? Math.max(1, Math.floor(ex.times ?? 1)) : 1
+    const premaster: Stereo = ex ? excerptOf(full.audio, full.sampleRate, ex) : [full.audio[0].slice(), full.audio[1].slice()]
+    const result = finishPiece(code, full, { events, cps: piece.cps, mix, seed, seconds: opts.seconds, evaluateMs, excerpt: ex })
     const stems: Stem[] = names.map((name, i) => {
       const r = done[1 + i]
-      const mine = [...new Set(partOf.filter((_, k) => stemOf[k] === name))].sort((a, b) => a - b)
+      const mine = [...new Set(partOf.filter((_, k) => stemOf[k] === name && held(k)))].sort((a, b) => a - b)
       return {
-        name, parts: mine, events: stemOf.filter((s) => s === name).length, audio: r.audio, peakDb: peakDb(r.audio),
-        provenance: { ...provenanceOf(code, r, seed, opts.seconds), stem: { name, parts: mine, stage: 'before the end of the master chain' } },
+        name, parts: mine, events: stemOf.filter((s, k) => s === name && held(k)).length * plays, audio: r.audio, peakDb: peakDb(r.audio),
+        provenance: { ...provenanceOf(code, r, seed, opts.seconds, ex), stem: { name, parts: mine, stage: 'before the end of the master chain' } },
       }
     })
     let returns: Stereo | undefined
