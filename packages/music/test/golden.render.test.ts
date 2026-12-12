@@ -28,9 +28,19 @@ describe.skipIf(!sounds)('goldens', () => {
   beforeAll(async () => { browser = await launchBrowser() })
   afterAll(async () => { await browser?.close() })
 
-  for (const [name, file, seconds, sounds] of PIECES) {
+  // every piece is started together, each a page of its own in the one browser; a test awaits its own
+  const renders = new Map<string, ReturnType<typeof renderPiece>>()
+  beforeAll(() => {
+    for (const [name, file, seconds, sounds] of PIECES) {
+      const p = renderPiece(readFileSync(join(HERE, file), 'utf8'), { seconds, sounds, browser })
+      p.catch(() => {}) // a render that fails fails the test that awaits it, not the run
+      renders.set(name, p)
+    }
+  })
+
+  for (const [name, , , sounds] of PIECES) {
     test(name, async () => {
-      const r = await renderPiece(readFileSync(join(HERE, file), 'utf8'), { seconds, sounds, browser })
+      const r = await renders.get(name)!
       expect(r.missing, 'sounds no file answers to').toEqual([])
       expect(r.failedUrls, 'sound files that did not load').toEqual([])
       const got = fingerprint(r.audio, r.sampleRate, r.events.length, r.provenance.files.map((f) => f.file))

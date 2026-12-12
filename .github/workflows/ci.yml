@@ -35,7 +35,17 @@ jobs:
   # in a headless browser and held to their recorded numbers. A job of its own,
   # so the fast job above answers as it did whatever happens here, and it is
   # not one of the checks main requires.
+  #
+  # It does not run on the release pull request: that one changes a version, a
+  # changelog and the changeset files, the code it carries was rendered on main
+  # when the last change landed, and it is rendered on main again when the
+  # release does. The branch must be this repository's own, so a fork cannot
+  # skip the job by naming its branch the same.
   render:
+    if: >-
+      ${{ !(github.event_name == 'pull_request'
+            && github.head_ref == 'changeset-release/main'
+            && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
