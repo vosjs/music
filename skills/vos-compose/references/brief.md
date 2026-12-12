@@ -40,16 +40,17 @@ the arrangement on the payoff bar, end on the bar line it names, and run the com
 voice wants the middle left to the voice: no lead line while it speaks.
 
 A brief for a blind test adds the test's name and the human tracks the piece will be heard beside. Those tracks are
-then off limits: never a reference, never measured, never imitated.
+then off limits: never studied, measured or imitated.
 
 ## Turning a brief into a plan
 
 Do this on paper, in the notes, before writing code.
 
-1. **Tempo and bars.** Pick the tempo. One bar lasts `240 / bpm` seconds. Choose a whole number of bars so that
-   the last downbeat lands 2 to 3.5 s before `duration`, and let the last hit ring through that tail. Nothing
-   fades the end for you. Examples: 48 s at 120 BPM is 23 bars and a hit on bar 24 at 46.0 s. 45 s at 96 BPM is
-   17 bars and a hit on bar 18 at 42.5 s.
+1. **Tempo and bars.** Pick the tempo. One bar lasts `240 / bpm` seconds. Choose a whole number of bars that fits
+   `duration` with the ending inside it: a fade over the last 2 to 4 bars that reaches silence by the end, or a
+   last phrase that lands with 2 to 3.5 s left to ring. Nothing fades the end for you. Examples: 48 s at 120 BPM
+   is 24 bars, a fade over bars 21 to 24 or a last phrase landing on bar 23 at 44 s. 45 s at 96 BPM is about 18
+   bars, a last chord on bar 18 at 42.5 s.
 2. **Cues.** If the brief has cues, the tempo is not yours to pick by taste: a piece keeps one tempo and starts
    at zero, so the tempo decides where every bar line falls. Ask for the tempos that put the cues on bar lines,
    with `!` after the one that matters most:
@@ -66,8 +67,9 @@ Do this on paper, in the notes, before writing code.
 3. **Mood to means.** Translate each mood word into something you can write: a register, a kit, a harmonic
    rhythm, a level of contrast. "Classy" is clean playing and restraint, not a string pad. "Minimal" is few
    parts, not quiet ones.
-4. **The reference.** Choose the reference track from the cards and read it bar by bar (see `method.md`). Its
-   bar map decides the form. The brief decides the length the map is scaled to.
+4. **The plan.** Write the form from the use, in bars: where the video needs its lift, which layers enter and
+   leave at each seam, the harmony clock, each lane's grid, the ending (`method.md` 3.2). The genre page gives the
+   ranges and several shapes; none of them is a template.
 5. **Key and chords.** Choose a key on purpose. Do not default to the one you used last time. Choose chord
    qualities after the durations are fixed.
 6. **Each part's job.** One line per part: its role, its sound, its register, its rhythm slots.
@@ -76,10 +78,12 @@ Do this on paper, in the notes, before writing code.
 
 - **The stakes.** The piece is heard unlabelled beside human-made tracks. It must pass as the work of an
   experienced producer, be usable as library music, and be clearly produced.
-- **A reference read from the track.** Two or three candidates fetched and read, the flat ones refused in words,
-  one chosen.
-- **A loop round, then at least three full rounds.** Each with a render, the check, a reading of your own render
-  and the compare beside the reference.
+- **A plan written before any code.** The form from the use with bar numbers, the harmony clock, each lane's grid
+  and feel, the ending, checked against the genre page's ranges.
+- **A loop round, then at least three full rounds.** Each with a render, the check, a reading of the facts file
+  against the plan, and the changes a top producer would make. Never a round that only fixes check rows.
+- **A natural ending.** A fade of the music still playing, a soft resolution or a phrase end. A big designed hit
+  only when a cue calls for it.
 - **Honesty about listening.** You cannot listen. Where a number and taste disagree, choose as a top producer
   would and write down the number, the choice and the reason.
 - **Notes as part of the work**, ending with what you are least sure about.
@@ -94,4 +98,4 @@ Do this on paper, in the notes, before writing code.
 ## The first second matters
 
 Background music is often cut at 0 s. Something should sound in the first beat, and a listener should know the
-genre within two bars. A long thin intro is a cost: note it as a doubt if the reference has one.
+genre within two bars. A long thin intro is a cost: note it as a doubt if the plan has one.

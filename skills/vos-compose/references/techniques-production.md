@@ -16,7 +16,7 @@ sends you here. Times are in seconds unless a line says cycles (one cycle is one
 
 ## Seams and transitions
 
-Human reference tracks change at 8-bar seams, mostly by whole parts entering or leaving: about 1 to 1.6 on/off
+Human library tracks change at 8-bar seams, mostly by whole parts entering or leaving: about 1 to 1.6 on/off
 switches per part over a cue, 3 to 4 sections a minute. Flagged pieces changed something every few bars (about 7
 sections a minute) with the same crash plus reverse cymbal at every seam. Let the entering or leaving part make the
 seam; add one device where it still reads as unmarked. `arrange` places a device once and loops after its last section.
@@ -143,7 +143,7 @@ master({ stutter: [15.5, 1 / 16, 4] })                 // bar 16, beat 3: one 16
 
 ## Groove and performance
 
-What the measurements of human reference tracks say, before any device:
+What the measurements of human library tracks say, before any device:
 
 - They are quantised: timing spread about 3 to 4 ms. Micro-timing was not the gap. A small fixed offset on one
   instrument is fine; it is not what makes a piece read as human, and random jitter is not needed.
@@ -355,7 +355,8 @@ beds (`vinyl_crackle`, `tape_hiss`, `room_tone`). Use `sat` on one bus when one 
 `comp` is the threshold in dB and switches the compressor on. Defaults: `ratio` 2, `compattack` 0.01,
 `comprelease` 0.15, `knee` 6, `makeup` 0, `compmix` 1. On a machine kit with the kick near full gain,
 `comp: -10, ratio: 2` took about 2 dB off the drum bus and `comp: -12, ratio: 2.5` about 3 dB (measured). To check
-yours, render the drums with and without the line and compare the loudness the render prints as "before master".
+yours, render the drums with and without the line and read the loudness the render prints as "before master"
+each time.
 
 ### Ducking, two ways
 
@@ -404,17 +405,24 @@ master({ monobass: 120 })
 
 ## Endings
 
-End with a button or a ringing last hit, never a fade. The render does not fade for you and it cuts at the length
-you ask for, so the last hit must ring out before it. A sample plays to its own end unless the part sets `clip` or
-`release`: below, the piano chord was still at -32 dB when a 36 s render cut it; with `clip(1)` and `release(1.2)`
-it is silent about 3.2 s after the hit (measured). `arrange` loops, so its sections must cover the render length.
+End the way human library tracks end: a fade of the music that keeps playing, a soft resolution, or a phrase that
+rings out. A big designed final hit only when the cue calls for one (a trailer, a reveal on the payoff). Designed
+endings were the tell a listener named twice: "the ending part of ai-made usually very deliberate, not as natural as
+human-made"; and of a piece taken for human-made for 46 s, "until I hear the ending part" (its last hit had a sub
+drop and a dub echo). Code for each ending: `engine-controls.md` section 3, "Endings".
+
+The render does not fade for you and it cuts at the length you ask for, so the music must end inside it. A sample
+plays to its own end unless the part sets `clip` or `release`: below, the piano chord was still at -32 dB when a 36 s
+render cut it; with `clip(1)` and `release(1.2)` it is silent about 3.2 s after the last chord (measured). `arrange`
+loops, so its sections must cover the render length: end the form in silence. A soft resolution: the band thins over
+the last bar and the keys land on the tonic and ring.
 
 ```js
 setcpm(120 / 4)
 const K = "RolandTR909"
 const body = stack(s("bd*4, ~ cp ~ cp, [~ hh]*4").bank(K), note("<a1 a1 f1 g1>").struct("x ~ ~ x ~ x ~ ~").s("sawtooth").lpf(500))
-const button = stack(s("bd, cr").bank(K).gain(0.7), note("[a1,a2]").s("sawtooth").lpf(600).decay(0.4).sustain(0),
-  note("[a3,c4,e4,a4]").s("felt_piano").room(0.3).roomsize(1))
-// 16 bars, one hit on the downbeat of bar 17 (32 s), two bars for it to ring: render 36 s
-$: arrange([16, body], [1, button.clip(1).release(1.2)], [1, silence])
+const thin = stack(s("bd ~ ~ ~, [~ hh]*2").bank(K).gain(0.6), note("a1 ~ ~ ~").s("sawtooth").lpf(400))
+const home = note("[a3,c4,e4,a4]").s("felt_piano").velocity(0.6).room(0.3).roomsize(1)
+// 15 bars of the groove, a thinner bar, the tonic on the keys alone, two bars for it to ring: render 36 s
+$: arrange([15, body], [1, thin], [1, home.clip(1).release(1.2)], [1, silence])
 ```

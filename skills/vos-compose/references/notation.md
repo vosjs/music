@@ -5,7 +5,7 @@ pattern language: short strings that describe one bar, and methods that shape th
 
 Learn the notation from this page, from `engine-controls.md`, from the worked examples, and from the engine's own
 source and tests under `packages/music/src/pattern/`. Do not read the source code of other pattern-music projects
-to learn it: several are under copyleft licences, and this engine is written without reference to them. Their
+to learn it: several are under copyleft licences, and this engine is written without reading them. Their
 public documentation is fine.
 
 Every statement on this page was run on this engine.
@@ -191,7 +191,17 @@ Each of these broke a real piece.
 11. **Fixed-pitch one-shots play out of key.** Tune them with `note` or `speed`, or leave them out.
 12. **A sound's name is not proof of the instrument.** Render a new sound alone at two pitches and read its level
     before relying on it.
-13. **The render does not fade the end.** End the music inside the length: a last hit that rings, or a hard stop.
+13. **The render does not fade the end.** End the music inside the length: a fade on the master fader, a phrase
+    that resolves and rings out, or (only when the cue calls for it) one hit. See `engine-controls.md`, "Endings".
+14. **A note on an unpitched sample transposes it from C2.** Drum hits, impacts and other one-shots play at their
+    recorded pitch with no note or with note `c2`; every semitone above or below retunes and re-speeds them.
+    `line()` always writes a note, so a drum cell written at `'c3'` plays an octave higher and half as long: the
+    909 kick rings about 200 ms with its body near 88 Hz at `c2`, and about 100 ms near 175 Hz at `c3`; the 909
+    closed hat shortens from 93 to 46 ms. Write drum and one-shot cells at `'c2'`. Several worked examples wrote
+    `'c3'` and were heard that way (their notes say which). Borrowing drum code, decide on purpose and say which in
+    the notes. A sine kick body (`s("sine").note("bb1")`) is pitched and is not affected.
+15. **`arrange()` loops after its last section.** End every part in silence (`[8, silence]`), or the first section
+    restarts under the ending.
 
 ## Checking what a piece does without rendering
 
