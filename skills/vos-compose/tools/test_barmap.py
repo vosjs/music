@@ -1,6 +1,6 @@
 """The bar map's formatting and its reading of form, from two small made-up tables (fixtures/).
 
-Needs nothing but Python: python3 -I skills/vos-compose/tools/test_barmap.py
+Needs nothing but Python: python3 -I <skill>/tools/test_barmap.py
 """
 import json
 import sys

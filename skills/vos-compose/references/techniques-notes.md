@@ -377,7 +377,7 @@ $: arrange([8, stack(drums, riff)], [8, stack(drums, riff, bass)], [8, stack(dru
 ## Reading the notes checker
 
 ```bash
-pnpm --filter @vosjs/music notes-check /abs/piece.js 55 --parts lead=hook,ignore=riser --chords "Am Am F F"
+npx vos-music notes-check /abs/piece.js 55 --parts lead=hook,ignore=riser --chords "Am Am F F"
 ```
 
 It lists the parts with the role it gave each (drums, bass, chords, lead, counter, arp), then one row per check. Label
