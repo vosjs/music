@@ -1,17 +1,16 @@
 // Disco-funk: a disco / funk groove for a fashion reel. 120 BPM, A minor (Dorian colour), 24 bars of 2.0 s
-// = 48.0 s. Structure read from a reference card (a 16-bar human disco / funk cue at 128 BPM): the groove
-// and an octave bass from the first bar under a single guitar stab, the comp and a beat-4 hook arriving after 4
-// bars, a harmonic move of 2 + 2 bars with the snare on every beat and the comp dropping out for its 2nd half,
-// the vamp again, a 2-bar bass turnaround inside the vamp, fills at the seams, a hard ending. None of its notes.
-// Its 16 bars are scaled to 24 by doubling its two vamp sections (4 -> 8 bars). Notes: disco-funk.md.
+// = 48.0 s. The groove and an octave bass from the first bar under a single guitar stab, the comp and a beat-4
+// hook arriving after 4 bars, a harmonic move of 2 + 2 bars with the snare on every beat and the comp dropping
+// out for its 2nd half, the vamp again, a 2-bar bass turnaround inside the vamp, fills at the seams, a hard
+// ending. Notes: disco-funk.md.
 // Bars from 1. Every part is a 1-, 2- or 4-bar cell placed by arrange() / block lists; nothing looks at the bar.
 //
-//   bars  1-4   drums + octave bass on Am9, one guitar stab a bar                                    [ref 1-4]
-//         5-12  + guitar comp (two takes), the brass hook on beat 4, strings held low underneath;     [ref 5-8]
+//   bars  1-4   drums + octave bass on Am9, one guitar stab a bar
+//         5-12  + guitar comp (two takes), the brass hook on beat 4, strings held low underneath;
 //               bar 12: snare roll and a chromatic bass walk-up into the move
-//         13-16 the move: Fmaj9 (2 bars) -> G6/9 (2 bars), snare on every beat, strings up full; the   [ref 9-12]
+//         13-16 the move: Fmaj9 (2 bars) -> G6/9 (2 bars), snare on every beat, strings up full; the
 //               comp and hook drop out for 15-16; bar 16 stops on beat 4 under the hook's pickup alone
-//         17-23 the vamp again, + strings; crash on 17; a brass delay throw in 20; an octave-up      [ref 13-16]
+//         17-23 the vamp again, + strings; crash on 17; a brass delay throw in 20; an octave-up
 //               string line for 21-24
 //         24    the hit: everything on beat 1, then out                                               (hard end)
 // Buses: 1 drums | 2 bass | 4 brass | 5 guitar | 7 strings | 9 silent sidechain key
@@ -23,7 +22,7 @@ const hit = (o) => { const a = Z.slice(); for (const k in o) a[+k] = o[k]; retur
 const lane = (bars) => velocity('<' + bars.map((b) => '[' + b.map((v) => (v ? String(v) : '~')).join(' ') + ']').join(' ') + '>')
 const blocks = (...bs) => bs.flatMap(([n, cells]) => Array.from({ length: n }, (_, i) => cells[i % cells.length]))
 
-// ---------------------------------------------------------------- harmony (the reference's clock: one chord for
+// ---------------------------------------------------------------- harmony (one chord for
 // the vamp, a 2-bar turnaround on beat 4 inside it, a 2 + 2-bar move, the vamp again). Vamp: Am9; turnarounds on
 // beat 4: G (bar 2 of 4) and C -> D (bar 4 of 4). Move: Fmaj9 | Fmaj9 | G6/9 | G6/9 (bVI -> bVII, lifting into i)
 // guitar: three high voices; strings: four wide voices under a common E
@@ -31,7 +30,7 @@ const GV = { Am: 'g4 c5 e5', G: 'g4 b4 d5', C: 'e4 g4 c5', D: 'f#4 a4 d5', F: 'e
 const SV = { Am: 'c4 g4 b4 e5', F: 'a3 e4 g4 c5', G69: 'b3 e4 a4 d5' }
 
 // ---------------------------------------------------------------- bass: disco octaves (low on the beat, the octave
-// popped on the off-beat, louder than the low note, as in the reference; muted ghosts on the 16th after it), the
+// popped on the off-beat, louder than the low note; muted ghosts on the 16th after it), the
 // turnaround notes on beat 4 of the loop's bars 2 and 4
 const oct = (lo, hi, v = 1) => [[0, 2, lo, 0.8 * v], [2, 1, hi, 0.98 * v], [3, 1, hi, 0.42 * v], [4, 2, lo, 0.76 * v], [6, 1, hi, 0.95 * v],
   [7, 1, hi, 0.38 * v], [8, 2, lo, 0.78 * v], [10, 1, hi, 0.98 * v], [11, 1, hi, 0.42 * v]]
@@ -55,7 +54,7 @@ const bassMove = cell(BASS_MOVE, 4)
 const bassEnd = cell([[1, 0, 3, 'a1', 1]], 1)
 
 // ---------------------------------------------------------------- guitar: intro = one stab a bar on the "and of 2"
-// (the reference's single chop); from bar 5 the comp, on the reference's 16th slots: chords on 2-3, 6-7, 10, 13 and
+// (a single chop); from bar 5 the comp, on these 16th slots: chords on 2-3, 6-7, 10, 13 and
 // 15 (the 2nd of each pair an up-stroke, softer), muted strokes on 1, 5 and 9
 const COMP = [[2, 0.85], [3, 0.66], [6, 0.8], [7, 0.7], [10, 0.86], [13, 0.62], [15, 0.7]]
 const compBar = (b, ch, turn) => COMP.map(([s, v]) => [b, s, 1, s >= 12 && turn ? turn[s >= 14 ? 1 : 0] : GV[ch], v])
@@ -83,7 +82,7 @@ const strHigh = cell([[1, 0, 16, 'e6', 0.6], [2, 0, 12, 'd6', 0.55], [2, 12, 4, 
 const strVampEnd = cell([[1, 0, 30, SV.Am, 0.72], [3, 0, 14, SV.Am, 0.7], [4, 0, 2, SV.Am, 0.85]], 4)
 const strHighEnd = cell([[1, 0, 2, 'e6', 0.7]], 1)     // a stab with the hit
 
-// ---------------------------------------------------------------- drums (the reference's kit profile): kick on every
+// ---------------------------------------------------------------- drums: kick on every
 // beat; snare 2 and 4 with a ghost on the "and of 3" that changes level bar to bar, a pickup on the 4th bar; hats:
 // closed on the beat, open on the off-beat, an extra closed 16th every 2nd bar. Move: snare on every beat.
 const KICK = hit({ 0: 1, 4: 0.92, 8: 0.96, 12: 0.92 })

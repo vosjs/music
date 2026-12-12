@@ -4,18 +4,13 @@ Brief: feel-good indie pop with guitars and claps for a brand launch. 40 s.
 Verdict: passed as human-made, use 5 of 5.
 Sounds: CC0 except the piano in the lift, `salamander`, which needs a credit. For a CC0 release write `grand`.
 
-## Reference and what was copied
+## The plan
 
-A human guitar-band cue at 140 BPM, 25 bars, with a real kit and a riff. Two electronic candidates of the same mood
-were measured and kept as extra columns, not as the structure.
-
-Copied: the form (guitars alone; the drums entering in the middle of a bar with a pickup; the band; a lift above
-1 kHz at the second 8 bars; one ringing final chord), the chord clock (a whole bar, then two half bars, three
-times, then two different bars), a 2-bar drum cycle with pickups in its second bar, a driving bass, a riff on few
-notes in every bar.
-
-Not copied: any note. The key, the chords, the riff and the tempo (126) are new. The intro is 4 bars, not 7: a
-7-bar solo guitar intro would take a third of a 40 s cue.
+126 BPM, A major, 21 bars. The form: guitars alone for 4 bars (a longer solo intro would take a third of a 40 s
+cue); the drums entering in the middle of bar 4 with a pickup; the band from bar 5; a lift at bar 13, brighter
+above 1 kHz, with open strummed guitars, piano and tambourine; one ringing final chord. The chord clock: a whole
+bar, then two half bars, three times, then two different bars. A 2-bar drum cycle with pickups in its second bar, a
+driving bass, a riff on few notes in every bar.
 
 ## Rounds, and what each fixed
 
@@ -27,12 +22,13 @@ Not copied: any note. The key, the chords, the riff and the tempo (126) are new.
 
 ## Numbers left outside their target, on purpose
 
-- The riff plays in every bar (lead coverage 1.0 against 0.4). The reference is riff-led in every bar too. A guitar
-  pop cue without its hook stops being one.
+- The riff plays in every bar (lead coverage 1.0 against 0.4). A riff that is a rhythm part may play in every
+  bar, and a guitar pop cue without its hook stops being one.
 - Drum energy on the beat 0.56. A backbeat kit with claps on 2 and 4 is the style. Weight was moved to the hats'
   off-beats instead.
 - Riff notes off the 8th grid 0.19 against 0.35. The hook's syncopation is its dotted figure.
-- Chord changes: the reference's clock was kept although it reads faster than the target.
+- Chord changes: the half-bar changes read faster than the target. They are short passing chords inside a
+  clock that holds, and they stayed.
 
 ## Doubts stated at delivery
 

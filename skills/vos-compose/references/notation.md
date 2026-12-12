@@ -195,9 +195,9 @@ Each of these broke a real piece.
     that resolves and rings out, or (only when the cue calls for it) one hit. See `engine-controls.md`, "Endings".
 14. **A note on an unpitched sample transposes it from C2.** Drum hits, impacts and other one-shots play at their
     recorded pitch with no note or with note `c2`; every semitone above or below retunes and re-speeds them.
-    `line()` always writes a note, so a drum cell written at `'c3'` plays an octave higher and half as long: the
-    909 kick rings about 200 ms with its body near 88 Hz at `c2`, and about 100 ms near 175 Hz at `c3`; the 909
-    closed hat shortens from 93 to 46 ms. Write drum and one-shot cells at `'c2'`. Several worked examples wrote
+    `line()` always writes a note, so a drum cell written at `'c3'` plays an octave higher and half as long:
+    measured on this engine, the 909 kick rings 207 ms with its body near 100 Hz with no note or at `c2`, and
+    103 ms near 180 Hz at `c3`. Write drum and one-shot cells at `'c2'`. Several worked examples wrote
     `'c3'` and were heard that way (their notes say which). Borrowing drum code, decide on purpose and say which in
     the notes. A sine kick body (`s("sine").note("bb1")`) is pitched and is not affected.
 15. **`arrange()` loops after its last section.** End every part in silence (`[8, silence]`), or the first section

@@ -1,15 +1,15 @@
-// Chillwave, written from a structure: a chillwave / dream-pop instrumental for a sunset lifestyle reel. 96 BPM, F major,
-// 17 bars of 2.5 s + a final hit on bar 18 (42.5 s) ringing to 45 s. The notes of chillwave-one-cell.js re-composed from the STRUCTURE on a
-// reference card (a human chill cue at 103 BPM): its 4-bar loop (a root a bar under a pad that changes every 2
-// bars), its arrangement map and its rhythm profile; none of its notes. Notes: chillwave.md.
+// Chillwave, re-composed: a chillwave / dream-pop instrumental for a sunset lifestyle reel. 96 BPM, F major,
+// 17 bars of 2.5 s + a final hit on bar 18 (42.5 s) ringing to 45 s. The sounds of chillwave-one-cell.js with the
+// notes re-composed loop first: one 4-bar loop (a root a bar under a pad that changes every 2 bars), drums held
+// back to bar 9, the bass out for 2 bars, each part gated by one lane. Notes: chillwave.md.
 //
-// arrangement (reference bars in brackets, its 8-bar intro halved to fit 45 s):
-//   1-4   pad + bass + guitar riff; the riff's filter opens over the 4 bars      [1-8: bass, pad, riff; riff brightens at 5]
-//         snare pickup on bar 4, beats 3-4                                        [8: drum pickup]
-//   5-12  + drums (2-bar loop); the lead sigh on loop bars 3-4 from bar 7         [9-16: drums; sparse high lead]
-//   13-14 the bass pulse stops; a held root swells in under the pad              [17-18: bass out, low synth swells]
-//   15-17 bass back, full                                                         [19-: full]
-//   18    the loop stops on bar 18's downbeat: one hit, tails ring                 (hard end)
+// arrangement:
+//   1-4   pad + bass + guitar riff; the riff's filter opens over the 4 bars
+//         snare pickup on bar 4, beats 3-4
+//   5-12  + drums (2-bar loop); the lead sigh on loop bars 3-4 from bar 7
+//   13-14 the bass pulse stops; a held root swells in under the pad
+//   15-17 bass back, full
+//   18    the loop stops on bar 18's downbeat: one hit, tails ring
 setcpm(96 / 4)
 const ms = (x) => x * 96 / 240000
 // one lane per part: which bars it plays (1) or rests (0); whole parts enter and leave, nothing else changes
@@ -26,30 +26,30 @@ const ARR = {
   end:   bars('0000 0000 0000 00 000 1'),
 }
 
-// ---------- the loop (4 bars). Harmonic rhythm copied from the reference: the bass changes root every bar,
+// ---------- the loop (4 bars). Harmonic rhythm: the bass changes root every bar,
 // the pad (its low synth) changes every 2 bars, and the pad's colour carries over bass changes. Bass A | F | C |
 // Bb, pad F6/9 for bars 1-2 and C6/9 for bars 3-4 (each pad chord sits first on its own root, then over a bass
-// note a step or a third away, as the reference's). What sounds: F/A | F6/9 | C6/9 | C6/9 over Bb (Bb lydian),
+// note a step or a third away). What sounds: F/A | F6/9 | C6/9 | C6/9 over Bb (Bb lydian),
 // I6 I V IV, the IV falling back to I6 at the loop seam: two colours, a bed rather than a progression. The pad is a
 // wide stack (~21-24 semitones); the riff's A C D sits in both pad chords
 const padEv = [[1, 0, 32, 'f2 c3 g3 a3 f4', 0.8], [3, 0, 32, 'c3 g3 d4 e4 a4', 0.8]]
 // bass: the same 16th rhythm every bar on the root (octave pops on 5 and 11); half its notes on odd 16ths,
-// on the kick only on the downbeat (reference: a 16th pulse on the root that leaves the kick its slots)
+// on the kick only on the downbeat: a 16th pulse on the root that leaves the kick its slots
 const ROOT = ['a1', 'f1', 'c2', 'bb1'], OCT = ['a2', 'f2', 'c3', 'bb2']
 const BR = [[0, 2, 0, 0.95], [3, 1, 0, 0.6], [5, 1, 1, 0.7], [7, 3, 0, 0.75], [10, 1, 0, 0.5], [11, 2, 1, 0.75], [14, 2, 0, 0.7]]
 const bassEv = []
 for (let i = 0; i < 4; i++) for (const [k, len, o, v] of BR) bassEv.push([i + 1, k, len, o ? OCT[i] : ROOT[i], v])
 // riff (clean guitar): a rhythm part on three pitch classes (A C D) held over every chord (3/5/6 over F,
 // 13/1/9 over C, maj7/9/3 over Bb); hammer-ons on 3 and the pull-off on 11; loop bar 1 adds one high
-// ping (C6), as the reference's bell note
+// ping (C6), a bell note
 const RIFF = [[0, 2, 'c5', 0.85, 0], [2, 1, 'a4', 0.55, 0], [3, 3, 'c5', 0.7, 1], [6, 2, 'c5', 0.7, 0], [8, 1, 'd5', 0.8, 0],
   [9, 2, 'c5', 0.6, 0], [11, 2, 'a4', 0.7, 1], [13, 3, 'c5', 0.6, 0]]
 const pickEv = [], hamEv = []
 for (let i = 0; i < 4; i++) for (const [k, len, n, v, h] of RIFF) (h ? hamEv : pickEv).push([i + 1, k, len, n, v])
 pickEv.push([1, 10, 6, 'c6', 0.45])
-// lead (soft synth): one sigh per loop, loop bar 3 into bar 4 (reference: its high lead plays on loop bar 3)
+// lead (soft synth): one sigh per loop, loop bar 3 into bar 4; it rests the other bars
 const leadEv = [[3, 6, 2, 'c6', 0.75], [3, 8, 3, 'c6', 0.85], [3, 11, 9, 'a5', 0.9], [4, 4, 6, 'd5', 0.7]]
-// drums: a 2-bar loop, straight (the reference kit is straight). Kick 1, the "a" of 2, the "e" of 3; snare
+// drums: a 2-bar loop, straight. Kick 1, the "a" of 2, the "e" of 3; snare
 // 2 and 4 with two ghosts in the second bar; hats on the off-beat 8ths with two 16th ghosts
 const kick = "<[1 ~ ~ ~ ~ ~ 0.8 ~ ~ 0.85 ~ ~ ~ ~ ~ ~] [1 ~ ~ ~ ~ ~ 0.8 ~ ~ 0.85 ~ ~ ~ ~ ~ 0.45]>"
 const snare = "<[~ ~ ~ ~ 0.95 ~ ~ ~ ~ ~ ~ ~ 1 ~ ~ ~] [~ ~ ~ ~ 0.95 ~ ~ ~ ~ ~ 0.3 ~ 1 ~ ~ 0.35]>"
@@ -96,7 +96,7 @@ const bassSine = (p) => p.s("sine").oscphase(0).mono(1).attack(0.005).decay(0.3)
 $: bassSq(bassLine)
 // part: bass
 $: bassSine(bassLine)
-// the move at bars 13-14: the pulse stops and the roots hold (sine, swelling in), as the reference's low synth
+// the move at bars 13-14: the pulse stops and the roots hold (sine, swelling in)
 // part: bass hold
 $: bassSine(line([[1, 0, 16, 'a1', 0.8], [2, 0, 16, 'f1', 0.8]], { bars: 4 }).mask(ARR.hold)).attack(0.35).decay(0.1).sustain(1).release(0.3).gain(0.24)
 

@@ -2,7 +2,7 @@
 
 Brief: an emotional piano and strings build for a brand story. Hopeful, swelling. 50 s, 70 to 95 BPM.
 Verdict: passed as human-made, use 5 of 5. CC0 sounds only.
-Method: through-written in sections, before the reference-led method.
+Method: through-written in sections, before the loop-first method.
 
 ## What is in it
 

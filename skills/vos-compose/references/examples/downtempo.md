@@ -4,7 +4,7 @@ Brief: downtempo electronica for a product walkthrough. 45 s, D dorian, 92 BPM.
 Verdict: passed as human-made, use 5 of 5.
 Sounds: CC0 except `rhodes`, which needs a credit. For a CC0 release use `felt_piano`, `vibraphone` or a designed
 electric piano.
-Method: through-written in sections, before the reference-led method.
+Method: through-written in sections, before the loop-first method.
 
 ## What is in it
 

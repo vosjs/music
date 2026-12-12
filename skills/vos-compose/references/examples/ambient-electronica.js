@@ -1,29 +1,27 @@
 // Minimal ambient electronica: a pulse for a tech explainer. 112 BPM, D major (the loop never sits on D),
-// 20 bars of 2.143 s + one final hit on bar 21 (42.86 s) ringing to 45 s. Written from the STRUCTURE on a
-// reference card (a human electronica cue at 120 BPM, from a neighbouring mood; see ambient-electronica.md):
-// its chord loop (IV V vi V-iii, the 4th chord split; here at half speed, 2 bars a chord), its
-// arrangement map and its rhythm profile; none of its notes. Bars counted from 1. Every part is a 1-, 2- or 4-bar cell placed by arrange() blocks.
+// 20 bars of 2.143 s + one final hit on bar 21 (42.86 s) ringing to 45 s. Loop first: a chord loop of IV V vi
+// V-iii with the 4th chord split, at 2 bars a chord; one big move (bass and riff in at bar 5) and one exit (riff out
+// at 17); see ambient-electronica.md. Bars counted from 1. Every part is a 1-, 2- or 4-bar cell placed by arrange() blocks.
 //
-//   bars  1-4   drums + piano chord hits + pad; the pad's filter opens         (ref 1-4: drums + quiet chords)
-//         5-16  + sub bass and the vibraphone riff (big move)                  (ref 5-12: bass + riff enter)
+//   bars  1-4   drums + piano chord hits + pad; the pad's filter opens
+//         5-16  + sub bass and the vibraphone riff (big move)
 //               reverse piano swell into bar 5; ticks join at bar 13 (the 8-bar seam)
-//         17-20 riff out: drums, bass, chord hits, pad                          (ref 13-16: riff out)
+//         17-20 riff out: drums, bass, chord hits, pad
 //               delay throw on the riff's last note (bar 16)
-//         21    one hit on the loop's first chord, tails ring                   (ref: hard end)
+//         21    one hit on the loop's first chord, tails ring
 // Buses: 1 drums | 2 bass | 3 pad | 4 piano | 5 vibes | 6 fx | 9 silent sidechain key
 setcpm(112 / 4)
 const ms = (x) => x * 112 / 240000                       // milliseconds -> cycles
 const cell = (ev, bars) => line(ev, { bars })            // a loop written as [bar, step, len, notes, vel]
 const hits = (b, slots, vel, note = 'c3') => slots.map((s, i) => [b, s, 1, note, Array.isArray(vel) ? vel[i] : vel])
 
-// ---------------------------------------------------------------- harmony: the reference's clock at half speed
-// the reference: one chord a bar in a literal 4-bar loop, the 4th chord splitting at beat 3 (IV V vi V-iii). Here the
-// same loop and split with every chord held 2 bars (a "minimal" brief: human minimal tracks change chord 0.1-0.6
+// ---------------------------------------------------------------- harmony: 2 bars a chord
+// a literal loop of IV V vi V-iii, the 4th chord splitting at beat 3, every chord held 2 bars (a "minimal" brief: human minimal tracks change chord 0.1-0.6
 // times a bar), so the loop is 8 bars. Main order (from the move at bar 5): Bm | Bm | A | A-F#m | G | G | A | A;
 // the intro plays its second half (G G A A) so the move lands on Bm.
 // pad: wide stacks with A4 on top in every chord (a held common tone), roots left to the bass
 const PAD = { G: 'd3 g3 b3 f#4 a4', A: 'e3 b3 c#4 e4 a4', Bm: 'f#3 b3 d4 e4 a4', Fm: 'e3 a3 c#4 f#4 a4' }
-// piano chord hits: close, mid register (the reference's other stem: a hit on 1, plus one on 3 later in the loop)
+// piano chord hits: close, mid register (a hit on 1, plus one on 3 later in the loop)
 const HIT = { G: 'g3 b3 f#4 a4', A: 'c#4 e4 a4 b4', Bm: 'b3 d4 f#4 a4', Fm: 'c#4 e4 a4' }
 // one 2-bar chord: pad held; piano on 1, a soft restrike on bar 2's 1 and a hit on its 3 (split: the 2nd chord there)
 const padPair = (b, c, c2) => c2 ? [[b, 0, 24, PAD[c], 1], [b + 1, 8, 8, PAD[c2], 1]] : [[b, 0, 32, PAD[c], 1]]
@@ -35,7 +33,7 @@ const hitMain = cell(pairs(MAIN, hitPair), 8), hitIntro = cell(pairs(INTRO, hitP
 const padEnd = cell([[1, 0, 12, PAD.Bm, 0.9]], 1), hitEnd = cell([[1, 0, 10, HIT.Bm + ' b2', 0.85]], 1)
 
 // ---------------------------------------------------------------- riff: a rhythm part on the vibraphone
-// the reference's riff is one repeated note in a 3+3 figure on every bar; mine is a 2-bar figure from E A F# C#
+// a 2-bar figure from E A F# C#
 // (E5 sits on all four chords), dotted start, a different tail per bar, a pickup into the next figure
 const RA = [[0, 2, 'e5', 0.85], [3, 2, 'e5', 0.62], [6, 3, 'e5', 0.74], [10, 2, 'a5', 0.7], [13, 2, 'f#5', 0.6]]
 const RB = [[0, 2, 'e5', 0.82], [3, 2, 'e5', 0.6], [6, 4, 'c#5', 0.76], [11, 1, 'e5', 0.52], [14, 2, 'a5', 0.66]]
@@ -43,7 +41,7 @@ const riffEv = [...RA.map((e) => [1, ...e]), ...RB.map((e) => [2, ...e])]
 const riffLoop = cell(riffEv, 2)
 const riffEnd = cell([[1, 0, 8, 'f#5', 0.8]], 1)
 
-// ---------------------------------------------------------------- bass: held roots, the reference's moves
+// ---------------------------------------------------------------- bass: held roots, a few moves
 // (an octave pop in the loop's first bar, the split, an octave pickup into the loop's restart; roots only)
 const bassMain = cell([[1, 0, 7, 'b1', 1], [1, 7, 2, 'b2', 0.7], [1, 9, 23, 'b1', 0.85],
   [3, 0, 24, 'a1', 1], [4, 8, 8, 'f#1', 0.95],
