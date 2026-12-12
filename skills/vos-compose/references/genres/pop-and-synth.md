@@ -5,7 +5,7 @@ A piece here reads as made by a person when the hook repeats exactly over a groo
 
 ## At a glance
 
-Bars for 30 / 45 / 60 s name the bar whose downbeat is the final hit, with about 2 to 3 s left for it to ring.
+Bars for 30 / 45 / 60 s are the whole bars that fit the length. The ending happens inside them: see "Endings" below.
 
 | Genre | Tempo | Bar; bars for 30 / 45 / 60 s | Swing | Kit | Bass | Harmony | Hook |
 |---|---|---|---|---|---|---|---|
@@ -20,7 +20,7 @@ Bars for 30 / 45 / 60 s name the bar whose downbeat is the final hit, with about
 - Feel-good indie pop is a played kit (`kit_kick`, `kit_snare`, `kit_hat`, `kit_tom`, `kit_crash`), as a 4-bar cycle: three bars with the kick on the 1st, 9th and 11th 16ths, one bar with the kick on the 1st, 7th, 9th and 15th and a snare pickup. Hats are 8ths leaning on the "and"s. `realclaps` double the backbeat 9 ms behind. The drums come in on beat 3 of the bar before the full band, with a pickup.
 - Synth-funk: kick on 1, on the "a" of 2 and on 3, with a pickup every second bar. Snare and clap on 2 and 4, the clap 6 ms behind the snare. 16th hats on a four-level accent map, lightly swung.
 - Chillwave: a 2-bar loop. Kick on 1, on the 7th and on the 10th 16th. Hats on the off-beat 8ths with two soft 16ths.
-- The snare is not backbeat alone. Add one or two ghosts in the second bar of a pair, 10 dB down, in a different place each time and never three in a row. In human reference tracks about one snare hit in five is off the backbeat.
+- The snare is not backbeat alone. Add one or two ghosts in the second bar of a pair, 10 dB down, in a different place each time and never three in a row. In human library tracks about one snare hit in five is off the backbeat.
 - If you swing, swing the kit together. Swing on the hats alone was named by the listener as the thing that made a piece sound machine-made.
 - A fill belongs to a seam. Use one per seam and a different one each time: a rising snare run, three toms, a pickup.
 
@@ -36,7 +36,7 @@ $: velocity("[~ ~ .6 .22 ~ ~ .55 ~ ~ ~ .6 .22 ~ ~ .5 ~]").s("hh").bank("LinnDrum
 
 ## Bass
 
-- The bass has its own rhythm. It starts a note with the kick on the downbeat and almost nowhere else: in human reference tracks about one kick in five starts a bass note, in our chillwave and synth-funk pieces that were marked machine-made it was three or four in five.
+- The bass has its own rhythm. It starts a note with the kick on the downbeat and almost nowhere else: in human library tracks about one kick in five starts a bass note, in our chillwave and synth-funk pieces that were marked machine-made it was three or four in five.
 - Synth-funk: root on 1, a soft ghost, an octave pop on the 7th 16th, the minor 3rd on beat 3, and a chromatic step into the next chord on the last 16th. The second pass changes the tail, nothing else. Play it mono.
 - Chillwave: the same 16th figure on the root in every bar (octave pops on the 6th and 12th 16ths), while the root changes each bar under a pad that changes every two.
 - Feel-good indie pop: `bass_finger` roots and octaves on 3 + 3 + 2, leaving the kick's off-beat slots empty, one chord change pushed a 16th, one leading tone back into the loop. It may slide in at its entrance with `bend(ramp(-12, 0, 'exp', 0.14))`.
@@ -77,7 +77,8 @@ $: take(0.8, 0.0047, -5).gain(0.32)                                   // the sec
 ## Hook or riff
 
 - All four genres want a hook. Write it as a 1- or 2-bar cell with few pitches and repeated notes, repeat it exactly, and change its ending at a seam.
-- A riff that is a rhythm part may play in every bar (the guitar riff of indie pop, the three-note riff of chillwave). A lead may not: in human reference tracks a lead plays in under half the bars, uses about 4 pitches and repeats a quarter of its notes.
+- A riff that is a rhythm part may play in every bar (the guitar riff of indie pop, the three-note riff of chillwave). A lead may not: in human library tracks a lead plays in under half the bars, uses about 4 pitches and repeats a quarter of its notes. A riff may use a few more pitch classes than that, with double stops and an octave answer; what makes it a riff is that it repeats.
+- One or two rhythmic ideas carry a piece; a third only from played instruments. Feel-good indie pop carries three on recorded guitars, bass and a kit. On synths, two: the synth pieces that passed had 6.5 to 8.2 pitched 16th slots a bar over riff, comp, bass and pad together, the ones that failed 10.4 and 10.8 from three busy figures. Do not fill slots to reach a number.
 - Feel-good indie pop: a 2-bar call played three times, then the call with a new ending, as an 8-bar loop that never stops. Play it as a guitar: picked notes on `guitar_jazz`, hammer-ons on `guitar_hammer`, a slide into a target with `bend`, dead notes on `guitar_mute`.
 - Synth-funk: the lead enters in the second section as a call and an answer, both starting the same way. Keep it when you revise: the version that lost its hook lost two points.
 - Chillwave: the riff's three pitch classes belong to both pad chords. The lead is one phrase in the last two bars of each 4-bar loop.
@@ -95,7 +96,7 @@ $: by('h').s("guitar_hammer").release(0.08).gain(0.9).orbit(4)                  
 
 ## Sound: patches that worked
 
-- Pad (chillwave): one oscillator pair per voice, a `sawtooth` with `subosc(0.9)` on one side and a `pulse` with slow width modulation on the other, both through `ftype("ota")` with `lpkey(0.5)` and `chorustype("juno1")`. No extra drift.
+- Pad (chillwave, electro-pop): the `jpsaw` bed through `ftype("ota")` with `lpkey`, a slowly moving cutoff and `chorustype("juno1")` (`patches.md` 3.1), each chord held across its bars, rootless and wide, 2 to 3 dB under the drums. The chillwave Juno pad that came before it (a `sawtooth` with `subosc(0.9)` on one side, a PWM `pulse` on the other) lifted one piece from 2 to 3 and that piece was still marked AI-made; both failed chill house pieces used it as their bed. It is not recommended.
 - Bass (chillwave): a `square` through `ftype("ladder")` near 950 Hz with `res(0.22)`, `drive(0.15)`, `oscphase(0)` and `mono`, over a sine.
 - Lead (chillwave): a narrow `pulse` with slow width modulation through `ftype("ladder")`, a `triangle` body, `vcodrift(1.5)`, late vibrato and `chorustype("juno2")`.
 - Bass (synth-funk): the block under Bass. Stabs: a `sawtooth` on the left and a `pulse` 7 cents up on the right through `ftype("svf")` with a fast envelope scaled by velocity. Lead: two saws 6 cents apart through a driven `ftype("ladder")`, mono, no glide.
@@ -105,11 +106,11 @@ $: by('h').s("guitar_hammer").release(0.08).gain(0.9).orbit(4)                  
 
 ```js
 setcpm(96 / 4)
-const pad = note("[f2,c3,g3,a3,f4] [c3,g3,d4,e4,a4]").slow(4)                        // two chords, 2 bars each, two octaves wide
-const juno = (p) => p.attack(0.25).decay(1.2).sustain(0.75).release(1).ftype("ota").lpf(1300).res(0.2)
-  .lpenv(0.7).lpattack(0.5).lpdecay(1.2).lpsustain(0.4).lpkey(0.5).hpf(90).chorus(1).chorustype("juno1").orbit(3)
-$: juno(pad.s("sawtooth").subosc(0.9)).pan(0.25).gain(0.18)
-$: juno(pad.s("pulse").pw(0.4).pwm(0.25).pwmrate(0.37)).pan(0.75).gain(0.14)
+const pad = note("[c3,g3,a3,f4] [g3,d4,e4,a4]").slow(4)                              // two chords, 2 bars each, rootless and wide
+$: pad.s("jpsaw").detune(0.25).ssmix(0.35).spread(1).attack(0.5).decay(1.8).sustain(0.7).release(1.2)
+  .ftype("ota").lpf(sine.rangex(900, 1600).slow(8).cont()).res(0.1).lpkey(0.4).hpf(240)
+  .chorus(0.6).chorustype("juno1").gain(0.24).orbit(3)                              // the bed, held across its bars
+$: note("[f1 c2]").slow(4).s("sine").oscphase(0).attack(0.01).release(0.3).clip(1).gain(0.3).orbit(2)   // the roots under it
 const sigh = note("~ ~ [~@6 c6@2 c6@3 a5@5] [~@4 d5@6 ~@6]").slow(4)                 // the lead: once per 4-bar loop
 $: stack(sigh.s("pulse").pw(0.36).pwm(0.12).pwmrate(0.6).vcodrift(1.5).ftype("ladder").lpf(1700).res(0.15).lpkey(0.5).gain(0.17),
   sigh.s("triangle").vcodrift(1.5).gain(0.33)).attack(0.02).decay(0.4).sustain(0.8).release(0.25).glide(0.05)
@@ -131,41 +132,81 @@ $: lead(hook.s("sawtooth")).mono(1).gain(0.28)
 $: lead(hook.s("sawtooth").add(note(0.06))).mono(2).gain(0.17)                 // its own mono group: both layers are saws
 ```
 
-## Form for a 30 to 60 s cue
+## Form: ranges and shapes
 
-One loop of every part, written and finished before the form. The cue is that loop with whole parts switched on and off at 4- and 8-bar seams, one or two big moves, and a hit at the end.
+There is no form template on this page. A piece that followed one genre form bar for bar was called "it sucks",
+and its next version "clearly AI made". Write one loop of every part and finish it first; then choose the form from
+the use of the video (its length, the second where it has to open up, whether a voice speaks) and vary it. The
+shapes below are ones human tracks use, not a plan to fill in.
+
+Ranges measured on 12 human upbeat library tracks, the middle 80 % of them. Levels and patterns are read from
+separated stems, so read them as rough.
+
+| measure | human range | what it means for a cue |
+|---|---|---|
+| 4-bar block level range | 2.8 to 15 dB (median 5) | the lift has to be heard: a whole layer or two arriving together |
+| fewest stems sounding in a bar | 0 to 2 (median 1) | an intro or a break where the drums or the bass are out |
+| bar the drums enter | 1 to 10 (median 4.5) | a thin start of 2 to 8 bars is common |
+| bar the bass enters | 1 to 9 (median 4.5) | often with the drums, as the first move |
+| composite 16th slots | 9 to 15 (median 12) | from parts with their own cells, never by filling |
+| kicks that start a bass note | 0.01 to 0.40 (median 0.10) | together on the downbeat, apart elsewhere |
+| snare off the backbeat | 0.05 to 0.25 (median 0.14) | |
+| hat 16th swing | -1 to 8 ms (median 3) | nearly straight; a swung piece swings the kit together |
+| harmony | about 1.5 to 2.5 bars a chord; 3 to 7 distinct chords | read from audio: short turnarounds read as changes |
+| a lead | in under half the bars | the riff may play in every bar, the lead may not |
+| endings | 7 fade, 3 hard, 2 ring out of 12 | see "Endings" |
+
+Shapes human cues take, for about 18 to 21 bars (40 to 45 s); scale by whole bars:
 
 ```text
-feel-good indie pop, 126 BPM, 21 bars = 40 s
-bars  1-4   the guitars alone: the riff over muted 8ths, their bus opening a low-pass;
-            on beat 3 of bar 4 the drums come in with a pickup and the bass slides in
-      5-12  the band: kit, claps, bass, riff; crash on 5; a tom fill on beat 4 of bar 12
-     13-20  the lift: open strums in two takes, piano, tambourine; the same chords and the same riff
-     21     one hit on the tonic, ringing out
+band first, the lift on the same chords   1-4   the guitars alone, their bus opening a low-pass; the drums
+                                                 come in on beat 3 of bar 4 with a pickup, the bass slides in
+                                          5-12  the band: kit, claps, bass, riff; a tom fill into 13
+                                         13-18  the lift: open strums in two takes, piano, tambourine;
+                                                 the same chords, the same riff
+                                         19-21  the riff's new ending, the band playing on as it fades
 
-chillwave, 96 BPM, 18 bars = 45 s
-bars  1-4   pad, bass and riff; the riff's filter opens; a rising snare pickup ends bar 4
-      5-12  drums; from bar 7 the lead's phrase in the last two bars of each loop
-     13-14  the bass figure stops and a held root swells in under the pad
-     15-17  the bass returns, everything plays
-     18     the loop stops on the downbeat: one hit, tails ring
+drums held back                           1-8   pad, bass and riff; the riff's filter opens; a snare pickup
+                                          9-14  the drums arrive; the lead's phrase in the last 2 bars of each 4
+                                         15-16  the bass figure stops, a held root swells under the pad
+                                         17-18  the bass back, everything plays, fading over the last 2 bars
+
+groove from bar 1, one 2-bar lift         1-2   drums and the turnaround stabs
+                                          3-6   groove and stabs, then the hook as call and answer
+                                          7-8   the lift: two held chords, the kick out, a snare run
+                                          9-16  the hook again with one saved layer
+                                         17     the hook's last phrase rings out on the tonic
+
+payoff on a second                        1-n   the riff and the pad, thin, until the payoff bar
+                                          n     drums, bass and the lift arrive together on its bar line
+                                          n-end the full band to the end, fading
 ```
 
-- Synth-funk at 112 BPM in 17 bars: 2 bars of drums and the turnaround stabs, 4 of groove and stabs, 4 with the hook, a 2-bar lift (two held chords, kick out, a snare run, one empty beat), 4 with the hook and one saved layer, the hit.
-- Electro-pop follows the indie pop map with machines: the riff and pad alone, the beat, the lift on the same chords.
-- For 60 s repeat the full section with one part added. For 30 s keep 2 bars of intro, 8 of the band, 4 of the lift and the hit.
-- Use two to four small one-off events in a cue (a slide, a delay throw, a pickup, a `swell`), each a different device.
+- For 60 s repeat the full section with one part added. For 30 s keep a short thin start, one section of the band
+  and the lift.
+- Use two to four small one-off events in a cue (a slide, a delay throw, a pickup, a `swell`), each a different
+  device.
+
+### Endings
+
+End the way human tracks end: the music fading while it keeps playing, a soft resolution, or a phrase that rings
+out. Of 60 human library tracks measured, 29 fade, 15 ring out and 16 end hard. The listener heard designed
+endings as the tell: "the ending part of ai-made usually very deliberate, not as natural as human-made", and of a
+piece that had passed for 46 s and then ended on a hit with a sub drop and a dub echo, "I almost think C is human
+made until I hear the ending part." A big final hit belongs only to a cue that calls for one, such as a reveal on
+the last bar. The render does not fade for you: write the fade on the master fader (`engine-controls.md`,
+"Endings").
 
 ```js
 setcpm(96 / 4)
 const bars = (s) => '<' + s.replace(/\s/g, '').split('').join(' ') + '>'       // one character per bar: 1 plays, 0 rests
-const pad = note("[f2,c3,g3,a3,f4] [c3,g3,d4,e4,a4]").slow(4).s("sawtooth").lpf(1300).attack(0.25).release(1).gain(0.2)
+const pad = note("[c3,g3,a3,f4] [g3,d4,e4,a4]").slow(4).s("sawtooth").lpf(1300).attack(0.25).release(1).gain(0.2)
 const bass = note("<a1 f1 c2 bb1>").struct("x@2 ~ x ~ x ~ x@3 x x@2 ~ x@2").s("square").lpf(900).gain(0.25)
 const kit = stack(velocity("1 ~ ~ ~ ~ ~ .8 ~ ~ .85 ~ ~ ~ ~ ~ ~").s("bd"), s("~ sd ~ sd")).bank("LinnDrum").gain(0.6)
-$: pad.mask(bars('1111 1111 1111 11 111 0 0'))
-$: bass.mask(bars('1111 1111 1111 00 111 0 0'))                                 // out for bars 13-14: the one move
-$: kit.mask(bars('0000 1111 1111 11 111 0 0'))
-$: stack(s("bd").bank("LinnDrum").gain(0.6), note("f1").s("square").lpf(900).clip(0.5).gain(0.25)).mask(bars('0000 0000 0000 00 000 1 0'))   // bar 18: the hit
+$: pad.mask(bars('1111 1111 1111 11 1111'))
+$: bass.mask(bars('1111 1111 1111 00 1111'))                                    // out for bars 13-14: the one move
+$: kit.mask(bars('0000 0000 1111 11 1111'))                                     // the drums held back to bar 9
+master({ gain: arrange([16, "1"], [2, saw.range(1, 0).slow(2)], [8, "0"]) })    // bars 17-18: the loop fades
 ```
 
 ## What the blind tests said
@@ -175,7 +216,7 @@ One listener judged each piece without knowing its origin; "passed" means it was
 - Indie electro-pop: rated usable (5 of 5) and marked machine-made, "like music in video games". A recorded hi-hat was heard as not belonging to the genre. Of the versions, the clear one was the one the listener would use.
 - Feel-good indie pop: passed. It had a guitar riff in every bar, a played kit entering in the middle of a bar, claps, finger bass, and piano in the lift.
 - Synth-funk: the version with the designed mono bass and lead, the two-oscillator stabs and a hook was rated 4 of 5 for sounding human ("rhythm is better, not perfect but I would use"). A later version dropped the hook and filled the groove with off-beat chops, answering stabs in every bar and swing on every part. It fell to 2 of 5: "chaotic, messy, not a smooth music".
-- Chillwave: marked machine-made, and the listener named the rhythm. Every part followed the same 2-bar cell, the hats alone were swung, and the bass played on every kick. The chorused pad helped the sound. Written again on the structure of a human track it rose from 3 to 4 of 5.
+- Chillwave: marked machine-made, and the listener named the rhythm. Every part followed the same 2-bar cell, the hats alone were swung, and the bass played on every kick. The chorused pad helped the sound. Written again with the drums held back to bar 9, the bass out for 2 bars while a low synth swells, and each part a 4-bar loop gated by one lane, it rose from 3 to 4 of 5, and the human track beside it was still picked. Chillwave and synth-funk have not passed: treat a new piece there as an experiment.
 
 ## Typical mistakes
 
@@ -192,6 +233,9 @@ Read these as limits, not as a list of things to add: a model told what good mus
 - A guitar line with no slides, hammer-ons or dead notes. Fix: write the articulations, and double the rhythm guitar in two takes.
 - A recorded hi-hat or kit in electro-pop. Fix: machines.
 - Bare oscillators as pad, bass and lead. Fix: the designed patches.
+- A `pluck:*` string model on the hook. Fix: a recorded guitar, a designed VA pluck (`patches.md` 3.5), or render the model beside one of those and give a reason.
+- Every part on from the first bar to the last. Fix: rest whole parts for bars at a time.
+- A final hit or a hard stop where nothing called for one. Fix: let the loop fade, or the last phrase ring out.
 - A pad as loud as the drums. Fix: 2 to 3 dB under them.
 - A rewrite of a piece that works. Fix: change the measured fault and leave the rest.
 - The same crash and reverse cymbal at every seam. Fix: a different device at each seam, each used once.

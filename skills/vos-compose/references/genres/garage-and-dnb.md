@@ -5,13 +5,13 @@ A piece here reads as made by a person when the drums shuffle as one kit around 
 
 ## At a glance
 
-Bars for 30 / 45 / 60 s name the bar whose downbeat is the final hit, with about 2 to 3 s left for it to ring.
+Bars for 30 / 45 / 60 s are the whole bars that fit the length. The ending happens inside them: see "Endings" below.
 
 | Genre | Tempo | Bar; bars for 30 / 45 / 60 s | Swing | Kit | Bass | Harmony | Hook |
 |---|---|---|---|---|---|---|---|
 | Future garage | 130 to 138 | 1.78 s at 135; 16 / 25 / 33 | hats, rims, ghost snares and the hook, `swingBy(0.2, 8)` to `swingBy(0.28, 8)`; kick and backbeat straight | `.bank("RolandTR909")` kick in layers, snare plus clap, rim from `.bank("RolandTR808")` | sine sub on the roots, struck with the kick; the next root arrives an 8th early with a scoop | 4 chords, 1 bar each, three of four voices held through the loop | yes: a chopped voice cell of 2 to 4 notes, mostly rest |
 | UK garage (2-step) | 128 to 134 | 1.82 s at 132; 16 / 24 / 32 | everything except the kick and the backbeat, `swingBy(0.28, 8)` to `swingBy(0.36, 8)` | `.bank("RolandTR909")` kick tuned up with `speed(1.12)`, three clap layers, hats from `.bank("vosclean")`, two rims | organ bass over a sine sub, octave pops on the swung 16ths, glides | 2 to 4 chords as short swung stabs; a one-chord vamp works only under a strong riff | yes, and the cue depends on it: a 2-bar riff with a call and an answer |
-| Liquid drum and bass | 170 to 176 | 1.38 s at 174; 21 / 32 / 42 | none; the feel comes from ghost snares and a break layer | `.bank("RolandTR909")` kick in layers, snare plus clap plus a noise body, `breaks165` under it, ride later | sine sub plus a filtered saw an octave up; 3 + 3 + 2 eighths, or a held root struck again on the "and" of 3 | 1 chord a bar, a 4-bar phrase played twice, the second ending on a major V | optional: the keys carry the tune; a pluck phrase from the second drop on |
+| Liquid drum and bass | 170 to 176 | 1.38 s at 174; 21 / 32 / 42 | none; the feel comes from ghost snares and a break layer | `.bank("RolandTR909")` kick in layers, snare plus clap plus a noise body, `breaks165` under it, ride later | sine sub plus a filtered saw an octave up; 3 + 3 + 2 eighths, or a held root struck again on the "and" of 3 | 1 chord a bar, a 4-bar phrase played twice, the second ending on a major V | optional: the keys carry the tune; a designed pluck phrase from the second drop on |
 
 ## Drums
 
@@ -76,9 +76,10 @@ $: note("<db2 eb2 c2 f1 db2 eb2 c2 c2>").s("sine").clip(0.96).gain(0.5).orbit(2)
 ## Hook or riff
 
 - Future garage: a chopped voice. A cell of 2 to 4 notes on the swung 16ths, a 2-bar phrase in which the second bar answers the first, one scoop per phrase, a quiet echo three 16ths later on the far side. Most of each bar is rest. A continuous synth lead does not belong here.
-- UK garage: write the riff before the chords. A 2-bar call and answer on a pluck, 3 or 4 pitch classes, the same opening every time. It enters in the second section, its ending changes in the last one, and it reaches its highest note once.
-- Liquid drum and bass: the keys are the tune. A pluck phrase may enter at the second drop as a call and an answer over the 8-bar loop; a counter-line shares the keys' rhythm and contour.
+- UK garage: write the riff before the chords. A 2-bar call and answer on a designed VA pluck (`patches.md` 3.5, and the block under Sound), a ladder stab or a recorded mallet: few pitch classes, repeated notes allowed, mostly the same slots, the same opening every time; double stops and an octave answer are fine. It enters in the second section, its ending changes in the last one, and it reaches its highest note once. A `pluck:*` string model only with one of those rendered beside it: a hook on `pluck:nylon` was heard as "the synths part sounds too ai".
+- Liquid drum and bass: the keys are the tune. A designed pluck phrase may enter at the second drop as a call and an answer over the 8-bar loop; a counter-line shares the keys' rhythm and contour.
 - The hook repeats exactly for 8 bars. Change its last one or two notes at a seam, not in every bar.
+- One or two rhythmic ideas carry a piece; a third only from played instruments. Here the kit is busy, so keep the pitched parts to the riff and the bass, with the chords as short stabs or a held bed. The synth pieces that passed had 6.5 to 8.2 pitched 16th slots a bar over riff, comp, bass and pad together; the ones that failed had 10.4 and 10.8 from three busy figures.
 
 ```js
 setcpm(135 / 4)
@@ -94,8 +95,8 @@ The hook that passed was this one: `gm_choir_aahs` started 4 % into the recordin
 ## Sound: patches that worked
 
 - Organ bass: two drawbar-like sources above the sub, a `triangle` an octave up and a `square` a twelfth up, each through `ftype("ladder")` with a short velocity-scaled envelope and `oscphase(0)`, a 12 ms noise key click, and `chorustype("juno1")` on the organ layers alone. The sub stays a mono sine with `oscphase(0)`.
-- Pad: a `pulse` with slow width modulation (`pwm(0.28)`, `pwmrate(0.37)`) through `ftype("ota")` with `lpkey(0.4)` and `chorustype("juno2")`, an octave above the stabs, very quiet, ducked by the kick.
-- Pluck riff: a `sawtooth` and a `square` 7 cents apart through `ftype("ladder")` with `lpenv(1.9)` over 100 ms, an amp decay near 0.32 s with a release long enough not to chop, and a sine body under them.
+- Pad: a `pulse` with slow width modulation (`pwm(0.28)`, `pwmrate(0.37)`) through `ftype("ota")` with `lpkey(0.4)` and `chorustype("juno2")`, an octave above the stabs, very quiet, ducked by the kick. No listener verdict sits on this pad alone; under a house-like groove the tested bed is the `jpsaw` pad through the OTA filter (`patches.md` 3.1). Not the chillwave Juno pad (a saw with `subosc` and a PWM pulse with the slow chorus): it sat in a piece marked AI-made and in both failed chill house pieces.
+- Designed VA pluck riff (`patches.md` 3.5): a `sawtooth` and a `square` 7 cents apart through `ftype("ladder")` with `lpenv(1.9)` over 100 ms, an amp decay near 0.32 s with a release long enough not to chop, and a sine body under them.
 - Kick: a machine kick for the click, a sine at the root with `penv(24)` for the body, a 20 ms band-passed noise burst for the knock.
 - Space: a plate under 1.5 s on keys, pad and hook, with `roompre` near 0.02 and `roomhp` near 450. Delay as a throw on a phrase's last note. No crackle or hiss bed: noise beds were heard as murk.
 
@@ -123,39 +124,74 @@ $: pl(riff.add(note(0.07)).s("square")).gain(0.3).orbit(4)
 $: riff.s("sine").oscphase(0).decay(0.2).sustain(0.12).release(0.1).gain(0.9).orbit(4)
 ```
 
-## Form for a 30 to 60 s cue
+## Form: ranges and shapes
 
-Something plays in the first two seconds, the kick and the bass arrive together as the first big move, a short break sets up the second, and the cue ends on a hit.
+There is no form template on this page. A piece that followed one genre form bar for bar was called "it sucks",
+and its next version "clearly AI made". Something plays in the first two seconds, and the build has to be heard.
+Choose the form from the use of the video (its length, the second where it has to open up, whether a voice
+speaks) and vary it. The shapes below are ones human cues take, not a plan to fill in.
+
+Ranges measured on 12 human upbeat library tracks (7 minimal tracks where they differ), the middle 80 % of them.
+Levels and patterns are read from separated stems, so read them as rough.
+
+| measure | human range | what it means for a cue |
+|---|---|---|
+| 4-bar block level range | 2.8 to 15 dB (median 5); minimal 0.3 to 10.7 | the loudest block about 8 dB over the quietest in a building cue; the pieces called naive had 3 |
+| fewest stems sounding in a bar | 0 to 2 (median 1) | an intro or a break without the drums or the bass |
+| bar the drums and the bass enter | 1 to 10 and 1 to 9 (median 4.5 each) | the kick and the bass arriving together is the first move |
+| composite 16th slots | 9 to 15 (median 12) | |
+| kicks that start a bass note | 0.01 to 0.40 (median 0.10) | |
+| snare off the backbeat | 0.05 to 0.25; minimal 0.12 to 0.50 | ghosts, a rim call and answer |
+| endings | upbeat: 7 fade, 3 hard, 2 ring out of 12; minimal: 4 ring, 2 fade, 1 hard of 7 | see "Endings" |
+
+Shapes:
 
 ```text
-garage, 132 to 135 BPM, 27 bars = 47 s plus the ring
-bars  1-2   stabs or pad, swung hats, the hook's first notes; no kick, a low-pass opening
-      3-10  kick, snare, bass and chord part: the full 2-step
-     11-18  the riff enters; pad and one more percussion voice from bar 15; bar 18 loses its last two beats
-     19-20  break: kick out, bass held, a rising snare run on the last two beats
-     21-26  everything, the riff with its changed ending, one doubling saved for here
-     27     the tonic chord, kick and sub on beat 1; rings about 2.5 s
+garage, 132 to 135 BPM, about 26 bars   1-2   stabs or pad, swung hats, the hook's first notes; no kick, a low-pass opening
+                                        3-10  kick, snare, bass and chord part: the full 2-step
+                                       11-18  the riff enters; pad and one more percussion voice from bar 15
+                                       19-20  break: kick out, bass held, a rising snare run on the last two beats
+                                       21-26  everything, the riff with its changed ending, fading over the last 2 bars
 
-liquid drum and bass, 174 BPM, 33 bars = 46 s
-bars  1-4   keys and pad; the kick enters in bar 2 under a low-pass, the break fades in; a snare roll into 5
-      5-12  drop: full kit, sub, comping keys
-     13-20  the same with the lead and the ride added; bar 20 stops on beat 4
-     21-24  no drums, no bass: piano chords, strings; 16th snares rise through bar 24
-     25-32  drop again, with strings
-     33     chord, sub and crash on beat 1
+garage, riff first                      1-4   the riff alone over a filtered pad, rims
+                                        5-12  the kit and the organ bass arrive together
+                                       13-14  two beats empty, then the stabs alone with the hats
+                                       15-22  the full groove; the riff's last phrase ends on the root and rings
+
+liquid drum and bass, 174, 33 bars      1-4   keys and pad; the kick enters in bar 2 under a low-pass; a snare roll into 5
+                                        5-12  drop: full kit, sub, comping keys
+                                       13-20  the same with the lead and the ride added; bar 20 stops on beat 4
+                                       21-24  no drums, no bass: piano chords, strings; 16th snares rise through 24
+                                       25-33  drop again, with strings; the master fades over the last 2 bars
+
+liquid drum and bass, short             1-8   keys, pad and the break layer, the kick from bar 3
+                                        9-20  drop: full kit and sub; the bass rests the last two beats of bar 20
+                                       21-22  the keys' phrase alone, ending on the major V, ringing
 ```
 
-- The build has to be heard. In human reference tracks the loudest 4-bar block is about 8 dB above the quietest; in our pieces that were called naive it was 3 dB. Hold whole parts back and let them arrive together.
-- For 30 s keep the intro, one 8-bar section, a 2-bar break, 4 bars of everything and the hit. For 60 s repeat the full section once more with one part added.
-- Mark each seam with a different device, used once: a snare run, two empty beats, a `swell` into the downbeat, a crash.
+- Hold whole parts back and let them arrive together.
+- For 30 s keep a short intro, one 8-bar section, a 2-bar break and 4 bars of everything. For 60 s repeat the full
+  section once more with one part added.
+- Mark each seam with a different device, used once: a snare run, two empty beats, a `swell` into the downbeat, a
+  crash.
+
+### Endings
+
+End the way human tracks end: the drop playing on while the master fades, a soft resolution, or a phrase that
+rings out. Of 60 human library tracks measured, 29 fade, 15 ring out and 16 end hard. The listener heard designed
+endings as the tell: "the ending part of ai-made usually very deliberate, not as natural as human-made", and of a
+piece whose last hit had a sub drop and a dub echo, "I almost think C is human made until I hear the ending part."
+A big final hit belongs only to a cue that calls for one. The render does not fade for you: write the fade on the
+master fader (`engine-controls.md`, "Endings").
 
 ```js
 setcpm(174 / 4)
 const kit = stack(s("bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~"), s("~ sd ~ sd"), s("hh*8").velocity("[.5 1]*4").gain(0.35)).bank("RolandTR909")
 const roll = s("sd*16").bank("RolandTR909").velocity(saw.range(0.15, 0.95)).hpf(250).gain(0.4)
 const sub = note("<f1 db2 eb2 c2>").s("sine").gain(0.5)
-$: arrange([15, kit], [1, kit.mask("1 1 1 0")], [3, silence], [1, roll], [8, kit], [1, s("bd ~ ~ ~").bank("RolandTR909")], [2, silence]).orbit(1)
-$: arrange([15, sub], [1, sub.mask("1 1 1 0")], [4, silence], [8, sub], [1, note("f1").s("sine").gain(0.5)], [2, silence]).orbit(2)
+$: arrange([15, kit], [1, kit.mask("1 1 1 0")], [3, silence], [1, roll], [13, kit], [8, silence]).orbit(1)
+$: arrange([15, sub], [1, sub.mask("1 1 1 0")], [4, silence], [13, sub], [8, silence]).orbit(2)
+master({ gain: arrange([31, "1"], [2, saw.range(1, 0).slow(2)], [8, "0"]) })   // the drop plays on; bars 32-33 fade
 ```
 
 ## What the blind tests said
@@ -182,3 +218,4 @@ Read these as limits, not as a list of things to add: a model told what good mus
 - A pure sine sub with nothing above it. Fix: a filtered saw an octave up.
 - The music buried under drums and bass. Fix: keys and pad forward, drums nearly dry.
 - The same crash and reverse cymbal at every seam. Fix: a different device at each seam, each used once.
+- A final hit or a stop where nothing called for one. Fix: let the drop play on and fade, or let the last phrase ring out.
