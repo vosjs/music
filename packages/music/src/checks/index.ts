@@ -17,3 +17,4 @@ export {
   type ClarityInput, type ClarityReport, type ClarityRow, type StockGroup,
 } from './clarity.ts'
 export { pieceFacts, type PieceFacts, type PieceSection } from './facts.ts'
+export { soundingEvents, type SoundingEvents, type SoundingEvent, type SoundingLayer } from './sounding.ts'

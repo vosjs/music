@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { pieceFacts } from '../checks/facts.ts'
+import { soundingEvents } from '../checks/sounding.ts'
 import { encodeWav24 } from '../master/index.ts'
 import { barSpan, launchBrowser, parseBars, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
 import { SOUND_SETS, type SoundSet } from '../sounds/index.ts'
@@ -15,15 +16,17 @@ export const render: Command = {
     '<piece.js> <out.wav> --bars <a>..<b> [--times <n>] [the same flags]',
   ],
   help: `A render plays whatever the piece names, sound packs it loads with samples() included (a relative pack is
-read from the piece's own directory). Two files are written beside the audio: <out.wav>.provenance.json,
-what made the render, and <out.wav>.facts.json, what the piece is as its own events say it: its tempo, where
-its bars and beats fall, where parts come in and go out, and how it ends.
+read from the piece's own directory). Three files are written beside the audio: <out.wav>.provenance.json,
+what made the render; <out.wav>.facts.json, what the piece is as its own events say it: its tempo, where
+its bars and beats fall, where parts come in and go out, and how it ends; and <out.wav>.events.json, every
+note and hit as data (its start and length in seconds, its layer, its pitch and its level), which is what
+a picture of the piece is drawn from.
 
 --bars    renders only those bars of the piece, counted from 1 and both included: --bars 9..12, or --bars 9
           for one. The length is then the bars' own, so <seconds> is left out. The piece is still played
           from its start, so the bars hold what they hold in the piece: what rings into them from the bars
           before, and the mix as it stands there. The loudness, the trim and the limiter are the excerpt's
-          own. No facts file is written for an excerpt: the facts are the piece's, from a whole render.
+          own. No facts or events file is written for an excerpt: they are the piece's, from a whole render.
 --times   plays the bars that many times end to end (a loop to listen to or to measure): the same audio
           again, so what rings past the last bar is cut at each seam.
 --set     holds the render to a sound set: cc0 (a render that can be released as CC0) or cc-by (adds the
@@ -78,9 +81,16 @@ Exits 1 when a sound the piece names is missing or a held render is refused.`,
     }
     const p = r.provenance
     writeFileSync(`${out}.provenance.json`, JSON.stringify(p, null, 2) + '\n')
-    // an excerpt has no facts of its own, and one left beside this file by a whole render would now be wrong
-    if (span) rmSync(`${out}.facts.json`, { force: true })
-    else writeFileSync(`${out}.facts.json`, JSON.stringify(pieceFacts(code, seconds), null, 2) + '\n')
+    // an excerpt has no facts or events of its own, and ones left beside this file by a whole render would now be wrong
+    if (span) {
+      rmSync(`${out}.facts.json`, { force: true })
+      rmSync(`${out}.events.json`, { force: true })
+    } else {
+      writeFileSync(`${out}.facts.json`, JSON.stringify(pieceFacts(code, seconds), null, 2) + '\n')
+      // one event a line would be a long file and one line an unreadable one: the head indented, the events packed
+      const { events, ...head } = soundingEvents(code, seconds)
+      writeFileSync(`${out}.events.json`, JSON.stringify(head, null, 2).replace(/\n}$/, `,\n  "events": [\n${events.map((e) => `    ${JSON.stringify(e)}`).join(',\n')}\n  ]\n}\n`))
+    }
     writeFileSync(out, encodeWav24(r.audio, r.sampleRate))
     const m = r.master
     console.log(`${out}: ${r.events.length} events (${r.evaluateMs} ms), rendered ${r.renderMs} ms in ${p.browser}, ${m.lufs.toFixed(1)} LUFS, peak ${m.truePeak.toFixed(1)} dBTP (before master ${r.truePeakIn.toFixed(1)} dBTP, ${m.lufsIn.toFixed(1)} LUFS; trim ${m.trimDb.toFixed(1)} dB, limiter max GR ${m.maxGrDb.toFixed(1)} dB), ${p.files.length} sound files (${p.sounds.set ? `held to ${p.sounds.set}: ` : ''}${p.licenses.join(' + ') || 'synth sources only'})`)

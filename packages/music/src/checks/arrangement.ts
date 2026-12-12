@@ -13,7 +13,8 @@ import {
 import { classify, mergeParts, partTable, type ArrRole, type PieceEvents, type Row } from './arrangement-load.ts'
 
 const PITCHED = new Set<ArrRole>(['bass', 'chords', 'pad', 'lead', 'arp'])
-const ROLE_ORDER: ArrRole[] = ['kick', 'snare', 'hat', 'perc', 'drums', 'bass', 'chords', 'pad', 'arp', 'lead', 'fx']
+/** the order a layer map lists roles in: drums first, the lead last */
+export const ROLE_ORDER: ArrRole[] = ['kick', 'snare', 'hat', 'perc', 'drums', 'bass', 'chords', 'pad', 'arp', 'lead', 'fx']
 
 /** a row with its place on the grid */
 export type GridRow = Row & { role: ArrRole; mp: number; bar: number; pos16: number; slot: number; dev_ms: number }
