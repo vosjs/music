@@ -133,13 +133,16 @@ licence per sound, and a render writes down what it played.
 
 ### What a render writes
 
-Beside `out.wav` a render writes two files. `out.wav.provenance.json` is what
-made it: the engine and browser build, a hash of the code, and every sound
-file heard with its licence. `out.wav.facts.json` is what the piece is, read
-from its own events and so exact: its tempo, the length of a bar and a beat
-in seconds (bar lines are whole multiples of the bar, from zero), the bars
-that sound, the bar lines at which a part comes in or goes out, and how it
-ends.
+Beside `out.wav` a render writes three files. `out.wav.provenance.json` is
+what made it: the engine and browser build, a hash of the code, and every
+sound file heard with its licence. `out.wav.facts.json` is what the piece is,
+read from its own events and so exact: its tempo, the length of a bar and a
+beat in seconds (bar lines are whole multiples of the bar, from zero), the
+bars that sound, the bar lines at which a part comes in or goes out, and how
+it ends. `out.wav.events.json` is every note and hit as data, for drawing the
+piece: its layers from the drums to the lead, and each event as `[start,
+length, layer, pitch, level]`, the times in seconds and the pitch a MIDI
+number (null on drums and effects).
 
 ### Music for a film
 
