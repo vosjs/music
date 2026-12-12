@@ -19,6 +19,7 @@ npm i @vosjs/music playwright
 npx vos-music sounds fetch ~/vos-music-sounds    # once, about 1.1 GB
 export VOS_MUSIC_SOUNDS=~/vos-music-sounds
 npx vos-music render piece.js 48 out.wav         # 48 seconds, as a mastered WAV
+npx vos-music render piece.js bars.wav --bars 9..12 --times 4   # only those bars, four times over
 ```
 
 A render runs in the installed Google Chrome, or with `--pinned` in the

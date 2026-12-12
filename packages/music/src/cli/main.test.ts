@@ -1,9 +1,9 @@
 // The command line as a person meets it: the list of commands, a command's own help, the version, and a
 // word it does not know.
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import pkg from '../../package.json' with { type: 'json' }
 import { COMMANDS, main } from './main.ts'
 
@@ -60,7 +60,10 @@ describe('vos-music', () => {
 
   test('a command without its arguments prints its usage as vos-music and exits 2', async () => {
     expect(await main(['render', 'piece.js'])).toBe(2)
-    expect(err).toEqual(['usage: vos-music render <piece.js> <seconds> <out.wav> [--set cc0|cc-by] [--sounds <dir>] [--pinned] [--stems groups|parts|orbits]'])
+    expect(err).toEqual([
+      'usage: vos-music render <piece.js> <seconds> <out.wav> [--set cc0|cc-by] [--sounds <dir>] [--pinned] [--stems groups|parts|orbits]\n' +
+      '       vos-music render <piece.js> <out.wav> --bars <a>..<b> [--times <n>] [the same flags]',
+    ])
   })
 
   test('a command that fails says why in one line and exits 1', async () => {
@@ -81,6 +84,36 @@ describe('vos-music', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('vos-music render --bars', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vos-music-bars-'))
+  const piece = join(dir, 'piece.js')
+  writeFileSync(piece, 'setcpm(120/4)\n$: s("sine").note("c3 e3 g3 c4")\n')
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  test.each([
+    ['bars counted from 0', ['--bars', '0..3']],
+    ['a range that runs backwards', ['--bars', '5..4']],
+    ['a range that is not bars', ['--bars', '9-12']],
+    ['--times under one', ['--bars', '1..4', '--times', '0']],
+    ['--times that is not whole', ['--bars', '1..4', '--times', '1.5']],
+  ])('%s is the usage on the error stream, and nothing is rendered', async (_, flags) => {
+    expect(await main(['render', piece, join(dir, 'out.wav'), ...flags])).toBe(2)
+    expect(err[0]).toContain('<piece.js> <out.wav> --bars <a>..<b> [--times <n>]')
+    expect(existsSync(join(dir, 'out.wav'))).toBe(false)
+  })
+
+  test('--times without --bars is the usage', async () => {
+    expect(await main(['render', piece, '8', join(dir, 'out.wav'), '--times', '2'])).toBe(2)
+    expect(err[0]).toMatch(/^usage: vos-music render /)
+  })
+
+  test('bars past the seconds asked for are said, in seconds, and nothing is rendered', async () => {
+    expect(await main(['render', piece, '10', join(dir, 'out.wav'), '--bars', '9..12'])).toBe(2)
+    expect(err).toEqual(['bars 9..12 end at 24.00 s of the piece, past the 10 s asked for. Leave <seconds> out, or ask for bars inside it.'])
+    expect(existsSync(join(dir, 'out.wav'))).toBe(false)
   })
 })
 
