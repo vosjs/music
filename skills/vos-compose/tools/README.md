@@ -4,14 +4,14 @@ A producer reads a reference track bar by bar, and reads its own render the same
 do the reading: stems in, a bar map out, and two bar maps side by side.
 
 ```bash
-skills/vos-compose/tools/setup.sh                                # once: builds the tools' Python environment
-pnpm --filter @vosjs/music reference fetch <slug>                # a card's track, CC0 only, into the reference folder
-skills/vos-compose/tools/reftrack read <slug> --stems <dir>      # a fetched track, from stems you already have
-skills/vos-compose/tools/reftrack read <slug> --split "<cmd>"    # or split it with your own splitter first
-skills/vos-compose/tools/reftrack read out/piece.wav --bpm 120   # your render, from the engine's own stems
-skills/vos-compose/tools/reftrack barmap <name>                  # the bar map of anything read
-skills/vos-compose/tools/reftrack compare <yours> <reference> --map 1-4=1-4,5-12=5-8
-skills/vos-compose/tools/reftrack where                          # the folder, and what is in it
+<skill>/tools/setup.sh                                # once: builds the tools' Python environment
+npx vos-music reference fetch <slug>                # a card's track, CC0 only, into the reference folder
+<skill>/tools/reftrack read <slug> --stems <dir>      # a fetched track, from stems you already have
+<skill>/tools/reftrack read <slug> --split "<cmd>"    # or split it with your own splitter first
+<skill>/tools/reftrack read out/piece.wav --bpm 120   # your render, from the engine's own stems
+<skill>/tools/reftrack barmap <name>                  # the bar map of anything read
+<skill>/tools/reftrack compare <yours> <reference> --map 1-4=1-4,5-12=5-8
+<skill>/tools/reftrack where                          # the folder, and what is in it
 ```
 
 ## Where things are kept
@@ -51,7 +51,7 @@ any folder that holds one `drums`, one `bass` and one `other` file (wav, flac or
 made them:
 
 ```bash
-skills/vos-compose/tools/reftrack read end-credits --stems ~/stems/end-credits
+<skill>/tools/reftrack read end-credits --stems ~/stems/end-credits
 ```
 
 Or name your own splitter's command once, with `{input}` where the audio file goes and `{output}` where it
@@ -59,7 +59,7 @@ should write. `read` runs it, then reads what it wrote:
 
 ```bash
 export VOS_MUSIC_SPLIT='your-splitter {input} --out {output}'
-skills/vos-compose/tools/reftrack read end-credits
+<skill>/tools/reftrack read end-credits
 ```
 
 Your own render needs no splitter. Render it with `--stems groups` and the engine writes its true stems beside
@@ -92,7 +92,7 @@ A chord is a major or minor triad fitted to each bar. Trust how long a chord hol
 ## Tests
 
 ```bash
-python3 -I skills/vos-compose/tools/test_barmap.py
+python3 -I <skill>/tools/test_barmap.py
 ```
 
 The bar map and the compare are plain Python with no packages, tested from two small made-up tables in

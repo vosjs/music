@@ -85,8 +85,8 @@ A card is never the whole of a reference.
 **Candidates.** List the cards and pick two or three, not one:
 
 ```bash
-pnpm --filter @vosjs/music cards --genre funk
-pnpm --filter @vosjs/music cards --mood chill
+npx vos-music cards --genre funk
+npx vos-music cards --mood chill
 ```
 
 Prefer, in this order: the same instrument family as the brief; a form with one or two real moves (a thin intro,
@@ -98,9 +98,9 @@ set them up. A track is read from its stems, and the repository ships no stem sp
 stems, or name your own splitter's command.
 
 ```bash
-pnpm --filter @vosjs/music reference fetch end-credits bring-on-the-fever
-skills/vos-compose/tools/reftrack read end-credits --stems ~/stems/end-credits
-skills/vos-compose/tools/reftrack barmap end-credits
+npx vos-music reference fetch end-credits bring-on-the-fever
+<skill>/tools/reftrack read end-credits --stems ~/stems/end-credits
+<skill>/tools/reftrack barmap end-credits
 ```
 
 Only a card's track is fetched, and a card exists for a CC0 track alone. No other track is downloaded, read or
@@ -212,9 +212,9 @@ Check it as a loop: it should already use most of the 16th slots across its part
 sit near the reference's rhythm. Then read the render and lay it beside the reference's fullest bars:
 
 ```bash
-pnpm --filter @vosjs/music render /abs/loop.js 32 /abs/loop.wav --set cc0 --stems groups
-skills/vos-compose/tools/reftrack read /abs/loop.wav --bpm 120
-skills/vos-compose/tools/reftrack compare loop bring-on-the-fever --map 1-16=5-8
+npx vos-music render /abs/loop.js 32 /abs/loop.wav --set cc0 --stems groups
+<skill>/tools/reftrack read /abs/loop.wav --bpm 120
+<skill>/tools/reftrack compare loop bring-on-the-fever --map 1-16=5-8
 ```
 
 Look at the pattern rows and the balance rows. The form rows will say a loop has no form: that is what a loop
@@ -233,10 +233,10 @@ Then build the piece from literal copies of that loop:
 Every round is the same four commands, on the whole piece:
 
 ```bash
-pnpm --filter @vosjs/music render /abs/piece.js 48 /abs/piece.wav --set cc0 --stems groups
-pnpm --filter @vosjs/music check /abs/piece.js 48 --card bring-on-the-fever --set cc0
-skills/vos-compose/tools/reftrack read /abs/piece.wav --bpm 120 --name piece-r1
-skills/vos-compose/tools/reftrack compare piece-r1 bring-on-the-fever --map 1-4=1-4,5-12=5-8,13-16=9-12,17-23=13-15,24=16
+npx vos-music render /abs/piece.js 48 /abs/piece.wav --set cc0 --stems groups
+npx vos-music check /abs/piece.js 48 --card bring-on-the-fever --set cc0
+<skill>/tools/reftrack read /abs/piece.wav --bpm 120 --name piece-r1
+<skill>/tools/reftrack compare piece-r1 bring-on-the-fever --map 1-4=1-4,5-12=5-8,13-16=9-12,17-23=13-15,24=16
 ```
 
 Your render is read from the engine's own stems, so it needs no splitter. The reference was read from separated

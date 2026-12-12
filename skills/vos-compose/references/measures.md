@@ -12,28 +12,28 @@ the folder you type the command in; an absolute path always works.
 export VOS_MUSIC_SOUNDS=/path/to/sounds
 
 # render: writes the wav and <out.wav>.provenance.json beside it
-pnpm --filter @vosjs/music render /abs/piece.js 45 /abs/piece.wav --set cc0
-pnpm --filter @vosjs/music render /abs/piece.js 45 /abs/piece.wav --set cc0 --stems groups
+npx vos-music render /abs/piece.js 45 /abs/piece.wav --set cc0
+npx vos-music render /abs/piece.js 45 /abs/piece.wav --set cc0 --stems groups
 
 # the gate: the render, clarity, the note checks, the arrangement measures, the piece beside a card
 # (it renders the piece five times side by side, about 15 s; --genre names the stock group for clarity,
 #  --no-render skips the audio rows, --all prints every measure of the card)
-pnpm --filter @vosjs/music check /abs/piece.js 45 --card <slug> --set cc0
+npx vos-music check /abs/piece.js 45 --card <slug> --set cc0
 
 # the reference cards
-pnpm --filter @vosjs/music cards --mood chill          # moods: upbeat, chill, groove, cinematic, minimal
-pnpm --filter @vosjs/music cards --genre funk          # matches a model's guess at what is heard, and titles
-pnpm --filter @vosjs/music cards <slug>                # one card in short
+npx vos-music cards --mood chill          # moods: upbeat, chill, groove, cinematic, minimal
+npx vos-music cards --genre funk          # matches a model's guess at what is heard, and titles
+npx vos-music cards <slug>                # one card in short
 
 # the note checks alone
-pnpm --filter @vosjs/music notes-check /abs/piece.js 45
+npx vos-music notes-check /abs/piece.js 45
 
 # the reference track itself, and your render beside it (tools/README.md has the setup)
-pnpm --filter @vosjs/music reference fetch <slug>                        # CC0 only, into ~/vos-music-reference
-skills/vos-compose/tools/reftrack read <slug> --stems <dir>              # a track, from its stems
-skills/vos-compose/tools/reftrack read /abs/piece.wav --bpm 120          # your render, from the engine's stems
-skills/vos-compose/tools/reftrack barmap <name>
-skills/vos-compose/tools/reftrack compare <yours> <slug> --map 1-4=1-4,5-12=5-8
+npx vos-music reference fetch <slug>                        # CC0 only, into ~/vos-music-reference
+<skill>/tools/reftrack read <slug> --stems <dir>              # a track, from its stems
+<skill>/tools/reftrack read /abs/piece.wav --bpm 120          # your render, from the engine's stems
+<skill>/tools/reftrack barmap <name>
+<skill>/tools/reftrack compare <yours> <slug> --map 1-4=1-4,5-12=5-8
 ```
 
 The exact layout of what `check` and `cards` print, and the exact fields of a card file, may change. Read what is

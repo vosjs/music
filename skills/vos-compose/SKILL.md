@@ -17,31 +17,35 @@ The method below was learned from blind tests. It is not a style guide. Follow t
 
 ## Before you start
 
-Work in the engine repo. Set the sounds folder once. A path is read from the folder you type the command in;
-an absolute path always works.
+Work in any folder that has the engine installed: `npm i -D @vosjs/music playwright` (the vos CLI, `@vosjs/cli`,
+brings the engine with it). Every command below is the engine's own, `vos-music`. Under the vos CLI the same
+commands are also `vos music <command>` with the same arguments, and in the engine's repository they are
+`pnpm --filter @vosjs/music <command>`. Set the sounds folder once. A path is read from the folder you type the
+command in; an absolute path always works.
 
 ```bash
-pnpm --filter @vosjs/music sounds fetch ~/vos-music-sounds                    # once: downloads the sound files, about 1.1 GB
+npx vos-music sounds fetch ~/vos-music-sounds                    # once: downloads the sound files, about 1.1 GB
 export VOS_MUSIC_SOUNDS=~/vos-music-sounds
-pnpm --filter @vosjs/music render /abs/piece.js 45 /abs/piece.wav --set cc0   # render; stops at a sound that is not CC0
-pnpm --filter @vosjs/music check /abs/piece.js 45 --card <slug> --set cc0     # the gate: render, clarity, note checks, arrangement, the card
-pnpm --filter @vosjs/music cards --mood <word>                                # list reference cards; also --genre, --bpm 100-120
-pnpm --filter @vosjs/music cards <slug>                                       # one card in short; the file holds the rest
-pnpm --filter @vosjs/music notes-check /abs/piece.js 45                       # the note checks alone
-pnpm --filter @vosjs/music tempo 31:payoff!,12.5:cut --bpm 110-122            # a brief with cues: the tempos that put them on bar lines
+npx vos-music render /abs/piece.js 45 /abs/piece.wav --set cc0   # render; stops at a sound that is not CC0
+npx vos-music check /abs/piece.js 45 --card <slug> --set cc0     # the gate: render, clarity, note checks, arrangement, the card
+npx vos-music cards --mood <word>                                # list reference cards; also --genre, --bpm 100-120
+npx vos-music cards <slug>                                       # one card in short; the file holds the rest
+npx vos-music notes-check /abs/piece.js 45                       # the note checks alone
+npx vos-music tempo 31:payoff!,12.5:cut --bpm 110-122            # a brief with cues: the tempos that put them on bar lines
 ```
 
-The reference tools read a track, or your render, bar by bar. Build their environment once
-(`tools/README.md` says what it downloads, and why you name your own stem splitter):
+The reference tools read a track, or your render, bar by bar. They are in the `tools` folder beside this file:
+`<skill>` below is the folder this file is in. Build their environment once (`tools/README.md` says what it
+downloads, and why you name your own stem splitter):
 
 ```bash
-skills/vos-compose/tools/setup.sh                                             # once: about 100 MB, 430 MB on disk
-pnpm --filter @vosjs/music reference fetch <slug>                             # a card's track (CC0 only) into ~/vos-music-reference
-skills/vos-compose/tools/reftrack read <slug> --stems <dir>                   # read it from its stems (or --split "<your command>")
-skills/vos-compose/tools/reftrack barmap <slug>                               # its bar map: levels, layers, patterns, moves, ending, form
-pnpm --filter @vosjs/music render /abs/piece.js 45 /abs/piece.wav --set cc0 --stems groups
-skills/vos-compose/tools/reftrack read /abs/piece.wav --bpm 120               # your render, from the engine's true stems
-skills/vos-compose/tools/reftrack compare piece <slug> --map 1-4=1-4,5-12=5-8 # yours beside the reference, bar by bar
+<skill>/tools/setup.sh                                             # once: about 100 MB, 430 MB on disk
+npx vos-music reference fetch <slug>                             # a card's track (CC0 only) into ~/vos-music-reference
+<skill>/tools/reftrack read <slug> --stems <dir>                   # read it from its stems (or --split "<your command>")
+<skill>/tools/reftrack barmap <slug>                               # its bar map: levels, layers, patterns, moves, ending, form
+npx vos-music render /abs/piece.js 45 /abs/piece.wav --set cc0 --stems groups
+<skill>/tools/reftrack read /abs/piece.wav --bpm 120               # your render, from the engine's true stems
+<skill>/tools/reftrack compare piece <slug> --map 1-4=1-4,5-12=5-8 # yours beside the reference, bar by bar
 ```
 
 A render takes the piece, its length in seconds and the output file. It writes `<out.wav>.provenance.json` beside

@@ -30,6 +30,15 @@ from it, show it, and compose from the brief.
 | `cues` | named moments in seconds that the video needs marked, such as a scene change or a reveal: `{ "payoff": 31, "cut": 12.5 }`. Start a section on each. Usually empty |
 | `set` | `cc0` when the piece is for a CC0 release, so it may play CC0 sounds alone. Leave it out, or write `cc-by`, when credited sounds are allowed |
 
+A brief written from a film has more in it. `vos music make <take>` (the vos CLI) reads the film and writes
+`BRIEF.md` and `brief.json` beside where the piece will go. `brief.json` holds the fields above, with `duration`
+the film's length and `cues` the film's payoff and cuts, and three more: `film` (the length, payoff, cuts and
+whether a voice plays), `tempo` (the tempo already fitted to the payoff, with the bar and beat every cue falls
+on) and `bars` (the whole bars that fit, the bar the payoff opens, the last bar line with room to ring). When you
+are handed one, the tempo is decided: write the `setcpm` line as `BRIEF.md` prints it, put the biggest entry of
+the arrangement on the payoff bar, end on the bar line it names, and run the commands at its foot. A film with a
+voice wants the middle left to the voice: no lead line while it speaks.
+
 A brief for a blind test adds the test's name and the human tracks the piece will be heard beside. Those tracks are
 then off limits: never a reference, never measured, never imitated.
 
@@ -46,7 +55,7 @@ Do this on paper, in the notes, before writing code.
    with `!` after the one that matters most:
 
    ```bash
-   pnpm --filter @vosjs/music tempo 31:payoff!,12.5:cut --bpm 110-122
+   npx vos-music tempo 31:payoff!,12.5:cut --bpm 110-122
    ```
 
    Take the first tempo unless the brief gives a reason not to, and write it as it is printed

@@ -132,7 +132,7 @@ A piece for the CC0 library is always rendered with `--set cc0`:
 
 ```bash
 export VOS_MUSIC_SOUNDS=/path/to/the/sound/files
-pnpm --filter @vosjs/music render /abs/piece.js 45 /abs/piece.wav --set cc0
+npx vos-music render /abs/piece.js 45 /abs/piece.wav --set cc0
 ```
 
 Held to that set, the render stops before making any audio when the piece names another sound, and says which:

@@ -39,7 +39,7 @@ A track is read from its stems (drums, bass, other), and this repository ships n
   --stems <dir>        a folder that already holds drums, bass and other for this track, or
   --split "<command>"  your own splitter's command, with {{input}} and {{output}} where the audio file and the
                        output folder go (or set VOS_MUSIC_SPLIT to it once).
-skills/vos-compose/tools/README.md says why, and shows the shape of the command.
+<skill>/tools/README.md says why, and shows the shape of the command.
 Your own render needs neither: render it with --stems groups and the engine writes its true stems."""
 
 
@@ -58,7 +58,7 @@ def cmd_read(a: argparse.Namespace) -> None:
     if not audio.is_file():
         folder = home() / "tracks" / a.source
         if not (folder / "track.json").exists():
-            fail(f"{a.source} is neither an audio file nor a fetched track. Fetch a card's track with: pnpm --filter @vosjs/music reference fetch {a.source}")
+            fail(f"{a.source} is neither an audio file nor a fetched track. Fetch a card's track with: npx vos-music reference fetch {a.source}")
         track = json.loads((folder / "track.json").read_text())
         audio = folder / track["file"]
     name = a.name or (track["slug"] if track else audio.name.split(".")[0])
