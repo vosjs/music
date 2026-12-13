@@ -19,7 +19,7 @@ describe('vos-music', () => {
   test('the commands are the ones the repository scripts run', () => {
     const scripts = Object.keys(pkg.scripts)
     for (const c of COMMANDS) expect(scripts).toContain(c.name)
-    expect(COMMANDS.map((c) => c.name)).toEqual(['render', 'check', 'cards', 'reference', 'sounds', 'tempo', 'notes-check', 'arrangement-check', 'clarity-check'])
+    expect(COMMANDS.map((c) => c.name)).toEqual(['render', 'check', 'sounds', 'tempo', 'notes-check', 'arrangement-check', 'clarity-check'])
   })
 
   test('--help lists every command and exits 0', async () => {
@@ -72,10 +72,7 @@ describe('vos-music', () => {
     expect(err[0]).toMatch(/^vos-music notes-check: ENOENT/)
   })
 
-  test('cards lists the cards that ship with the package, and a path is read from the directory handed in', async () => {
-    expect(await main(['cards', '--mood', 'chill'])).toBe(0)
-    expect(out[0]).toMatch(/^\d+ of \d+ cards\./)
-    out = []
+  test('a path is read from the directory handed in', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'vos-music-cli-test-'))
     try {
       writeFileSync(join(dir, 'piece.js'), 'setcpm(120 / 4)\n$: note("c3 e3 g3 e3").s("triangle")\n')

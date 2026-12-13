@@ -1,6 +1,7 @@
 // The producer skill (skills/vos-compose) held to this engine: every `js` block in it evaluates, every worked
 // example evaluates and names only sounds the manifests hold, the licences its index states are the ones
-// the pieces play, and every control, function, bus parameter and sound it names in code spans exists.
+// the pieces play, every control, function, bus parameter and sound it names in code spans exists, and every
+// `vos-music` command line it writes names a command and flags the engine has.
 // No browser and no sound files: the sound names are read from the manifests alone.
 //
 // A fenced block is checked when its info string is exactly `js`. `js fragment` marks a block that is not a
@@ -9,6 +10,8 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, test } from 'vitest'
+import { helpOf } from '../src/cli/command.ts'
+import { COMMANDS } from '../src/cli/main.ts'
 import { CONTROL_NAMES, Pattern, evaluate, library } from '../src/pattern/index.ts'
 import { SampleMap, type SoundLicense } from '../src/sounds/samples.ts'
 import { SYNTHS } from '../src/voice/engine.ts'
@@ -152,6 +155,23 @@ describe.skipIf(!files.length)('skills/vos-compose', () => {
       }
     }
     assert.deepEqual([...new Set(unknown)], [])
+  })
+
+  test('every vos-music command it names is one the engine installs, with flags that command takes', () => {
+    const problems: string[] = []
+    for (const f of files.filter((x) => /\.(md|js|ts|json|txt)$/.test(x))) {
+      readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+        // `vos-music <command> ...` up to the end of a code span or a shell comment
+        for (const m of line.matchAll(/vos-music ([a-z][a-z-]*)([^`#]*)/g)) {
+          const at = `${rel(f)}:${i + 1}`
+          const command = COMMANDS.find((c) => c.name === m[1])
+          if (!command) { problems.push(`${at}: no command "${m[1]}"`); continue }
+          const help = helpOf(command, { prog: `vos-music ${command.name}`, cwd: '/' })
+          for (const [flag] of m[2].matchAll(/--[a-z][a-z-]*/g)) if (!help.includes(flag)) problems.push(`${at}: ${command.name} takes no ${flag}`)
+        }
+      })
+    }
+    assert.deepEqual(problems, [])
   })
 
   test('the writing rules: no em-dash, and no private name', () => {

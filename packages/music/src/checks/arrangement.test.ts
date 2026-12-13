@@ -1,11 +1,10 @@
-// The arrangement measures on a small piece written for them, the arithmetic they stand on, the targets
-// table, and a piece laid beside a reference card. (That the measures equal the study's own numbers on
-// real pieces is test/arrangement.test.ts.)
+// The arrangement measures on a small piece written for them, the arithmetic they stand on, and the targets
+// table. (That the measures equal the study's own numbers on real pieces is test/arrangement.test.ts.)
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import { argsortQuick, decimalRound, fma, log10, log2, median, percentile, quantile, rint, sortByQuick, std, stdSample, sum } from './arrangement-np.ts'
 import {
-  ARRANGEMENT_TARGETS, arrangementOf, checkArrangement, compareToReference, formatArrangementReport, measureOf, summarizeMeasures, targetsFrom,
+  ARRANGEMENT_TARGETS, arrangementOf, checkArrangement, formatArrangementReport, measureOf, targetsFrom,
 } from './index.ts'
 
 test('arithmetic: rounding, sums and quantiles as the study takes them', () => {
@@ -156,32 +155,6 @@ test('the report: rows beside the targets, advice only', () => {
   // dropping a corpus drops its rows
   const noId4 = checkArrangement('synthetic', PIECE, 32, { targets: targetsFrom('stock', 'ours', 'gmd', 'rule') })
   assert.ok(noId4.rows.length < r.rows.length && !noId4.rows.some((x) => x.source.startsWith('id4')))
-})
-
-test('a piece beside a reference card', () => {
-  const a = arrangementOf(PIECE, 32)
-  const rows = compareToReference(a, {
-    title: 'a human track', genre: null, // not measures: skipped
-    harm_bar_run_mean: 1.8, bars: 16, mix_block_range: 8.4,
-    drums_beat_share: { median: 0.44, p25: 0.39, p75: 0.52 },
-    x_harm_distinct_roots: [2, 4], ending_type: 'ring',
-  })
-  assert.deepEqual(rows.map((x) => x.item), ['harm_bar_run_mean', 'bars', 'mix_block_range', 'drums_beat_share', 'x_harm_distinct_roots', 'ending_type'])
-  const row = (item: string) => rows.find((x) => x.item === item)!
-  assert.equal(row('harm_bar_run_mean').result, 'advice')
-  assert.match(row('harm_bar_run_mean').reason, /above the reference by 0.20 \(11 %\)/)
-  assert.match(row('bars').reason, /^equal/)
-  assert.equal(row('mix_block_range').result, 'n/a')
-  assert.equal(row('drums_beat_share').target, '0.39 to 0.52 (median 0.44)')
-  assert.match(row('drums_beat_share').reason, /over the range by 0.27/)
-  assert.equal(row('ending_type').measured, 'hard')
-  // a card of exact-event numbers is held to: inside a range passes, and a bare name reads the exact measure
-  const exact = compareToReference(a, { harm_distinct_roots: [2, 4], toggles_per_part: 0.5, lead_bar_cover: [0, 0.4] }, { basis: 'exact', within: 0.1 })
-  assert.deepEqual(exact.map((x) => x.result), ['PASS', 'PASS', 'FAIL'])
-  // several pieces as one card
-  const card = summarizeMeasures([a.exact, { ...a.exact, toggles_per_part: 1.5 }, { toggles_per_part: 2.5 }])
-  assert.deepEqual(card.toggles_per_part, { n: 3, median: 1.5, p25: 1, p75: 2 })
-  assert.equal(compareToReference(a, card, { basis: 'exact' }).find((x) => x.item === 'toggles_per_part')!.result, 'FAIL')
 })
 
 test('the targets table: every target names its corpus and where it is written', () => {
