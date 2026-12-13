@@ -90,6 +90,11 @@ Names in brackets are aliases that play the same sound.
 | | `guitar_noise` | body taps `n` 0 to 7, finger-off-string noises 8 to 13 |
 | | `guitar_strum_9`, `guitar_strum_m7`, `guitar_strum_m9`, `guitar_strum_maj7` | whole chord down-strums; `note` is the root, A2 to A3. Played short they are muted chops |
 | strings | `strings_ensemble` (`gm_string_ensemble_1`, `gm_string_ensemble_2`) | section, celli low and violins high, G2 to D6, own vibrato. A note lasts about 6.5 s |
+| | `strings_sus` | sections sustained with vibrato, celli to B3 and violins from C4, C2 to D6. Velocity picks soft or loud (the loud layer is the one `strings_ensemble` lacks); held notes loop |
+| | `violins_sus`, `violas_sus`, `celli_sus` | one section each, sustained, 2 layers: violins G3 to D6, violas C3 to D6, celli C2 to F5 |
+| | `strings_spic`, `violins_spic`, `violas_spic`, `celli_spic`, `basses_spic` | spiccato (short bounced bows), 2 layers x 2 takes. The combined sound runs E1 to D6 (solo contrabass under C2, celli to B3, violins from C4); violins G3 to D6, violas C3 to D6, celli C2 to F5, basses E1 to B3. The ostinato sound |
+| | `strings_pizz`, `violins_pizz`, `violas_pizz`, `celli_pizz`, `basses_pizz` | pizzicato, 2 layers x 2 takes, the same ranges |
+| | `strings_trem`, `violins_trem`, `violas_trem`, `celli_trem`, `basses_trem` | bowed tremolo, 2 layers, held notes loop, the same ranges. Tension under a build |
 | | `harp_concert` (`gm_orchestral_harp`) | concert harp, D2 to D6. Very quiet: about 14 dB under the grand at equal `gain` |
 | mallets | `marimba` | F2 to C7, 3 velocity layers. Wide stereo recording, see section 5 |
 | | `vibraphone`, `gm_vibraphone` | F3 to E6. Hard mallets with 2 layers, and a soft-mallet set |
@@ -98,14 +103,22 @@ Names in brackets are aliases that play the same sound.
 | winds | `flute`, `flute_nv`, `flute_stac` | C4 to C7. Sustained with vibrato, sustained without (2 layers), tongued short notes (A4 up) |
 | | `sax_alto` (`gm_alto_sax`) | sustained alto, C#3 to G#5 |
 | brass | `gm_french_horn`, `gm_muted_trumpet` | sustained horn C2 to F5; harmon-muted trumpet A#3 to A5 |
+| | `horn_stac` | staccato horn, A1 to F5, 3 layers x 2 takes |
+| | `trumpet` | sustained straight trumpet, F3 to C6, 2 layers, held notes loop |
+| | `trombone`, `trombone_short` | tenor trombone sustained, A#1 to F4, 3 layers, held notes loop; short notes F2 to F4, 3 layers x 4 takes |
+| | `tuba`, `tuba_stac` | tuba sustained, F1 to D4, 3 layers, held notes loop; staccato A#1 to D4, 2 layers x 4 takes |
+| | `brass_fall` | a trombone note dropping away, G2 to B3, 2 takes. The end of a phrase |
 | | `brass_stab` | staccato trombone and trumpet stacked, roots A#2 to F4 |
 | | `braam` | one low brass hit on C2, 5.7 s, pitched with `note` |
 | percussion | `timpani` | 24 hits by `n`: 4 drums x 3 velocities x 2 takes |
-| | `taiko_ens`, `gm_taiko_drum` | ensemble hits (`n` 0 to 2 big, 3 to 5 medium, 6 to 7 rim); a concert bass drum |
-| | `gong`, `tambourine`, `realclaps` | 7 gongs; 7 hits, rolls and shakes; 4 group claps |
+| | `timpani_roll` | 10 rolls of 11 to 15 s by `n`: 5 drums, `n` = 2 x drum + 0 soft or 1 loud. Cut it with `clip` and `release`, swell it with a `gain` ramp |
+| | `cymbal_roll` | `n` 0 to 5 suspended cymbal rolls (2 cymbals, soft to loud, 10 to 14 s), 6 to 12 crescendos of 1.5 to 7.5 s that peak at their end, 13 to 16 bowed cymbal |
+| | `bassdrum_cresc` | concert bass drum rolls swelling into a hit: `n` 0 short, 1 longer |
+| | `taiko_ens`, `gm_taiko_drum` | ensemble hits (`n` 0 to 2 big, 3 to 5 medium, 6 to 7 rim, 8 to 10 big, 11 to 13 medium, 14 and 15 high); a concert bass drum |
+| | `gong`, `tambourine`, `realclaps` | gongs (`n` 0 to 6, then 7 to 14 one gong from pp to fff, 15 a roll); 7 hits, rolls and shakes; 4 group claps |
 | | `shaker`, `cabasa` | shaker: even `n` down stroke, odd up. Cabasa: velocity picks 1 of 2 layers |
 | | `body_perc` | pairs by `n`: hand clap 0, finger clap 2, snap 4, pinky snap 6, chest 8, belly 10, heel 12, stomp 14, cheek 16, head 18 |
-| transitions | `impact` | `n` 0 boom, 1 metal, 2 trailer hit, 3 sub drop |
+| transitions | `impact` | `n` 0 boom, 1 metal, 2 trailer hit, 3 sub drop; 4 to 11 layered orchestral hits with a hall tail (boom, crash, anvil, gong, punch, slam, low hit, downer); 12 to 29 synthesized booms, hits, a sub drop and explosions (per-file credits in `sounds/LICENSES.md`, all CC0) |
 | | `riser` | `n` 0 to 2 cymbal swells (4 s, 7.5 s, a roll), 3 and 4 noise risers (4 s, 8 s), 5 both layered |
 | | `reverse_cymbal`, `whoosh` | 4 reversed cymbals of 2.5 to 5 s, each ending on its attack; 5 whooshes |
 | breaks, bits | `amencutup`, `breaks165` | a 4-bar break at 136 BPM in 32 slices; a 1-bar break at 165 BPM |
@@ -114,6 +127,7 @@ Names in brackets are aliases that play the same sound.
 | voices, pads | `vox_aah`, `vox_chop` | one male voice on "ah", D2 to A#3: sustained, and 0.3 s stabs |
 | | `vox_cc0`, `vox_cc0_f`, `vox_cc0_m`, `vox_cc0_breath` | 53 dry vocal one-shots by `n`: female sung ad-libs ("ah", "yeah", "hey", "woo", n 0 to 24), male shouts and tags ("hey", "let's go", "here comes the drop", n 25 to 45), breaths and vocal hits (n 46 to 52); `vox_cc0_f`, `vox_cc0_m` and `vox_cc0_breath` hold each group from n 0. Pitch and length per file: `sounds/LICENSES.md` |
 | | `gm_choir_aahs`, `gm_synth_choir`, `gm_pad_warm` | a synthetic choir, a synth voice, a two-saw pad. Heard as fake, see section 4 |
+| rooms | `ir_karlskirche`, `ir_notredame`, `ir_standrews` | recorded church impulse responses for `roomtype("ir")` with `roomir`: a large baroque church (tail about 6 s), a stereo church (about 3.5 s), a cathedral (about 1.5 s). Not played as notes |
 
 ## 3. Licences: what cannot be in a CC0 release
 
@@ -197,6 +211,22 @@ glockenspiel 30 dB too quiet to hear was found this way.
 - **Strings.** Tie a voice that keeps its note across a chord change: bowing every bar again made a swell per bar
   that read as pumping. Tune the section about 6 cents flat of the piano. Leave a short filtered hall on them: dry
   section strings sound like samples.
+- **A trailer orchestra.** Build it in layers that each own a register and a rhythm:
+  - the engine is a spiccato ostinato: `strings_spic` (or `celli_spic` with `basses_spic` an octave under) in 16ths,
+    accents on velocity (the top layer is a harder bow), `clip(1)` so every note keeps its full length;
+  - the tune goes to horns: `gm_french_horn` sustained with `.section(3)` to `.section(4)`, stabs on `horn_stac`;
+  - the weight is `trombone` and `tuba` on roots and fifths, a section of 2 or 3 trombones, the tuba alone;
+    `trombone_short` and `tuba_stac` for the hits, `brass_fall` to end a phrase;
+  - tension is `strings_trem` high and quiet, `strings_pizz` low on the off-beats;
+  - the build is a `timpani_roll` swelling (a `gain` ramp over 2 bars) with a `cymbal_roll` crescendo of the same
+    length (`n` 6 to 12: pick the one whose length matches), and the arrival an `impact` with `taiko_ens` and a
+    short tutti: low brass, strings and a held tuba note under the ring.
+  Put every part in one recorded hall (`roomtype("ir")`, the same `roomir` for all), more `room` on brass than on
+  the spiccato. Levels measured at `gain(0.5)`, one note of 1 s: `horn_stac`, `strings_spic` and `trombone_short`
+  -27 to -31 LUFS, `strings_pizz`, `tuba_stac` and `brass_fall` about -35, the sustained sounds -34 to -43 (their
+  attack is slow, so a held note grows louder past the first second); a `timpani_roll` or `cymbal_roll` over 6 s
+  -16 to -19, so start the rolls near `gain(0.3)` and the sustains near 1. The new strings carry a loud layer:
+  `strings_sus` at full velocity is the forte `strings_ensemble` cannot play.
 - **Acoustic hats ring.** Give `kit_hat` a `decay` of 0.05 to 0.07 and `kit_ohat` 0.16 to 0.3, and put both in one
   `cut` group so the closed hat chokes the open one.
 - **Drum machines.** Write 3 or 4 velocity levels so the layers change. Add `veltone` (0.4 to 0.6) so soft hits are
@@ -223,6 +253,20 @@ const gtr = (p) => p.s("guitar_jazz").strum(0.006).clip(0.85).release(0.04).velt
 $: gtr(comp).strumdir("[down up]*4").gain(0.9).pan(0.18)
 $: gtr(comp.add(note(0.05))).strumdir("[up down]*4").late(0.011 * 112 / 240).gain(0.8).pan(0.84)
 $: s("~ guitar_chuck ~ ~ guitar_chuck ~ ~ guitar_chuck").n("<0 3 1 4>").hpf(400).gain(0.9).pan(0.2).orbit(5)
+```
+
+A trailer orchestra in one hall: spiccato engine, a horn section on the tune, low brass, a roll into the hit.
+
+```js
+setcpm(120 / 4)
+const hall = (p, send) => p.room(send).roomtype("ir").roomir("notredame").roompre(0.02).roomhp(180)
+const ost = note("<[d2 d2 d3 d2 a2 d2 d3 d2]*2 [bb1 bb1 bb2 bb1 f2 bb1 bb2 bb1]*2>").velocity("[1 0.4 0.7 0.4 0.9 0.4 0.7 0.4]*2")
+$: hall(ost.s("strings_spic").clip(1).release(0.15).gain(1.1), 0.25).orbit(1)
+$: hall(note("<d4 f4 e4 c4>").s("gm_french_horn").section(4).secspread(9).sectime(18).attack(0.08).release(0.6).gain(0.9), 0.35).orbit(2)
+$: hall(note("<[d3,f3,a3] [d3,f3,bb3]>").s("trombone").section(3).release(0.7).gain(0.75), 0.3).orbit(3)
+$: hall(note("<d2 bb1>").s("tuba").release(0.7).gain(0.9), 0.25).orbit(3)
+$: arrange([3, silence], [1, hall(s("timpani_roll").n(5).clip(1).gain(ramp(0.05, 0.8, 'exp')), 0.3)]).orbit(5)
+$: arrange([4, silence], [1, hall(stack(s("impact").n(9), s("taiko_ens").n(8)).gain(0.9), 0.45)]).orbit(6)
 ```
 
 ## 6. Mix defaults that worked

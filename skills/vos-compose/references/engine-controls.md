@@ -233,6 +233,7 @@ reverbs, so a part can have a short room while another on the same bus has a hal
 | `roomdim` | the low-pass the tail closes down to as it decays | Hz | 2000, or the type's |
 | `roomfade` | fade-in of the tail | s | 0.1, or the type's |
 | `roomtype` | the kind of space, see the next table | a word | none: a plain smooth tail |
+| `roomir` | with `roomtype("ir")`: which recorded room. `karlskirche`, `notredame` or `standrews` (the sounds `ir_karlskirche`, `ir_notredame`, `ir_standrews`) | a name | notredame |
 | `roomgate` | gated reverb: the tail is cut after this long, with a 10 ms close | s, try 0.15 to 0.4 | off |
 
 | room type | early reflections | tail |
@@ -241,8 +242,23 @@ reverbs, so a part can have a short room while another on the same bus has a hal
 | plate | none | fastest onset (1.5 ms) and brightest, 16 kHz closing to 6 kHz |
 | hall | 12, from 9 to 75 ms | slow build (35 ms), dark, 9 kHz closing to 1.5 kHz |
 | chamber | 8, from 5 to 40 ms | between room and hall (12 ms), 11 kHz closing to 2.5 kHz |
+| ir | the recording's own | a real room recorded: the impulse response `roomir` names, its own length and colour |
 
 Every type has the energy of the plain reverb of the same `roomsize`, so swapping types keeps the level.
+
+**Recorded rooms.** `roomtype("ir")` puts a recorded impulse response in the reverb instead of the made one. The
+three are churches: `karlskirche` rings longest (about 6 s), `notredame` is a stereo recording (about 3.5 s) and
+`standrews` is the shortest (about 1.5 s). A mono recording is made stereo the same way every render (two chains
+of allpasses, one per side). The file is a sound like any other: it is fetched, listed among the files a render
+played, and held to the sound set.
+
+- The level matches the made reverb of the same length, so `room` means what it does with the other types.
+- `roomsize` set with `roomtype("ir")` cuts the recording to that many seconds (faded over its last third). Unset,
+  the whole recording plays.
+- `roompre` and `roomhp` work on it as on the other types; `roomlp`, `roomdim`, `roomfade` and `roomgate` do not
+  (the recording has its own colour and decay).
+- Orchestral parts on one bus in one hall read as one orchestra: give every part the same `roomir`, and set the
+  depth with `room` (more for horns and the back of the stage, less for the strings' attack).
 
 ### Delay
 
@@ -283,6 +299,7 @@ $: s("~ cp").bank("RolandTR909").orbit(2).room(0.25).roomsize(0.6).roomtype("roo
 $: s("~ ~ ~ sd").bank("LinnDrum").orbit(2).room(0.8).roomtype("plate").roomgate(0.25).delay(0.3).delaytime(0.125).dline(1)
 $: note("~ c5 ~ e5").s("triangle").orbit(3).delay(0.4).delaytime(0.375).delayfeedback(0.55).delaylp(2500).pingpong(1)
   .room(0.5).roomsize(3).roomtype("hall").roompre(0.03).roomhp(250)
+$: note("<[d3,f3,a3] [c3,e3,g3]>").s("horn_stac").orbit(4).room(0.4).roomtype("ir").roomir("karlskirche").roompre(0.02).roomhp(180)
 ```
 
 ## 5. Performance controls (per note)
@@ -308,12 +325,22 @@ $: note("~ c5 ~ e5").s("triangle").orbit(3).delay(0.4).delaytime(0.375).delayfee
 | `swell` | reverse swell: the note is rendered alone with its sends, reversed, and placed so it ends on the target with a 50 ms fade-in. The forward note is not played | length in s | off |
 | `swellat` | target of the swell. Notes with one target render together and end together | cycles | the note's own start |
 | `cut` | choke group: a new note in the group stops the ones sounding, with a 4 ms fade | any id | none |
+| `section` | one note played by this many players: copies a little apart in pitch, time and place, each at 1 over the square root of the count, so the part gets wider and not louder | 1 to 16 | 1 |
+| `secspread` | how far the copies are apart in pitch, either side of the note (centred, so the section stays in tune) | cents, try 4 to 12 | 8 |
+| `sectime` | how late the copies come after the first, which is on time | ms, try 8 to 30 | 15 |
+| `secpan` | how much of the stereo field the copies spread over, around the note's own pan | 0 to 1 | 0.5 |
 
 - Mono groups are per orbit and sound. For legato the notes must touch: use `.legato(1)` or a little more.
   A mono note that does not touch the one before takes over its voice with a 6 ms crossfade.
 - Layered sounds: every drum machine bank, the kit sounds such as `kit_snare`, and layered instruments such as
   `marimba` and `flute_stac`. The layers split the velocity range evenly. `gain` never picks a layer.
 - On layered sounds the takes rotate unless the note sets `.rr(0)`, or a kit sound sets `n` (then `n` is the file).
+- `section` on a sampled sound with takes gives each copy the next take, so `horn_stac` with `.section(2)` plays
+  both recordings of the note; a sound with one take plays it pitched and timed apart. On a synth each copy is a
+  voice of its own. `section(1)` is the note itself, and the offsets come from the note and the render's seed,
+  so a section renders the same every time.
+- A section suits parts a section plays: unison horns, trombones, a doubled line. Chords stay clean with 2 to 4
+  copies; a fast line wants a small `sectime` (8 to 12) so it stays on the beat.
 
 ```js
 setcpm(92 / 4)
@@ -323,6 +350,7 @@ $: note("c2 c2 eb2 g1").s("sawtooth").lpf(600).legato(1.02).mono(1).glide(0.06)
 $: note("e5 ~ g5 ~").s("triangle").vib(5.5).vibmod(0.3).vibdelay(0.25).vibrise(0.3).drift(4).bend(ramp(-2, 0, 'exp', 0.15))
 $: s("hh*8").bank("RolandTR909").velocity("[0.9 0.35 0.6 0.4]*2").rr(2)
 $: s("<cr ~ ~ ~>").bank("RolandTR909").swell(1.5).room(0.8)
+$: note("<d4 f4 e4 c4>").s("gm_french_horn").section(4).secspread(9).sectime(18).secpan(0.6).release(0.5).gain(0.8)
 ```
 
 ## 6. Voice core and oscillators
