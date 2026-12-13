@@ -61,6 +61,19 @@ describe('stems from parts', () => {
     expect(plan.parts.map((p) => p.role)).toEqual(['drums', 'drums', 'bass', 'chords', 'lead'])
     plan.events.forEach((e, i) => expect(plan.stemOf[i]).toBe({ bd: 'drums', sd: 'drums', sawtooth: 'bass' }[e.value.s as string] ?? 'other'))
   })
+  test('a note written as a number in text, fractions included, is planned like any other', () => {
+    // a sample pitched between two semitones is written this way (line() takes its notes as text); the
+    // engine plays the number
+    const code = `setcpm(120/4)
+$: s("bd*4")
+$: line([[1, 0, 4, (36).toFixed(2), 0.9], [1, 4, 4, (34.8).toFixed(2), 0.9], [1, 8, 8, '31.25', 0.9]], { bars: 1 }).s("sawtooth").lpf(400)   // part: bass
+$: note("<[c4,eb4,g4] [bb3,d4,f4]>").s("triangle")
+`
+    const plan = planStems(code, 8, 'groups')
+    expect(plan.names).toEqual(['drums', 'bass', 'other'])
+    expect(names(plan.parts)).toEqual(['bd', 'bass', 'triangle'])
+    expect(plan.parts.map((p) => p.role)).toEqual(['drums', 'bass', 'chords'])
+  })
   test('a role named for a part moves it to that stem', () => {
     const plan = planStems(CODE, 8, 'groups', { sine: 'drums', snare: 'lead' })
     plan.events.forEach((e, i) => expect(plan.stemOf[i], e.value.s).toBe({ bd: 'drums', sine: 'drums', sawtooth: 'bass' }[e.value.s as string] ?? 'other'))

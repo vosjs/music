@@ -108,7 +108,13 @@ function identOf(e: any): string | undefined {
 }
 
 const midiOf = (v: any): number | undefined => {
-  if (v.note !== undefined) return typeof v.note === 'number' ? v.note : noteToMidi(String(v.note))
+  if (v.note !== undefined) {
+    if (typeof v.note === 'number') return v.note
+    // a note may be a number written as text, fractions included ("34.80": a sample pitched between two
+    // semitones), which the engine plays as that number
+    const text = String(v.note).trim(), n = Number(text)
+    return text !== '' && Number.isFinite(n) ? n : noteToMidi(text)
+  }
   if (typeof v.freq === 'number') return 69 + 12 * Math.log2(v.freq / 440)
   return undefined
 }
