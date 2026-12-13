@@ -24,8 +24,8 @@ npx vos-music render piece.js bars.wav --bars 9..12 --times 4   # only those bar
 
 A render runs in the installed Google Chrome, or with `--pinned` in the
 Chromium that `npx playwright install chromium` downloads.
-`npx vos-music --help` lists the other commands: `check`, `cards`,
-`reference`, `tempo`, `notes-check`, `arrangement-check` and `clarity-check`.
+`npx vos-music --help` lists the other commands: `check`, `sounds`,
+`tempo`, `notes-check`, `arrangement-check` and `clarity-check`.
 
 ```js
 import { evaluate } from '@vosjs/music' // the notation: code to events, no browser

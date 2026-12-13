@@ -35,8 +35,8 @@ A render needs the sound files, which are not in git. Download them once
 with `pnpm --filter @vosjs/music sounds fetch <dir>` (about 1.1 GB, each file
 held to its hash) and point `VOS_MUSIC_SOUNDS` at that folder.
 
-The commands the package installs as `vos-music` (`render`, `check`, `cards`,
-`sounds`, `notes-check`, `arrangement-check`, `clarity-check`) run from source
+The commands the package installs as `vos-music` (`render`, `check`, `sounds`,
+`tempo`, `notes-check`, `arrangement-check`, `clarity-check`) run from source
 here as `pnpm --filter @vosjs/music <command>`. Each is one function in
 `packages/music/src/cli` that both call, so a new flag is written once, with
 its line in the command's `--help`.
