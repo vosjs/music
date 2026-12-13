@@ -112,6 +112,7 @@ Names in brackets are aliases that play the same sound.
 | | `click`, `bleep`, `glitch`, `glitch2`, `noise2`, `speakspell` | short electronic one-shots by `n` |
 | textures | `vinyl`, `vinyl_crackle`, `tape_hiss`, `room_tone` | noise beds. Heard as murk, see section 4 |
 | voices, pads | `vox_aah`, `vox_chop` | one male voice on "ah", D2 to A#3: sustained, and 0.3 s stabs |
+| | `vox_cc0`, `vox_cc0_f`, `vox_cc0_m`, `vox_cc0_breath` | 53 dry vocal one-shots by `n`: female sung ad-libs ("ah", "yeah", "hey", "woo", n 0 to 24), male shouts and tags ("hey", "let's go", "here comes the drop", n 25 to 45), breaths and vocal hits (n 46 to 52); `vox_cc0_f`, `vox_cc0_m` and `vox_cc0_breath` hold each group from n 0. Pitch and length per file: `sounds/LICENSES.md` |
 | | `gm_choir_aahs`, `gm_synth_choir`, `gm_pad_warm` | a synthetic choir, a synth voice, a two-saw pad. Heard as fake, see section 4 |
 
 ## 3. Licences: what cannot be in a CC0 release
