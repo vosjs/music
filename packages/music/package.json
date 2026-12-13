@@ -61,19 +61,13 @@
     "./cli": {
       "types": "./dist/cli/index.d.ts",
       "import": "./dist/cli/index.js"
-    },
-    "./reference": {
-      "types": "./dist/reference/index.d.ts",
-      "import": "./dist/reference/index.js"
-    },
-    "./reference/cards/*": "./reference/cards/*"
+    }
   },
   "bin": {
     "vos-music": "dist/cli.js"
   },
   "files": [
     "dist",
-    "reference",
     "sounds/LICENSES.md",
     "sounds/CREDITS.md"
   ],
@@ -88,8 +82,6 @@
     "notes-check": "tsx scripts/notes-check.ts",
     "arrangement-check": "tsx scripts/arrangement-check.ts",
     "check": "tsx scripts/check.ts",
-    "cards": "tsx scripts/cards.ts",
-    "reference": "tsx scripts/reference.ts",
     "clarity-check": "tsx scripts/clarity-check.ts"
   },
   "dependencies": {

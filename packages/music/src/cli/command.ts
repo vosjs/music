@@ -45,7 +45,7 @@ export function read(args: string[], valued: string[]) {
 export const typed = (at: Where, path: string) => resolve(at.cwd, path)
 
 let root: string | undefined
-/** A file that ships beside the code (reference/cards, sounds/LICENSES.md). This module is src/cli/ in the
+/** A file that ships beside the code (sounds/LICENSES.md). This module is src/cli/ in the
  *  repository and a file of dist/ in a built package, so the package's own folder is found by walking up. */
 export function packageFile(...parts: string[]): string {
   if (!root) {
