@@ -1,6 +1,6 @@
 // The measures the arrangement study takes from AUDIO (three stems split out of a render, and notes
 // transcribed from them), taken here from a piece's exact events instead, under the study's own names,
-// so a piece can be laid beside a reference card measured from a human track.
+// so a piece can be laid beside targets measured from human tracks.
 //
 // These are ANALOGUES, not ports: the study reads onset strength and chroma off a spectrogram, and this
 // reads onsets and pitches off the event list. The arithmetic after that first step is the study's.

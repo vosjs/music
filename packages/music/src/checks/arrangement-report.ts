@@ -1,5 +1,5 @@
 // The arrangement of a piece as a report: its parts and their roles, the bar-by-bar layer map, the chord
-// of every bar, how it ends, and its measures laid beside their targets or beside a reference card.
+// of every bar, how it ends, and its measures laid beside their targets.
 //
 // Every row is advice. A row says PASS or FAIL only where the target was measured the way the piece is
 // measured here (from exact events, or a measure that survives the move from audio to events); every
@@ -15,7 +15,6 @@
 // `arrangementOf` and `checkArrangement` RUN the piece's code (it is JavaScript). Call them only with
 // code you would run yourself. `arrangementOfEvents` and everything after it are pure.
 
-import { seriesQuantile } from './arrangement-np.ts'
 import { pieceEvents, type ArrRole, type PieceEvents } from './arrangement-load.ts'
 import { exactArrangement, perBarConditionals, type Layer, type Measures } from './arrangement.ts'
 import { rhythmArrangement, type Lane } from './arrangement-rhythm.ts'
@@ -167,89 +166,6 @@ export type ArrangementReport = Arrangement & { file: string; rows: ArrangementR
 export function checkArrangement(file: string, code: string, seconds: number, opts: ArrangementOptions & { targets?: ArrangementTarget[] } = {}): ArrangementReport {
   const a = arrangementOf(code, seconds, { ...opts, id: opts.id ?? file })
   return { ...a, file, rows: arrangementRows(a, opts.targets) }
-}
-
-/** a reference card: the study's names, each a number, a range, a summary or a word */
-export type ReferenceCard = Record<string, unknown>
-type CardValue = { kind: 'value'; v: number } | { kind: 'range'; lo: number; hi: number; mid?: number } | { kind: 'word'; w: string }
-const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
-function cardValue(x: unknown): CardValue | undefined {
-  if (isNum(x)) return { kind: 'value', v: x }
-  if (typeof x === 'string') return { kind: 'word', w: x }
-  if (Array.isArray(x) && x.length === 2 && isNum(x[0]) && isNum(x[1])) return { kind: 'range', lo: x[0], hi: x[1] }
-  if (x && typeof x === 'object') {
-    const o = x as Record<string, unknown>
-    const lo = [o.p25, o.min, o.lo, o.low].find(isNum), hi = [o.p75, o.max, o.hi, o.high].find(isNum)
-    const mid = [o.median, o.value, o.mean].find(isNum)
-    if (lo !== undefined && hi !== undefined) return { kind: 'range', lo, hi, mid }
-    if (mid !== undefined) return { kind: 'value', v: mid }
-  }
-  return undefined
-}
-
-export type CompareOptions = {
-  /**
-   * what the card was measured from. 'audio' (the default) reads a bare name as the producers' merged
-   * table does (stems, rhythm, code, exact); 'exact' reads a bare name as an exact-event measure first.
-   */
-  basis?: 'audio' | 'exact'
-  /** with a single reference value: PASS within this relative distance (0.25 is a quarter), else rows are advice */
-  within?: number
-}
-
-/**
- * A piece laid beside a reference card: one row for every name on the card that is a measure (a name the
- * piece has no measure for is a row saying so; a key that is not a number, a range or a word is skipped).
- * A card value may be a number, a `[low, high]` pair, or an object with `p25`/`p75` (or `min`/`max`) and
- * `median` (or `value`), which is what `summarizeMeasures` returns.
- */
-export function compareToReference(a: Arrangement, card: ReferenceCard, opts: CompareOptions = {}): ArrangementRow[] {
-  const order: MeasureSet[] = opts.basis === 'exact' ? ['exact', 'rhythm', 'code', 'stems'] : ['stems', 'rhythm', 'code', 'exact']
-  const source = `reference card (${opts.basis ?? 'audio'})`
-  const label = (name: string) => ARRANGEMENT_TARGETS.find((t) => t.metric === name.replace(/^[xarsg]_/, ''))?.label ?? ''
-  const rows: ArrangementRow[] = []
-  for (const [name, raw] of Object.entries(card)) {
-    const c = cardValue(raw)
-    if (!c) continue
-    if (c.kind === 'word') {
-      if (name !== 'ending_type' && name !== 'ending') continue
-      rows.push({ item: name, label: 'how it ends', measured: a.ending.type, target: c.w, source, result: 'advice', reason: a.ending.type === c.w ? 'the same kind of ending' : 'a different kind of ending (read from events by a rule of this package)', value: NaN })
-      continue
-    }
-    const target = c.kind === 'value' ? fmt(c.v) : `${fmt(c.lo)} to ${fmt(c.hi)}${c.mid !== undefined ? ` (median ${fmt(c.mid)})` : ''}`
-    const m = measureOf(a, name, order)
-    if (!m) { rows.push({ item: name, label: label(name), measured: '-', target, source, result: 'n/a', reason: 'not a measure taken from events', value: NaN }); continue }
-    const v = m.value
-    if (v === undefined || Number.isNaN(v)) { rows.push({ item: name, label: label(name), measured: '-', target, source, result: 'n/a', reason: 'the piece has no part this is measured on, or too few notes', value: NaN }); continue }
-    const like = m.set === 'stems' ? (opts.basis === 'exact' ? 'the card is exact and this value is an analogue of an audio measure' : 'an events analogue of an audio measure: near, not the same measurement')
-      : opts.basis === 'exact' ? '' : 'the card is from audio and this value from exact events: not the same measurement'
-    if (c.kind === 'range') {
-      const out = v < c.lo ? `under the range by ${fmt(c.lo - v)}` : v > c.hi ? `over the range by ${fmt(v - c.hi)}` : 'inside the range'
-      const held = !like
-      rows.push({ item: name, label: label(name), measured: fmt(v), target, source, result: held ? (v < c.lo || v > c.hi ? 'FAIL' : 'PASS') : 'advice', reason: [out, like].filter(Boolean).join('; '), value: v })
-    } else {
-      const d = v - c.v
-      const rel = c.v !== 0 ? Math.abs(d) / Math.abs(c.v) : Math.abs(d)
-      const out = d === 0 ? 'equal' : `${d > 0 ? 'above' : 'below'} the reference by ${fmt(Math.abs(d))}${c.v !== 0 ? ` (${(rel * 100).toFixed(0)} %)` : ''}`
-      const held = opts.within !== undefined && !like
-      rows.push({ item: name, label: label(name), measured: fmt(v), target, source, result: held ? (rel <= opts.within! ? 'PASS' : 'FAIL') : 'advice', reason: [out, like].filter(Boolean).join('; '), value: v })
-    }
-  }
-  return rows
-}
-
-export type MeasureSummary = { n: number; median: number; p25: number; p75: number }
-/**
- * Several pieces as one reference: per measure the median and the quartiles over the pieces that have
- * it (the study's way of laying corpora side by side). The result is a card `compareToReference` reads.
- */
-export function summarizeMeasures(list: Measures[]): Record<string, MeasureSummary> {
-  const out: Record<string, MeasureSummary> = {}
-  for (const name of [...new Set(list.flatMap((m) => Object.keys(m)))]) {
-    const xs = list.map((m) => m[name]).filter((v) => v !== undefined && !Number.isNaN(v))
-    if (xs.length) out[name] = { n: xs.length, median: seriesQuantile(xs, 0.5), p25: seriesQuantile(xs, 0.25), p75: seriesQuantile(xs, 0.75) }
-  }
-  return out
 }
 
 /** The report as text, or as markdown tables. */

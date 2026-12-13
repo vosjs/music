@@ -1,31 +1,26 @@
 // The gate: everything that can be measured about a piece without ears, in one report. Loudness and true
 // peak and what the render played, how clear the mix is (from the render's stems and returns), the notes,
-// the arrangement beside its targets, and, with --card, the piece beside the structure of a human-made
-// track. Every row is advice with its number: nothing blocks, and a clean report does not mean the piece
-// sounds good.
+// the arrangement beside its targets. Every row is advice with its number: nothing blocks, and a clean
+// report does not mean the piece sounds good.
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { ARRANGEMENT_TARGETS, checkArrangement, checkClarity, checkNotes, compareToReference, formatArrangementReport, formatClarityReport, formatNotesReport, STOCK_GROUPS, type StockGroup } from '../checks/index.ts'
+import { ARRANGEMENT_TARGETS, checkArrangement, checkClarity, checkNotes, formatArrangementReport, formatClarityReport, formatNotesReport, STOCK_GROUPS, type StockGroup } from '../checks/index.ts'
 import { renderStems, SoundSetError } from '../node/index.ts'
-import { parseReferenceCard, PRODUCER_LABELS } from '../reference/cards.ts'
 import { SOUND_SETS, type SoundSet } from '../sounds/index.ts'
-import { packageFile, read, typed, usage, type Command } from './command.ts'
+import { read, typed, usage, type Command } from './command.ts'
 
 type Row = { item: string; measured: string; target: string; result: string; reason: string }
 
 export const check: Command = {
   name: 'check',
   summary: 'everything that can be measured about a piece without ears, in one report',
-  usage: ['<piece.js> <seconds> [--card <slug>] [--all] [--genre upbeat|chill|groove|cinematic|minimal] [--noise-bed] [--set cc0|cc-by] [--no-render] [--drop id4,...] [--md] [--json]'],
+  usage: ['<piece.js> <seconds> [--genre upbeat|chill|groove|cinematic|minimal] [--noise-bed] [--set cc0|cc-by] [--no-render] [--drop id4,...] [--md] [--json]'],
   help: `Loudness, true peak and what the render played; how clear the mix is; the notes; the arrangement beside
 its targets. Every row is advice with its number: nothing blocks, and a clean report does not mean the
 piece sounds good.
 
---card       lays the piece beside a reference card (see the cards command): the numbers producers quote, or
-             with --all every measure the card holds. A card is measured from audio and a piece from its
-             exact events, so most of those rows are two different measurements side by side, and say so.
---genre      names the stock group the clarity rows compare with (with --card and no --genre, the card's
-             own mood). --noise-bed says the genre carries a noise bed on purpose.
+--genre      names the stock group the clarity rows compare with. --noise-bed says the genre carries a
+             noise bed on purpose.
 --set        holds the render to a sound set (a piece for a CC0 release is checked with --set cc0).
 --no-render  skips the audio rows (no sounds directory needed).
 --drop       leaves out the targets measured on the named corpora (stock, id4, ours, gmd, rule).
@@ -33,16 +28,14 @@ piece sounds good.
 
 Exits 0 whatever the rows say.`,
   async run(args, at) {
-    const { opt, has, positional: [fileArg, sec] } = read(args, ['--card', '--set', '--drop', '--genre'])
+    const { opt, has, positional: [fileArg, sec] } = read(args, ['--set', '--drop', '--genre'])
     const set = opt('--set') as SoundSet | undefined
     if (!fileArg || !sec || (set && !SOUND_SETS.includes(set))) { console.error(usage(check, at)); return 2 }
     const file = typed(at, fileArg), seconds = Number(sec), md = has('--md')
     const code = readFileSync(file, 'utf8')
     const drop = (opt('--drop') ?? '').split(',').filter(Boolean)
 
-    const slug = opt('--card')
-    const card = slug ? parseReferenceCard(JSON.parse(readFileSync(packageFile('reference', 'cards', `${slug}.json`), 'utf8'))) : undefined
-    const asked = opt('--genre') ?? card?.mood
+    const asked = opt('--genre')
     const genre = STOCK_GROUPS.includes(asked as StockGroup) ? (asked as StockGroup) : undefined
     if (opt('--genre') && !genre) { console.error(`--genre is one of ${STOCK_GROUPS.join(', ')}`); return 2 }
 
@@ -77,20 +70,8 @@ Exits 0 whatever the rows say.`,
     const arr = checkArrangement(file, code, seconds, { targets: ARRANGEMENT_TARGETS.filter((t) => !drop.includes(t.source)) })
     const targetsReport = formatArrangementReport(arr, md)
 
-    let cardRows: ReturnType<typeof compareToReference> | undefined
-    let cardHead = ''
-    if (card) {
-      const flat: Record<string, unknown> = {}
-      const labels: Record<string, string> = {}
-      if (has('--all')) for (const group of Object.values(card.summary)) Object.assign(flat, group)
-      for (const [label, [group, name]] of Object.entries(PRODUCER_LABELS)) { flat[name] = card.summary[group][name]; labels[name] = label }
-      if (card.form.ending.type) flat.ending = card.form.ending.type
-      cardRows = compareToReference(arr, flat, { basis: 'audio' }).map((row) => ({ ...row, label: labels[row.item] ?? row.label }))
-      cardHead = `"${card.title}" by ${card.artist} (${card.licence}), ${card.analysis.grid.bars} bars at ${Math.round(card.analysis.grid.bpm)} BPM${card.caveats.length ? `; the card carries ${card.caveats.length} caveat(s), read them` : ''}`
-    }
-
     if (has('--json')) {
-      console.log(JSON.stringify({ file, seconds, audio, clarity: clarityJson, notes, arrangement: arr, card: cardRows && { slug, rows: cardRows } }, null, 1))
+      console.log(JSON.stringify({ file, seconds, audio, clarity: clarityJson, notes, arrangement: arr }, null, 1))
       return 0
     }
     const table = (rows: Row[]) => rows.map((r) => `${r.result.padEnd(6)}  ${r.item.padEnd(28)}  ${r.measured.padEnd(22)}  ${r.target.padEnd(30)}  ${r.reason}`).join('\n')
@@ -100,11 +81,6 @@ Exits 0 whatever the rows say.`,
     if (clarity) console.log(`## Clarity${genre ? `, beside the ${genre} stock group` : ' (no stock group named: --genre)'}\n\n${clarity}\n`)
     console.log(`## Notes\n\n${formatNotesReport(notes, md)}\n`)
     console.log(`## Arrangement, beside the targets\n\n${targetsReport}\n`)
-    if (cardRows) {
-      console.log(`## Beside the card ${slug}: ${cardHead}\n`)
-      console.log('The card was measured from audio and the piece from its exact events. Copy the STRUCTURE (how long chords hold, when parts enter and leave, where the rhythm sits), never a note.\n')
-      console.log(table(cardRows.map((r) => ({ item: r.label || r.item, measured: r.measured, target: r.target, result: r.result, reason: r.reason }))))
-    }
     return 0
   },
 }

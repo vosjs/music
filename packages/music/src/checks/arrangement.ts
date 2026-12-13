@@ -4,8 +4,8 @@
 //
 // 1 cycle = 1 bar of 4/4, and a bar has 16 slots. A "musical part" is a `$:` part, or several that are
 // one layered instrument (arrangement-load.ts), that is not an effect and plays in at least two bars.
-// Every number keeps the name it has in the study it comes from, so that a piece can be laid beside a
-// reference measured the same way. These are advice: nothing here passes or fails a piece.
+// Every number keeps the name it has in the study it comes from, so that a piece can be laid beside
+// targets measured the same way. These are advice: nothing here passes or fails a piece.
 
 import {
   clusters, decimalRound, floorDiv, groupBy, groupQuantile, kahanMean, mean, median, pmod, rint, roundTo, seriesQuantile, share, sortBy, sortByQuick, std, sum, uniqueSorted,
