@@ -174,7 +174,7 @@ export async function renderStems(code: string, opts: RenderStemsOptions): Promi
   const mix = piece.automation(opts.seconds) as MixInput | undefined
   const seed = opts.seed ?? 1
   const browser: Browser = opts.browser ?? (await launchBrowser())
-  const base = { seconds: opts.seconds, sounds: opts.sounds, packs: piece.packs, packsDir: opts.packsDir, soundsDir: opts.soundsDir, sampleRate: opts.sampleRate, seed, browser, cps: piece.cps }
+  const base = { seconds: opts.seconds, sounds: opts.sounds, packs: piece.packs, packsDir: opts.packsDir, soundsDir: opts.soundsDir, sampleRate: opts.sampleRate, seed, browser, cps: piece.cps, ...(piece.bounces().length ? { bounces: piece.bounces() } : {}) }
   // every bus the piece uses, with its returns shut
   const dryMix = (): MixInput => {
     const buses: Record<number, Record<string, any>> = {}

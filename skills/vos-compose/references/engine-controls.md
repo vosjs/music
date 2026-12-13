@@ -1,4 +1,4 @@
-# Engine controls: buses, automation, sends, performance, voice, filters, helpers
+# Engine controls: buses, automation, sends, performance, voice, filters, helpers, dubstep tools
 
 Look a name up here for its meaning, unit, range and default. Every name was read in the engine's code.
 Each section ends with a piece that evaluates by itself. Units unless a row says otherwise: s, Hz, dB, 0 to 1.
@@ -24,7 +24,11 @@ Without these, a control holds one value for the whole note, read at the note's 
 
 Controls that can move inside a note: `gain`, `postgain`, `lpf`, `hpf`, `bpf`, `lpq`, `hpq`, `bpq`, `pan`, `room`,
 `delay`, `dry`, `vib`, `vibmod`, `bend`, `speed`, `tremolo`, `phaser`, `phaserdepth`, `chorus`, `chorusrate`,
-`autopan`, `autopandepth`, and the EQ controls (`lshelf`, `peak`, `notch` and their partners).
+`autopan`, `autopandepth`, the EQ controls (`lshelf`, `peak`, `notch` and their partners), and the dubstep tools
+`fmi`, `fmfb`, `formant`, `formantmix`, `ott`, `clipdb` (section 11), and `comb`, `combfb`, `combdetune`,
+`combdamp`, `flanger`, `flangerrate`, `flangerdepth`, `flangerdelay`, `flangerfb`, `phaserfb`, `tattack`, `tsustain`,
+`wsdrive`, `wsmix`, `voq`, `vtilt`, `vbreath`, `wtpos` (section 12). For a repeating wobble inside a note use the
+per-note LFO of section 11 instead of a lane.
 
 - Any other control given a ramp or `.cont()` is read once, at the note's start. That includes `velocity`, `sync`,
   `res`, `drive`, `pw` and `fmorph`: change those per note with a pattern.
@@ -43,8 +47,9 @@ $: note("a4 ~ e4 ~").s("sine").gain(ramp(0, 0.5, 's')).bend(ramp(-2, 0, 'exp', 0
 `.orbit(n)` sends a part to bus n (default 1). `mix(orbit, {...})` sets that bus; `bus` is the same function.
 Repeated calls for one bus merge. A bus processes the sum of its parts plus their reverb and delay returns.
 
-Chain order: EQ (low shelf, peak, peak 2, high shelf, notch), high-pass, low-pass, band-pass, saturation,
-compressor, tremolo, auto-pan, phaser, chorus, width and mono bass, tape stop and stutter, `gain`.
+Chain order: EQ (low shelf, peak, peak 2, high shelf, notch), high-pass, low-pass, band-pass, saturation, waveshaper,
+OTT, transient shaper, compressor, tremolo, auto-pan, phaser, comb, flanger, chorus, width and mono bass, monobelow /
+widthabove, tape stop and stutter, clipper, `gain`.
 `wet` and `dry` scale the two paths before the chain. Ducking acts on the bus output, after `gain`.
 
 ### Compressor
@@ -101,6 +106,12 @@ the filters. The slopes are bus keys only.
 | `tremolo`, `phaser`, `chorus`, `autopan` and their partners | the modulation effects of section 8, with the same names, on the whole bus | see section 8 | off |
 | `tapestop` | a tape stop: one edit or a list | see below | none |
 | `stutter` | a beat repeat: one edit or a list | see below | none |
+| `ott` and its partners | OTT-style 3-band upward and downward compression on the bus (section 11) | 0 to 1, try 0.2 to 0.5 | off |
+| `clipper`, `clipdb`, `clipceil`, `clipknee` | a 4x oversampled soft or hard clipper, the last stage before `gain` (section 11) | soft or hard; dB | off |
+| `monobelow`, `widthabove` (+ `width`) | phase-matched mid/side: mono below a frequency, width only above one (section 12) | Hz | off |
+| `tattack`, `tsustain` | transient shaper, after OTT, before the compressor (section 12) | dB | 0 |
+| `wshape` and its partners | waveshaper menu (fold, diode, asym, ...), after `sat` (section 12) | see section 12 | off |
+| `comb`, `flanger`, `phaserstages`, `phaserfb` and partners | comb filter, flanger, multi-stage phaser, after the phaser stage (section 12) | see section 12 | off |
 
 Edit lists are written in cycles: `mix(n, { tapestop: [at, len, curve] })` and
 `mix(n, { stutter: [at, len, count, gate, pitch, decay] })`. Each may also be an object with those keys, or a
@@ -161,6 +172,7 @@ mix(3, { sat: 0.5, sattype: "tube", satsub: 120, stutter: [[3.5, 0.125, 4, 0.5, 
 | `ceiling` | true-peak ceiling of the limiter | dBTP | -1 |
 | `maxgr` | the most the limiter may take off. A hotter piece is turned down as a whole instead | dB | 3 |
 | `limitrelease` | limiter release | s | 0.15 |
+| `clipper`, `clipdb` | a clipper as the last in-graph stage, so the master runs clip, then the limiter. Leave `lufs` unset for a clip-first master (section 11) | soft or hard; dB, try 2 to 6 | off |
 | `monobass` | as on a bus: keeps the low end in the middle of the whole mix | Hz, try 100 to 150 | off |
 
 - After the master chain the render applies the loudness target, then the trim that `maxgr` asks for, then the
@@ -224,10 +236,14 @@ Every type has the energy of the plain reverb of the same `roomsize`, so swappin
 |---|---|---|---|
 | `duck` (`duckorbit`) | each note of this part pulls the named orbit down | an orbit number, or several as `"2:3"` | none |
 | `duckdepth` | how far: the gain falls to 1 minus the square root of the depth | 0 to 1, or one per orbit as `"0.25:0.08"` | 1 |
-| `duckonset` | fall time, at least 6 ms | s | 0.003 |
-| `duckattack` | recovery time back to full level | s, try 0.1 to 0.3 | 0.1 |
-| `duckmode` | all: the whole orbit. wet: its reverb and delay returns. dry: its dry signal | a word | all |
+| `duckonset` | fall time, at least 6 ms; one per target as `"0.006:0.01"` | s | 0.003 |
+| `duckattack` | recovery time back to full level, linear in dB; one per target as `"0.1:0.12"` | s, try 0.1 to 0.3 (kick 0.08 to 0.15, snare 0.05 to 0.1) | 0.1 |
+| `duckmode` | all: the whole orbit. wet: its reverb and delay returns. dry: its dry signal. low: only the band below `duckfreq` | a word | all |
+| `duckdb` | depth as dB of reduction instead of `duckdepth`, one per target: `"30:3"` | dB, sub 20 to 40, mid bass 2 to 4 | none |
+| `duckfreq` | crossover for `duckmode("low")` (24 dB per octave), fixed per target bus by the first note that ducks it | Hz | 150 |
 
+- Several sources work together: a kick part and a snare part may both duck the same buses. Lists (`"2:3"`) give
+  every target its own depth and release (before 2026-12-12 only the first item of a list arrived).
 - A kick that clears another part's tail on every hit, the dry signal staying put:
   `.duck(3).duckmode("wet").duckdepth(0.8).duckattack(0.25)` on the kick part.
 - `dry` per note scales that note's dry signal: `.dry(0)` leaves the sends alone.
@@ -548,3 +564,250 @@ const drums = s("bd*4, ~ cp, hh*8").bank("RolandTR909")
 const riff = note("<c2 c2 eb2 f2>*2").s("sawtooth").lpf(700)
 $: arrange([4, riff], [8, stack(drums, riff)], [4, drums.mask("<1 1 1 [1 0]>")])
 ```
+
+## 11. Dubstep tools: OTT, formant morph, clippers, per-note LFO, FM feedback, resampling
+
+Each control below is measured by a probe in the engine's render tests (`test/dub.render.test.ts`, 43 probes).
+Pieces that use none of them sound exactly as before.
+
+### OTT (per note, on a bus, on the master)
+
+Ableton's OTT preset: three bands split at 88.3 Hz and 2.5 kHz, each compressed downward (almost limiting) and
+upward (4:1) towards about -13 dBFS rms, so the level holds through a filter sweep and quiet detail comes up. In a
+voice it sits after `shape`/`distort`; on a bus after `sat`. Put a modulated bass on its own bus and use the bus OTT.
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `ott` | amount (dry/wet of the whole stage). Setting it switches OTT on | 0 to 1, try 0.2 to 0.5 | off |
+| `otttime` | multiplies attack and release (preset: 13.5 to 47.8 ms and 132 to 282 ms). 0.2 flattens a 1/4-note wobble | 0.05 to 4 | 1 |
+| `ottlow`, `ottmid`, `otthigh` | each band's own amount. 0 leaves the band unprocessed: `ottlow: 0` keeps the sub out | 0 to 1 | 1 |
+| `ottup`, `ottdown` | scale the upward / downward compression | 0 to 1 | 1 |
+| `ottgain` | output trim | dB | 0 |
+| `ottxlow`, `ottxhigh` | crossovers | Hz | 88.3, 2500 |
+
+### Formant morph (per note)
+
+Three band-passes (F1, F2, F3) that move along a vowel sequence. Vowels: `oo` `aw` `ah` `uh` `ae` `eh` `ih` `er`
+`ee` (also `u` `o` `a` `e` `i`). It sits after the filters, before `shape`/`distort`: give it a bright source (a saw,
+FM at index 3 or more, `drive`), or no vowel shows. Strudel's fixed `vowel` stays as it was.
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `formant` | position along the sequence. A ramp, `.cont()` or `lfoformant` moves it inside the note | 0 to 1 | 0 |
+| `formantseq` | the vowel sequence: `"aw:ah:ee"` is a yoi, `"oo:ah"` a wow | vowel names joined by `:` | `"oo:aw:ah:eh:ee"` |
+| `formantq` | sharpness of the three peaks | 4 to 10 | 8 |
+| `formantmix` | dry/wet. A growl's formant layer is about 0.4 | 0 to 1 | 1 |
+
+### Clippers (per note, on a bus, on the master)
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `clipper` | soft or hard clipping, 4x oversampled. Setting it switches the clipper on (`clip` is Strudel's legato) | soft, hard | off |
+| `clipdb` | gain into the clipper | dB, try 2 to 6 on buses and the master, 6 to 18 on a bass | 0 |
+| `clipceil` | the ceiling | dBFS | 0 |
+| `clipknee` | soft only: the curve bends from this far under the ceiling | dB | 6 |
+
+- Density comes from clipping layers (drum bus, bass bus) and then the master, with at most 2 to 3 dB of limiting
+  after it: `master({ clipper: "soft", clipdb: 4, maxgr: 2 })`. Measured on a kick and saw loop: +6 dB into the
+  soft clipper raised -14.6 to -9.9 LUFS with the peak held at 0 dBTP.
+- The engine starts the voices that feed a clipper 4 ms early, so a clipped bus stays on time.
+
+### Per-note LFO (per note)
+
+One tempo-synced LFO per note, restarted at each note. It runs from 0 to 1 (sine, tri and ramp start at 0, so a
+filter wobble starts closed) and drives any of the targets at once, each with its own depth.
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `lfosync` | period as a note value: 4 quarter, 8 eighth, `"8t"` triplet eighth, `"8d"` dotted eighth, 16, `"16t"`, 1 a bar, 0.5 two bars. A pattern changes it per note: `"8 8t 16 4"` | note value | 8 |
+| `lfohz` | a free rate instead | Hz | none |
+| `lfoshape` | sine, tri, ramp (rises), saw (falls), square (high first), sh (sample and hold) | a word | sine |
+| `lfodelay`, `lfofade` | no modulation for the delay, then the depth fades in | note values, try 16 or 8 | 0 |
+| `lfophase` | start phase | 0 to 1 | 0 |
+| `lforetrig` | 0: the LFO runs on the bar grid instead of restarting at each note | 0 or 1 | 1 |
+| `lfolpf` | depth on the low-pass cutoff, added to its value, ramp or envelope | octaves, try 3 to 5 | none |
+| `lfobpf` | depth on the band-pass centre | octaves | none |
+| `lfofm` | depth on the FM index | index units, try 2 to 6 | none |
+| `lfofb` | depth on the FM feedback (FM worklet) | 0 to 1 | none |
+| `lfoformant` | depth on the formant position | 0 to 1 | none |
+| `lfogain` | gain depth: at the LFO's 0 the gain is 1 minus this | 0 to 1 | none |
+| `lfopitch` | depth on the pitch | semitones | none |
+
+Rates at 140 BPM: bar 0.583 Hz, 1/2 1.167, 1/4 2.333, 1/8 4.667, 1/8T 7.0, 1/16 9.333, 1/16T 14.0 (at 150: x 1.071).
+At 1/32 and faster it stops sounding like a wobble.
+
+### FM index and feedback (per note)
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `fmi` | FM index, now also a ramp, `.cont()` or `lfofm`: the wobble parameter of an FM growl | 0.5 (near sine) to 8 (buzzy) | 0 |
+| `fmfb` | the modulator's feedback (towards a saw). On a `sine` voice it switches to the FM worklet | 0 to 1, try 0.1 to 0.3 | off |
+| `fmos` | FM worklet oversampling. On a `sine` voice it switches to the worklet (same sound as the native FM, far less aliasing at high notes or high index) | 1, 2, 4, 8 | 4 with `fmfb` |
+
+Ratios (`fmh`): 1 saw-like (default growl), 2 square-like (riddim), 3 or 4 metallic (tops), 1.498 grainy (never on
+the sub-carrying layer). Bass notes are clean on the native FM; use `fmos` for high notes.
+
+### Resampling: `bounce()` and `slice()`
+
+`bounce(name, pattern, { bars, at, root, tail, fx })` renders `bars` cycles of a pattern (from cycle `at`, default
+0) before the piece, then `fx` (any master keys: `ott`, `clipper`, `sat`, EQ) on the result. `s(name)` then plays
+it like a sample, at its rendered level.
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `bars` (option) | how much of the pattern is rendered | cycles | 1 |
+| `root` (option) | the note that plays the bounce at its own speed; `note()` re-pitches relative to it | a note name | c3 |
+| `tail` (option) | extra seconds so the last notes ring | s | 0 |
+| `.slice(n, indices)` | cuts the sound into n equal slices and plays slice i at each event of the index pattern | n: 8 or 16; indices 0 to n-1, `~` rests | none |
+| `speed` | varispeed, tape style (pitch, length and formants move together): 0.5 is an octave down | ratio, 0.25 to 4 | 1 |
+| `slicefade` | fade at both ends of every slice of a bounce (other samples only when set) | s, 0.002 to 0.005 | 0.003 |
+
+- A bounce may play an earlier bounce, so a sound can be bounced, chopped, re-processed and bounced again.
+- A bounce renders its own pattern, not the piece's mix. To stretch it without changing its pitch, use `stretch`
+  (section 12).
+- A render held to a sound set holds what a bounce plays too: `--set cc0` refuses a piece whose heard bounce plays a
+  credited sound, even a bounce of a bounce. A bounce the piece never plays is not held to the set.
+
+```js
+setcpm(140 / 4)
+// a wobble: the LFO rate changes note by note, fading in over a 16th
+$: note("g1 ~ g1 g1 ~ g1 bb1 ~").s("sawtooth").legato(1).lpf(160).ftype("ladder").res(0.3).drive(0.3)
+  .lfosync("8 8t 16 8 4 8t 16 8").lfolpf(4.5).lfofade(16).hpf(120).orbit(3)
+mix(3, { ott: 0.3, ottlow: 0 })
+// an FM growl: feedback, one LFO on the index and a formant morph aw -> ah -> ee, clipped; OTT on its bus
+$: note("~ ~ g2 ~ ~ g2 ~ ~").s("sine").fmh(1).fmi(1).fmfb(0.2).lfosync(4).lfofm(5)
+  .lfoformant(1).formantseq("aw:ah:ee").formantmix(0.6).clipper("hard").clipdb(6).hpf(150).orbit(4)
+mix(4, { ott: 0.4, ottlow: 0 })
+// the sub ducked by kick and snare: 30 dB on the sub (bus 2), 3 dB on the wobble (bus 3), own releases
+$: note("<g1 g1 eb1 f1>").s("sine").sustain(1).orbit(2)
+$: s("bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~").bank("RolandTR909").orbit(1).duck("2:3").duckdb("30:3").duckattack("0.1:0.12")
+$: s("~ ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~").bank("RolandTR909").orbit(1).duck("2:3").duckdb("30:3").duckattack("0.06:0.07")
+// a riddim chop: one bar of FM bass bounced through OTT and a clipper, sliced at 1/8 and re-pitched
+bounce("chop", note("g1*4").s("sine").fmi(3).fmh(2).lfosync(8).lfofm(4).sustain(1), { bars: 1, root: "g1", fx: { ott: 0.6, clipper: "soft", clipdb: 6 } })
+$: s("chop").slice(8, "0 0 3 ~ 5 2 7 ~").speed("1 1 0.5 1 0.75 1 2 1").hpf(150).orbit(4)
+// the master clip chain: clip the drum bus, clip the master, then at most 2 dB of limiting
+mix(1, { clipper: "soft", clipdb: 3 })
+master({ clipper: "soft", clipdb: 4, clipceil: -0.3, maxgr: 2, ceiling: -1 })
+```
+
+## 12. Dubstep tools, round 2: voice, comb / flanger / phaser, mid/side, transients, wavetable, waveshapers, auto sub
+
+Measured by the probes of `test/dub-round2.render.test.ts` (51). Pieces that use none of
+these sound exactly as before.
+
+### Voice source: `s("voice")` (per note)
+
+A sung/spoken source (glottal pulses, breath, jitter, natural vibrato) for vocal chops, calls and tags that are not
+flat. It says "ah" by default; `syllable` shapes the vowel over the note (the formant controls of section 11 also work).
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `syllable` (`syl`) | the vowel over the note: `ah ee oo eh ih uh aw ae er`, diphthongs `oh ay eye ow oy`, glides `yeah ya yo you wo wa we whoa`. Works on any bright source | a word | `ah` (voice) |
+| `voq` | open quotient: low = pressed, bright; high = soft, breathy. Ramp or `lfooq` | 0.3 to 0.9 | 0.6 |
+| `vtilt` | darkness of the source (spectral tilt). Ramp or `lfotilt` | 0 to 1 | 0.3 |
+| `vbreath` | breath noise. Ramp or `lfobreath` | 0 to 1, try 0.1 to 0.4 | 0.12 |
+| `vvib`, `vvibrate` | vibrato depth and rate (wanders a little, like a singer) | cents 0 to 80; Hz 4.5 to 6.5 | 30, 5.5 |
+| `vvibdelay`, `vvibrise` | vibrato starts after this, then fades in over that | s | 0.25, 0.3 |
+| `vscoop`, `vscooptime` | starts this far below the note and slides up | semitones 0 to 3; s | 0.3, 0.05 |
+| `vfall`, `vfalltime` | falls off at the end of the note | semitones 0 to 12; s | 0, 0.15 |
+| `vjitter`, `vshimmer` | period-to-period roughness of pitch / level | 0 to 1 | 0.3, 0.3 |
+| `vcons` | a consonant first: `p b t d k g s sh f ch h` | a letter | none |
+| `vconsdb`, `vconslen`, `vvot` | consonant level, its length, and when the voice starts after it | dB; s; s | 0, per letter |
+
+`bend`, `glide`, `penv`, `lfopitch` and filters work as on any oscillator. A dry, clear call: `vbreath(0.1)`, a little
+room, OTT 0.2-0.4 on its bus.
+
+### Comb, flanger, multi-stage phaser (per note, on a bus)
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `comb` | tuned comb filter, mix. Setting it switches it on | 0 to 1 | off |
+| `combnote`, `combhz` | its tuning (per note: the note itself; on a bus C3) | a note, or Hz | note / C3 |
+| `combfb` | feedback (ring); negative = hollow, an octave down | -0.95 to 0.95, try 0.8 to 0.93 | 0.7 |
+| `combdetune`, `combdamp` | a detuned pair of combs; darker ring | cents 5 to 30; 0 to 1 | 0, 0 |
+| `flanger` | flanger mix. Setting it switches it on | 0 to 1 | off |
+| `flangerrate`, `flangersync` | LFO speed, free or tempo-synced (`4`, `"8t"`, `1` = a bar) | Hz; note value | 0.25 Hz |
+| `flangerdepth`, `flangerdelay`, `flangerfb` | sweep depth, centre delay, feedback ("jet") | 0 to 1; ms 0.5 to 5; -0.95 to 0.95 | 0.9, 2, 0.5 |
+| `flangerphase`, `flangerspread` | start phase; right channel ahead (stereo) | 0 to 1 | 0, 0 |
+| `phaserstages` | switches `phaser` to the multi-stage phaser: this many allpass stages (half as many notches) | 4 to 12 | 8 |
+| `phaserfb` | multi-stage phaser feedback (resonance) | -0.95 to 0.95, try 0.6 to 0.8 | 0 |
+
+The multi-stage phaser takes `phaser` (rate Hz), `phaserdepth` (mix), `phasercenter` and `phasersweep` (the notch
+sweeps between centre - sweep/2 and centre + sweep/2). Without `phaserstages`/`phaserfb`, `phaser` is unchanged.
+
+### Mid/side, transients (per note, on a bus, on the master)
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `monobelow` | removes the side signal below this: mono bass | Hz, try 120 to 180 | off |
+| `widthabove` | `width` applies only above this | Hz, try 250 to 350 | off |
+| `width` | width for `widthabove` (on a bus alone: the whole-band width, as before) | 0 to 2 | 1 |
+| `tattack` | transient shaper: more (+) or less (-) attack (per note and on a bus) | dB, try +3 to +6 on drums | 0 |
+| `tsustain` | transient shaper: longer (+) or tighter (-) tails | dB | 0 |
+
+Both mid/side controls keep mono signals exactly mono and at their level. `mix(3, { monobelow: 150, widthabove: 300,
+width: 1.6 })` is the research's bass-bus recipe.
+
+### Wavetable oscillator: `s("wt")` (per note)
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `wtsrc` | the table: `fm` (FM spectra at rising index: a growl table), `saw2sq` (saw -> square -> vowel-shaped saw), `basic` (sine -> tri -> saw -> square) | a word | `fm` |
+| `wtframes` | frames from code: a list of harmonic-amplitude lists, `[[1], [1, 0.5, 0.33]]` | list | none |
+| `wtwaves` | frames from code as single cycles (lists of samples) | list | none |
+| `wtpos` | position in the table. A ramp moves it | 0 to 1 | 0 |
+| `lfowt` | per-note LFO depth on the position (`lfosync`, `lfoshape` of section 11) | 0 to 1 | none |
+| `wtenv`, `wtattack`, `wtdecay`, `wtsustain`, `wtrelease` | envelope on the position | depth 0 to 1; s | 0; 0.001, 0.25, 0, 0.1 |
+| `wtn`, `wtratio`, `wtindex` | frames in a built-in table; `fm` ratio and top index | 2 to 256; integer; 2 to 12 | 32, 1, 6 |
+
+Band-limited at every pitch; every frame at the same rms, so the position changes the tone, not the level.
+
+### Waveshapers (per note, on a bus)
+
+`shape` and `distort` (symmetric soft curves), `crush` (bits) and `coarse` (sample-rate reduction) are unchanged.
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `wshape` | `tanh`, `hard`, `fold` (foldback), `sinefold`, `diode` (asymmetric: even harmonics), `asym` (biased tanh) | a word | off |
+| `wsdrive` | drive into the curve. A ramp moves it | dB, try 6 to 24 | 12 |
+| `wsmix` | parallel dry/wet (time-aligned) | 0 to 1 | 1 |
+| `wsbias`, `wsout` | `asym` bias; output trim | 0 to 1; dB | 0.4, 0 |
+
+### Auto sub (per note)
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `autosub` | adds a clean mono sine sub under each note (lowest note of a chord), gated by the notes | gain, try 0.4 to 0.6 | off |
+| `autosuboct` | octaves from the note | -1 or 0 | 0 |
+| `autosuborbit` | the sub's own bus, so it can duck harder than the growl | orbit | the part's |
+| `autosublpf`, `autosubrel` | its low-pass and release | Hz; s | 120, 0.03 |
+
+### Time-stretch (samples and bounces)
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `stretch` | plays a sample or `bounce()` this many times longer without changing its pitch (`speed` still varispeeds on top) | 0.25 to 8 | 1 |
+
+```js
+setcpm(150 / 4)
+$: note("~ ~ g4 ~ ~ ~ bb4 ~ ~ ~ ~ ~ f4 ~ ~ ~").s("voice").syllable("<yeah wo oh>").vscoop(1).vfall("0 0 2").vbreath(0.2).legato(1.5).room(0.3).orbit(6)
+mix(6, { ott: 0.3, monobelow: 200 })
+$: note("g2 ~ g2 bb2 ~ g2 ~ f2").s("wt").wtsrc("fm").wtindex(8).lfosync("8 8t 16 4").lfowt(1).wshape("fold").wsdrive(9).wsmix(0.6)
+  .hpf(150).autosub(0.5).autosuboct(-1).autosuborbit(2).orbit(3)
+mix(3, { ott: 0.4, ottlow: 0, monobelow: 150, widthabove: 300, width: 1.6, phaserstages: 8, phaserfb: 0.6, phaser: 0.3, phaserdepth: 0.4 })
+$: s("white").gain(0.2).comb(0.8).combnote("<g2 eb2>").combfb(0.93).combdetune(12).lpf(ramp(400, 9000, 'exp')).orbit(5)
+$: s("bd ~ ~ ~ sd ~ ~ ~").bank("RolandTR909").orbit(1).duck(2).duckdb(30)
+mix(1, { tattack: 4, tsustain: -2, clipper: "soft", clipdb: 3 })
+```
+
+## 13. Renders that repeat
+
+The engine renders a piece the same every time, to the bit, from one render to the next and from one browser launch
+to the next. Pieces need nothing for this. Chrome on its own sums three or more signals into one input in an order
+that changes from page to page, and disconnects quiet nodes at random moments; the engine keeps every sum to two
+terms and no input ever runs empty, so neither can happen, and its worklets keep time from a clock of their own.
+
+- `vos-music render piece.js 48 out.wav --determinism` renders twice, each in its own browser launch, and refuses
+  (exit 3, nothing written) if the two differ by more than -120 dBFS anywhere. Use it before releasing a track.
+- A render costs about 30 % more time than it did without this.
+- `VOICE_FLAT_SUM=1` in the environment renders the old way, to reproduce a difference.

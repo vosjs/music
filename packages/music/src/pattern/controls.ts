@@ -47,6 +47,28 @@ const CONTROLS: Record<string, string[]> = {
   res: [], rescomp: [], fmorph: [], sync: [], subosc: [], suboct: [], vco: [], vcodrift: [], vcodriftrate: [],  // (drive: above, shared with the voice core)
   // source models modal / pluck
   hardness: [], strike: [], ring: [], stiff: [],
+  // dubstep tools: OTT, formant morph, clipper, per-note LFO, FM feedback,
+  // multi-target ducking, resampled slices
+  ott: [], otttime: [], ottlow: [], ottmid: [], otthigh: [], ottup: [], ottdown: [], ottgain: [], ottxlow: [], ottxhigh: [],
+  formant: [], formantseq: [], formantq: [], formantmix: [],
+  clipper: [], clipdb: [], clipceil: [], clipknee: [],
+  lfosync: [], lfohz: [], lfoshape: [], lfodelay: [], lfofade: [], lfophase: [], lforetrig: [],
+  lfolpf: [], lfobpf: [], lfofm: [], lfofb: [], lfoformant: [], lfogain: [], lfopitch: [],
+  fmfb: [], fmos: [],
+  duckdb: [], duckfreq: [], slicefade: [],
+  // dubstep tools, round 2: voice source, comb / flanger / multi-stage phaser, mid/side,
+  // transient shaper, wavetable oscillator, waveshaper menu, auto sub
+  voq: [], vtilt: [], vbreath: [], vjitter: [], vshimmer: [], vvib: [], vvibrate: [], vvibdelay: [], vvibrise: [],
+  vscoop: [], vscooptime: [], vfall: [], vfalltime: [], vcons: [], vconsdb: [], vconslen: [], vvot: [], syllable: ['syl'],
+  lfooq: [], lfotilt: [], lfobreath: [], lfowt: [],
+  comb: [], combnote: [], combhz: [], combfb: [], combdetune: [], combdamp: [],
+  flanger: [], flangerrate: [], flangersync: [], flangerdepth: [], flangerdelay: [], flangerfb: [], flangerphase: [], flangerspread: [],
+  phaserstages: [], phaserfb: [],
+  monobelow: [], widthabove: [], width: [],
+  tattack: [], tsustain: [],
+  wtsrc: [], wtn: [], wtratio: [], wtindex: [], wtframes: [], wtwaves: [], wtpos: [], wtenv: [], wtattack: [], wtdecay: [], wtsustain: [], wtrelease: [],
+  wshape: [], wsdrive: [], wsmix: [], wsbias: [], wsout: [],
+  autosub: [], autosuboct: [], autosuborbit: [], autosublpf: [], autosubrel: [], stretch: [],
 }
 
 /** Controls whose "a:b:c" values spread over several names. */
@@ -56,12 +78,10 @@ const COMPOSITE: Record<string, string[]> = {
   distort: ['distort', 'distortvol'],
 }
 
-/** Controls whose array arguments are a single value (not a sequence). */
-const LIST_VALUED = new Set(['partials', 'phases'])
-
-/** Controls whose "a:b" value names one setting per target and reaches the engine whole: `duck("2:3")` ducks
- *  buses 2 and 3, and `duckdepth("0.8:0.4")` gives each its own depth. */
-const PER_TARGET = new Set(['duckorbit', 'duckdepth'])
+/** Controls whose array arguments are a single value (not a sequence). The duck controls are among them: an
+ *  "a:b" value names one setting per target and reaches the engine whole, as a list: `duck("2:3")` ducks buses 2
+ *  and 3, and `duckdepth("0.8:0.4")` gives each its own depth. */
+const LIST_VALUED = new Set(['partials', 'phases', 'formantseq', 'duckorbit', 'duckdepth', 'duckattack', 'duckonset', 'duckdb', 'wtframes', 'wtwaves'])
 
 function controlValue(name: string, v: any): Record<string, any> {
   if (Array.isArray(v) && !LIST_VALUED.has(name)) {
@@ -73,7 +93,6 @@ function controlValue(name: string, v: any): Record<string, any> {
       })
       return out
     }
-    if (PER_TARGET.has(name)) return { [name]: v.join(':') }
     return { [name]: v[0] }
   }
   return { [name]: v }

@@ -42,11 +42,12 @@ export async function renderPiece(code: string, opts: Omit<RenderPieceOptions, C
   return engineRenderPiece(code, { ...COMMON, ...opts, browser: await sharedBrowser() })
 }
 
-/** a piece's code played at its own tempo with its mix() and master() settings, before the end of the
+/** a piece's code played at its own tempo with its mix() and master() settings and its bounces, before the end of the
  *  master chain (no loudness target, no limiter): what a probe of one control measures */
-export async function renderCode(code: string, seconds: number, opts: Omit<RenderEventsOptions, Common | 'seconds' | 'cps' | 'mix'> = {}): Promise<Stereo> {
+export async function renderCode(code: string, seconds: number, opts: Omit<RenderEventsOptions, Common | 'seconds' | 'cps' | 'mix' | 'bounces'> = {}): Promise<Stereo> {
   const piece = evaluate(code)
-  const r = await renderEvents(piece.events(seconds), { ...opts, seconds, cps: piece.cps, mix: piece.automation(seconds) })
+  const bounces = piece.bounces()
+  const r = await renderEvents(piece.events(seconds), { ...opts, seconds, cps: piece.cps, mix: piece.automation(seconds), ...(bounces.length ? { bounces } : {}) })
   return r.audio
 }
 

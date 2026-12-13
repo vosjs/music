@@ -8,7 +8,7 @@ import racksJson from '../../sounds/racks.json' with { type: 'json' }
 import soundsJson from '../../sounds/sounds.json' with { type: 'json' }
 
 /** keys whose strings say where a sound came from, not which file plays */
-const NOT_FILES = new Set(['from', 'url', 'source', 'credit', 'description'])
+const NOT_FILES = new Set(['from', 'url', 'source', 'credit', 'credits', 'description'])
 
 /** every file path the four manifests name, sorted */
 export function namedFiles(): string[] {

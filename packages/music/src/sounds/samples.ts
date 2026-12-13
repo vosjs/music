@@ -125,6 +125,9 @@ export interface NamedSound {
   license: string
   url: string
   checked: string
+  /** a credit per file (file path -> who made it and where it came from), where the sound gathers files from
+   *  several sources; a render lists the file's own credit in place of the sound's */
+  credits?: Record<string, string>
 }
 /** is this file (a path inside the sounds directory) there? */
 export type HasFile = (path: string) => boolean
@@ -384,7 +387,7 @@ export class SampleMap {
     if (Array.isArray(bank)) {
       const n = Math.floor(Number(v.n ?? 0))
       const f = bank[((n % bank.length) + bank.length) % bank.length]
-      return { ...origin, url: base + f, trim, soundfont: sub?.sustain }
+      return { ...origin, ...(sub?.credits?.[f] ? { credit: sub.credits[f] } : {}), url: base + f, trim, soundfont: sub?.sustain }
     }
     // pitched map: the closest recorded note
     const midi = noteToMidi(v.note ?? (v.n !== undefined ? Number(v.n) + 60 : 60))
