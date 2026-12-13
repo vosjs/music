@@ -17,7 +17,7 @@ for (const name of [
   'fast', 'slow', 'early', 'late', 'ply', 'segment', 'chop', 'loopAt', 'struct', 'mask', 'superimpose', 'jux',
   'juxBy', 'off', 'every', 'firstOf', 'lastOf', 'degradeBy', 'sometimesBy', 'add', 'sub', 'mul', 'div', 'range',
   'rev', 'inside', 'outside', 'swingBy', 'swing', 'voicing', 'scale', 'iter', 'palindrome', 'layer', 'hurry',
-  'rangex', 'cont',
+  'rangex', 'cont', 'slice',
   // variation.ts
   'arp', 'arpWith', 'chunk', 'chunkBack', 'fastChunk', 'when', 'someCyclesBy', 'someCycles', 'linger', 'zoom',
   'ribbon', 'rib', 'brak', 'pick', 'pickmod', 'pickOut', 'pickmodOut', 'inhabit', 'inhabitmod',

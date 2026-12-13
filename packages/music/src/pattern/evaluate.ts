@@ -6,6 +6,7 @@
 import * as acorn from 'acorn'
 import { F, Fraction } from './fraction.ts'
 import { Pattern, reify, setCps } from './pattern.ts'
+import { TimeSpan } from './span.ts'
 import { library } from './library.ts'
 import { type Automation, Mixer, resolveLanes } from './automation.ts'
 
@@ -23,7 +24,13 @@ export type Piece = {
   partInfo: PartInfo[]
   /** for each event of `events(seconds)`, in the same order, the index of the part it came from */
   eventParts(seconds: number): number[]
+  /** resampling: patterns rendered to a buffer before the piece and played as sounds by name, in order */
+  bounces(): Bounce[]
 }
+/** `bounce(name, pattern, {bars, at, root, tail, fx})`: `bars` cycles of `pattern` from cycle `at`, rendered to the
+ *  sound `name` (events in seconds from the bounce's start; `root` is the note that plays it at speed 1; `fx` are
+ *  master()-style parameters applied to the bounce's sum) */
+export interface Bounce { name: string; seconds: number; root: number | string; events: PatternEvent[]; fx?: Record<string, any> }
 
 /** where a part (a `$:` statement) is in the code. `label` is the name a `// part: name` comment gives it, on
  *  the `$:` line or in the comment lines just above it; the same label on several parts makes them one element. */
@@ -102,11 +109,18 @@ export function evaluate(code: string): Piece {
   let cps = 0.5
   const mixer = new Mixer()
   const packs: PackRequest[] = []
+  const bounceDefs: { name: string; pat: Pattern; bars: number; at: number; root: number | string; tail: number; fx?: Record<string, any> }[] = []
   const scope: Record<string, any> = {
     ...library,
     mix: (orbit: number, params: Record<string, any>) => mixer.mix(orbit, params ?? {}),
     bus: (orbit: number, params: Record<string, any>) => mixer.mix(orbit, params ?? {}),
     master: (params: Record<string, any>) => mixer.setMaster(params ?? {}),
+    bounce: (name: string, pat: any, o: Record<string, any> = {}) => {
+      // option values written in double quotes arrive as patterns: take their first value
+      const val = (x: any) => (x instanceof Pattern ? x.query(new TimeSpan(F(0), F(1)))[0]?.value : x)
+      bounceDefs.push({ name: String(val(name)), pat: reify(pat), bars: Number(val(o.bars) ?? 1), at: Number(val(o.at) ?? 0), root: val(o.root) ?? 'c3', tail: Number(val(o.tail) ?? 0), fx: o.fx })
+      return name
+    },
     setcpm: (cpm: number) => {
       cps = Number(cpm) / 60
       setCps(cps)
@@ -150,6 +164,15 @@ export function evaluate(code: string): Piece {
     partInfo: written.map((i) => ({ ...statements[i] })),
     eventParts: (seconds: number) => queryTagged(parts, cps, seconds).map((e) => e.part),
     automation: (seconds: number) => (mixer.empty ? undefined : mixer.automation(seconds, cps, library.mini)),
+    bounces: () => bounceDefs.map((b) => {
+      const seconds = b.bars / cps + b.tail
+      const pat = b.at ? b.pat.early(b.at) : b.pat
+      let fx: Record<string, any> | undefined
+      if (b.fx) { const m = new Mixer(); m.setMaster(b.fx); fx = m.automation(seconds, cps, library.mini).master }
+      // events whose onset lies in the bounced bars (the tail only lets them ring)
+      const events = queryEvents([pat], cps, b.bars / cps)
+      return { name: b.name, seconds, root: b.root, events, fx }
+    }),
   }
 }
 

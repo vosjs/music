@@ -109,3 +109,52 @@ test('master(): loudness target and rendered edits in seconds', () => {
   assert.deepEqual([m.stutter[0].at, m.stutter[0].len, m.stutter[0].count], [2, 0.5, 4])
   assert.deepEqual([m.stutter[1].at, m.stutter[1].len, m.stutter[1].count, m.stutter[1].pitch], [4, 0.25, 2, 12])
 })
+
+test('dubstep tools: new controls, colon lists, slice() and bounce()', async () => {
+  const p = evaluate(`setcpm(150 / 4)
+$: s("bd").duck("2:3").duckdb("24:3").duckattack("0.12:0.06").formantseq("aw:ah:ee").formant(0.5).lfosync("8t").lfolpf(3).ott(0.4).clipper("soft").clipdb(4)
+$: s("loop").slice(8, "0 3 ~ 7")
+bounce("loop", note("g1*4").s("sine").fmi(2).lfofm(4), { bars: 2, root: "g1", fx: { ott: 0.5, clipper: "hard" } })`)
+  const ev = p.events(1.6)
+  const v = ev.find((e) => e.value.s === 'bd')!.value
+  assert.deepEqual(v.duckorbit, [2, 3])
+  assert.deepEqual(v.duckdb, [24, 3])
+  assert.deepEqual(v.duckattack, [0.12, 0.06])
+  assert.deepEqual(v.formantseq, ['aw', 'ah', 'ee'])
+  for (const [k, x] of Object.entries({ formant: 0.5, lfosync: '8t', lfolpf: 3, ott: 0.4, clipper: 'soft', clipdb: 4 })) assert.equal(v[k], x, k)
+  const sl = ev.filter((e) => e.value.s === 'loop').map((e) => [e.value.begin, e.value.end])
+  assert.deepEqual(sl, [[0, 0.125], [0.375, 0.5], [0.875, 1]])
+  const [b] = p.bounces()
+  assert.equal(b.name, 'loop')
+  assert.equal(b.root, 'g1')
+  near(b.seconds, 2 / (150 / 240))
+  assert.equal(b.events.length, 8)
+  assert.equal(b.fx?.ott, 0.5)
+  assert.equal(b.fx?.clipper, 'hard')
+  // a plain piece has no bounces
+  assert.deepEqual(evaluate(`$: s("bd")`).bounces(), [])
+})
+
+test('dubstep tools: note values, formant interpolation, LFO shapes', async () => {
+  const { noteValueCycles, formantAt, formantSeq, makeLfo } = await import('../voice/dub.ts')
+  near(noteValueCycles(8), 1 / 8)
+  near(noteValueCycles('8t'), 1 / 12)
+  near(noteValueCycles('8d'), 3 / 16)
+  near(noteValueCycles('1/16t'), 1 / 24)
+  near(noteValueCycles(0.5), 2)
+  assert.ok(Number.isNaN(noteValueCycles('x')))
+  const seq = formantSeq({ formantseq: ['aw', 'ah'] })
+  const [f1, f2] = formantAt(seq, 0.5)
+  near(f1, Math.sqrt(570 * 730), 1e-6)
+  near(f2, Math.sqrt(840 * 1090), 1e-6)
+  assert.deepEqual(formantAt(formantSeq({}), 1), [270, 2290, 3010])
+  // 1/8 at 150 BPM (cps 0.625): 5 Hz; sine starts at 0, peaks half a period in
+  const lfo = makeLfo({ lfosync: 8, lfogain: 1 }, 0, 150 / 240, 1)!
+  near(lfo.at(0), 0)
+  near(lfo.at(0.1), 1)
+  near(lfo.at(0.2), 0, 1e-9)
+  const del = makeLfo({ lfosync: 8, lfolpf: 1, lfodelay: 4, lfofade: 4 }, 0, 0.5, 1)!
+  near(del.at(0.4), 0)
+  near(del.amp(0.75), 0.5)
+  assert.equal(makeLfo({ lfosync: 8 }, 0, 0.5, 1), null)
+})

@@ -449,6 +449,7 @@ export interface Pattern<T> {
     seg(n: any): Pattern<T>
     chop(n: any): Pattern<T>
     striate(n: any): Pattern<T>
+    slice(n: any, idx: any): Pattern<any>
     loopAt(n: any): Pattern<any>
     compress(b: any, e: any): Pattern<T>
     swingBy(x: any, n: any): Pattern<T>
@@ -473,6 +474,17 @@ P.striate = function (n: any) {
     const slices: Pattern[] = []
     for (let i = 0; i < k; i++) slices.push(this.fmap((v: any) => ({ ...v, begin: i / k, end: (i + 1) / k })))
     return fastcat(...slices)
+  })
+}
+/** `slice(n, indices)`: cuts the sample into n equal slices and plays slice i at each event of the index pattern
+ *  (the structure comes from the index pattern; a rest is silence). Meaning from strudel.cc's docs. */
+P.slice = function (n: any, idx: any) {
+  return patternified(n, (k: number) => {
+    const K = Math.max(1, Number(k))
+    return (reify(idx) as Pattern<any>).appLeft(this, (i: any, v: any) => {
+      const j = ((Math.floor(Number(i)) % K) + K) % K
+      return { ...(typeof v === 'object' && v ? v : { s: v }), begin: j / K, end: (j + 1) / K }
+    })
   })
 }
 /** Tempo in cycles per second, read at query time by functions that depend on it (loopAt). The

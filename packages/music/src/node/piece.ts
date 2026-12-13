@@ -124,7 +124,8 @@ export async function renderPiece(code: string, opts: RenderPieceOptions): Promi
   const evaluateMs = Date.now() - t0
   const mix = piece.automation(opts.seconds)
   const seed = opts.seed ?? 1
-  const r = await renderEvents(events, { seconds: opts.seconds, sounds: opts.sounds, packs: piece.packs, packsDir: opts.packsDir, soundsDir: opts.soundsDir, sampleRate: opts.sampleRate, seed, browser: opts.browser, cps: piece.cps, mix })
+  const bounces = piece.bounces()
+  const r = await renderEvents(events, { seconds: opts.seconds, sounds: opts.sounds, packs: piece.packs, packsDir: opts.packsDir, soundsDir: opts.soundsDir, sampleRate: opts.sampleRate, seed, browser: opts.browser, cps: piece.cps, mix, ...(bounces.length ? { bounces } : {}) })
   return finishPiece(code, r, { events, cps: piece.cps, mix, seed, seconds: opts.seconds, evaluateMs, excerpt: opts.excerpt })
 }
 

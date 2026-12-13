@@ -10,9 +10,9 @@ import { soundFile, SOUNDS_VERSION } from '../sounds/files.ts'
 import type { PackRequest } from '../sounds/packs.ts'
 import { filesIn, inSet, PACKS_PATH, pickLayer, SampleMap, SOUNDS_PATH, UNKNOWN, velocityLayer, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
 import { loadPacks, readPackFile } from './packs.ts'
-import type { CAL, MixInput, PlayEvent } from '../voice/engine.ts'
+import type { BounceInput, CAL, MixInput, PlayEvent } from '../voice/engine.ts'
 import { SYNTHS } from '../voice/engine.ts'
-import { normalize as normValue, type VoicingName } from '../voice/params.ts'
+import { normalize as normValue, noteToMidi, type VoicingName } from '../voice/params.ts'
 import { voiceBundle } from './bundle.ts'
 import { launchBrowser } from './launch.ts'
 
@@ -47,7 +47,13 @@ export interface RenderEventsOptions {
    *  in everything the events share (round robins, random draws, choke groups, the ducks it keys), so the
    *  events that are heard sound as they do in the full render. `played` then lists the files that were heard. */
   mute?: boolean[]
+  /** resampling: the piece's bounce() patterns (Piece.bounces()), rendered first, in order, and played as sounds by
+   *  name. Their sounds are held to the render's sound set like any other. */
+  bounces?: BounceRequest[]
 }
+/** a bounce() as the piece wrote it: `seconds` of `events` rendered to the sound `name`, `root` the note that plays
+ *  it at speed 1, `fx` master()-style settings on its sum */
+export interface BounceRequest { name: string; seconds: number; root: number | string; events: VoiceEvent[]; fx?: Record<string, any> }
 export interface RenderEventsResult {
   audio: Stereo
   sampleRate: number
@@ -129,11 +135,24 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
   const rrLast = new Map<string, number>()
   const rrRand = (() => { let x = (opts.seed ?? 1) * 2654435761 >>> 0; return () => { x = (x + 0x6d2b79f5) >>> 0; let t = Math.imul(x ^ (x >>> 15), x | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } })()
   const heard = new Set<string>()
+  // resampling: sounds rendered from the piece's own bounce() patterns, before the piece. A bounce's files are
+  // heard when a heard event (or a heard bounce) plays it.
+  const bounceRoot = new Map<string, number>()
+  for (const b of opts.bounces ?? []) { const m = noteToMidi(b.root); bounceRoot.set(b.name, Number.isFinite(m) ? m : 48) }
+  const bounceUrls = new Map<string, Set<string>>(), bounceUses = new Map<string, Set<string>>(), bounceRefused = new Map<string, typeof refused>(), bouncesHeard = new Set<string>()
+  type Used = { urls: Set<string>; bounces: Set<string>; refused: typeof refused }
+  const resolveList = (events: VoiceEvent[], play: PlayEvent[], muted: (i: number) => boolean, used?: Used) => {
   for (const [i, e0] of events.entries()) {
     let e = e0
     let v = normValue(e.value)
     const s = String(v.s ?? 'triangle')
-    const mute = opts.mute?.[i] ? { mute: true } : {}
+    const mute = muted(i) ? { mute: true } : {}
+    if (bounceRoot.has(s)) {
+      if (used) used.bounces.add(s)
+      else if (!muted(i)) bouncesHeard.add(s)
+      play.push({ t: e.t, dur: e.dur, value: e.value, bounce: s, root: v.note !== undefined ? bounceRoot.get(s) : undefined, ...mute })
+      continue
+    }
     if (SYNTHS.has(s) || v.s === undefined) { play.push({ t: e.t, dur: e.dur, value: e.value, ...mute }); continue }
     // source models (src/voice/worklets/modal-synth.ts, pluck-synth.ts)
     if (MODEL_SOUNDS.has(s)) { play.push({ t: e.t, dur: e.dur, value: e.value, model: s, ...mute }); continue }
@@ -196,13 +215,33 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     const ref = map.resolve(v, pick)
     const name = v.bank ? `${v.bank}_${s}` : s
     if (!ref) { missing.add(name); continue }
-    if (!inSet(opts.sounds, ref.license)) { refused.set(name, { name, sound: ref.sound, license: ref.license }); continue }
+    if (!inSet(opts.sounds, ref.license)) { (used?.refused ?? refused).set(name, { name, sound: ref.sound, license: ref.license }); continue }
     const url = ref.url
     refs.set(url, { sound: ref.sound, license: ref.license, credit: ref.credit })
     if (!urlIndex.has(url)) { urlIndex.set(url, urls.length); urls.push(url) }
     const trim = layerTrim ? (ref.trim ?? 0) + layerTrim : ref.trim
-    if (!opts.mute?.[i]) heard.add(url)
+    if (used) used.urls.add(url)
+    else if (!muted(i)) heard.add(url)
     play.push({ t: e.t, dur: e.dur, value: e.value, sample: urlIndex.get(url), root: ref.root, loop: ref.loop, soundfont: ref.soundfont, trim, ...mute })
+  }
+  }
+  // (the piece's events first, then the bounces': the round robins advance in that order)
+  resolveList(events, play, (i) => !!opts.mute?.[i])
+  const bounces: BounceInput[] = (opts.bounces ?? []).map((b) => {
+    const pl: PlayEvent[] = [], used: Used = { urls: new Set(), bounces: new Set(), refused: new Map() }
+    resolveList(b.events, pl, () => false, used)
+    bounceUrls.set(b.name, used.urls)
+    bounceUses.set(b.name, used.bounces)
+    bounceRefused.set(b.name, used.refused)
+    return { name: b.name, seconds: b.seconds, events: pl, fx: b.fx }
+  })
+  // a heard bounce makes the files it plays heard, and the bounces it plays (written before it) heard too; a
+  // sound outside the set stops the render only from a bounce that is heard (one nobody plays plays without it)
+  for (const b of [...(opts.bounces ?? [])].reverse()) {
+    if (!bouncesHeard.has(b.name)) continue
+    for (const u of bounceUrls.get(b.name)!) heard.add(u)
+    for (const [k, r] of bounceRefused.get(b.name)!) refused.set(k, r)
+    for (const n of bounceUses.get(b.name)!) bouncesHeard.add(n)
   }
   if (refused.size) throw new SoundSetError(opts.sounds!, [...refused.values()])
   const packBytes = new Map<string, Buffer>()
@@ -234,6 +273,9 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
   const page = await context.newPage()
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
+  // VOICE_FLAT_SUM=1 renders without the deterministic summing (src/voice/junction.ts), to reproduce Chrome's
+  // run-to-run differences
+  if (process.env.VOICE_FLAT_SUM) await page.addInitScript('globalThis.__voiceFlatSum = true')
   await page.route(`${ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url())
     if (url.pathname === '/voice.html') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><script src="/voice.js"></script>' })
@@ -248,7 +290,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
   })
   try {
     await page.goto(`${ORIGIN}/voice.html`)
-    const input = { seconds: opts.seconds, sampleRate: sr, events: play, cps: opts.cps ?? 0.5, seed: opts.seed ?? 1, cal: opts.cal, mix: opts.mix, voicing: opts.voicing ?? 'vos', urls: urls.map((u) => ORIGIN + u) }
+    const input = { seconds: opts.seconds, sampleRate: sr, events: play, bounces: bounces.length ? bounces : undefined, cps: opts.cps ?? 0.5, seed: opts.seed ?? 1, cal: opts.cal, mix: opts.mix, voicing: opts.voicing ?? 'vos', urls: urls.map((u) => ORIGIN + u) }
     dbg('page ready')
     const info = await page.evaluate((inp) => (window as any).__voice.render(inp), input as any)
     dbg(`rendered (${info.renderMs} ms in page)`)
@@ -269,4 +311,19 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     await context.close()
     if (!opts.browser) await browser.close()
   }
+}
+
+/** How far two renders are apart: the peak difference in dBFS (-Infinity when they are bit-identical, Infinity
+ *  when their lengths differ) and the 100 ms windows that differ by more than -120 dBFS, as [seconds, dBFS]. */
+export function renderDiff(a: Stereo, b: Stereo, sampleRate: number): { peakDb: number; spots: [number, number][] } {
+  if (a[0].length !== b[0].length) return { peakDb: Infinity, spots: [[0, Infinity]] }
+  const W = Math.round(sampleRate / 10), spots: [number, number][] = []
+  let peak = 0
+  for (let w = 0; w < a[0].length; w += W) {
+    let d = 0
+    for (let c = 0; c < 2; c++) for (let i = w; i < Math.min(a[0].length, w + W); i++) d = Math.max(d, Math.abs(a[c][i] - b[c][i]))
+    peak = Math.max(peak, d)
+    if (d > 0 && 20 * Math.log10(d) > -120) spots.push([w / sampleRate, 20 * Math.log10(d)])
+  }
+  return { peakDb: peak > 0 ? 20 * Math.log10(peak) : -Infinity, spots }
 }

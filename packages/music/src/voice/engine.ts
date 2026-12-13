@@ -10,10 +10,18 @@
 // delay [lines, filters, ping-pong], wet and dry paths [each duckable], [bus chain from mix()], and a duck
 // gain on the orbit's output that other orbits' events can pull down; all orbits -> [master chain].
 // [Before voices: strum, choke groups, mono-legato chains; rendered reverse swells in sub-passes.]
+// Only when their controls are set, the dubstep tools add: the voice and wavetable sources (worklets/voice.ts,
+// worklets/wavetable.ts), `syllable` on the formant stage, `wshape` after distort, OTT, the clipper and a transient
+// shaper after the shapers, the multi-stage phaser, comb and flanger after the phaser, mid/side (monobelow,
+// widthabove) after the chorus, the same on buses, auto-sub events and `stretch` (fx2.ts); the formant morph,
+// per-note LFOs and FM moves (dub.ts); and bounce() (resampling).
 //
 // Numbers marked CAL were measured against Strudel's own renders.
 
 import { autopan, BUTTERWORTH_Q, chorus, OS_LATENCY, compressor, edits, energy, eqStages, first, isLane, phaser, saturation, scheduleEnvShaped, setParam, softClip, tremolo, typedIR, width, WORKLETS, wowFlutter } from './fx.ts'
+import { clipper, curveOn, DUB_WORKLETS, FORMANT_DB, FORMANT_GAIN, FORMANT_Q, formantAt, formantSeq, makeLfo, ott, valueFn, type Lfo } from './dub.ts'
+import { collectAnchors } from './junction.ts'
+import { addAutoSub, comb, combHz, flanger, FX2_WORKLETS, msTools, newPhaser, phaserN, ringTime, syllableAt, transient, usesFx2, wshaper, wsola } from './fx2.ts'
 import { ampEnvelope, envAt, midiToHz, normalize, noteToMidi, rcEnvAt, RC_END, RC_XFADE, scheduleEnvRC, subEnvelope, voicing, type Voicing, type VoicingName } from './params.ts'
 
 export interface PlayEvent {
@@ -34,7 +42,11 @@ export interface PlayEvent {
    *  settings), so the events that are heard sound exactly as they do in the full render. Where a bus or the
    *  master has a compressor, it also still drives that compressor: the stem gets the gain the full mix gets. */
   mute?: boolean
+  /** resampling: this event plays the rendered bounce of that name (set by the node side) */
+  bounce?: string
 }
+/** a bounce(): events rendered to a buffer before the piece, played by events whose `bounce` is its name */
+export interface BounceInput { name: string; seconds: number; events: PlayEvent[]; fx?: Record<string, any> }
 
 export interface EngineInput {
   seconds: number
@@ -51,6 +63,8 @@ export interface EngineInput {
    *  free-running phase, analog tolerance and drift, RC envelopes, key
    *  tracking and velocity routings, VCA warmth, oversampled shapers, mono voice steal) */
   voicing?: VoicingName
+  /** resampling: rendered in order before the piece; a bounce may play earlier bounces */
+  bounces?: BounceInput[]
 }
 export interface MixInput { buses?: Record<number, Record<string, any>>; master?: Record<string, any> }
 
@@ -149,13 +163,19 @@ export function registerFilterModel(name: string, model: FilterModel) { FILTER_M
 export const filterModel = (ftype: string) => FILTER_MODELS.get(ftype)
 
 /** Hook for worklet oscillators: a registered model that wants an event replaces its OscillatorNode. */
-export interface OscModelSpec { v: Record<string, any>; s: string; freq: number; t0: number; stopAt: number; seed: number; phase?: number; pwOffset?: number }
+export interface OscModelSpec {
+  v: Record<string, any>; s: string; freq: number; t0: number; stopAt: number; seed: number; phase?: number; pwOffset?: number
+  /** gate length (s), the note's per-note LFO (null when it has none), tempo */
+  hold?: number; lfo?: Lfo | null; cps?: number
+}
 export interface OscModel {
   /** AudioWorklet module source; added once per render when an event uses the model */
   module?: string
   wants(v: Record<string, any>, s: string): boolean
   /** output plus the params the engine modulates: frequency (Hz: FM) and detune (cents: pitch env, vibrato, bends, drift) */
-  build(ctx: BaseAudioContext, spec: OscModelSpec): { output: AudioNode; frequency: AudioParam[]; detune: AudioParam[] }
+  build(ctx: BaseAudioContext, spec: OscModelSpec): { output: AudioNode; frequency: AudioParam[]; detune: AudioParam[]; fm?: { index: AudioParam; feedback: AudioParam }
+    /** an output that skips the envelope, filters and formant stage and joins after it (voice consonants) */
+    bypass?: { node: AudioNode; output: number } }
 }
 const OSC_MODELS: OscModel[] = []
 export function registerOscModel(model: OscModel) { OSC_MODELS.push(model) }
@@ -268,7 +288,9 @@ const PWM_LEVEL = 1
 const OSC_TYPES = new Set(['sine', 'sawtooth', 'square', 'triangle', 'sin', 'saw', 'sqr', 'tri', 'pulse'])
 const OSC_ALIAS: Record<string, OscillatorType> = { sin: 'sine', saw: 'sawtooth', sqr: 'square', tri: 'triangle' }
 const NOISES = new Set(['white', 'pink', 'brown', 'crackle'])
-export const SYNTHS = new Set([...OSC_TYPES, ...NOISES, 'supersaw', 'jpsaw', 'user'])
+export const SYNTHS = new Set([...OSC_TYPES, ...NOISES, 'supersaw', 'jpsaw', 'user',
+  // the glottal voice source and the wavetable oscillator (worklets/voice.ts, worklets/wavetable.ts)
+  'voice', 'wt'])
 
 /** vowel formants: centre (Hz), gain (linear), Q, five parallel band-passes (fitted to Strudel's measured
  *  response to white noise, 1.2-1.3 dB rms error, 150 Hz - 8 kHz) */
@@ -290,12 +312,19 @@ interface Orbit {
   wetDuck: GainNode
   reverb: Map<string, GainNode>
   lines: Map<string, DelayLine>
+  /** low-band duck gain (duckmode 'low') */
+  lowDuck?: GainNode
 }
 
 /** controls that may carry a lane (a value moving inside the note); every other lane is read at its start */
 const LANE_OK = new Set(['gain', 'postgain', 'cutoff', 'hcutoff', 'bandf', 'resonance', 'hresonance', 'bandq', 'pan', 'room', 'delay',
   'vib', 'vibmod', 'bend', 'speed', 'dry', 'tremolo', 'phaser', 'phaserdepth', 'chorus', 'chorusrate', 'autopan', 'autopandepth',
-  'lshelf', 'lshelfdb', 'hshelf', 'hshelfdb', 'peak', 'peakdb', 'peakq', 'peak2', 'peak2db', 'peak2q', 'notch', 'notchq'])
+  'lshelf', 'lshelfdb', 'hshelf', 'hshelfdb', 'peak', 'peakdb', 'peakq', 'peak2', 'peak2db', 'peak2q', 'notch', 'notchq',
+  // dubstep tools
+  'formant', 'formantmix', 'fmi', 'fmfb', 'ott', 'clipdb',
+  // dubstep tools, round 2
+  'comb', 'combfb', 'combdetune', 'combdamp', 'flanger', 'flangerrate', 'flangerdepth', 'flangerdelay', 'flangerfb', 'phaserfb',
+  'tattack', 'tsustain', 'wsdrive', 'wsmix', 'voq', 'vtilt', 'vbreath', 'wtpos'])
 
 type Ev = PlayEvent & {
   chain?: { t: number; midi: number; gain: number }[]
@@ -309,6 +338,8 @@ type Ev = PlayEvent & {
   stealAt?: number
 }
 
+/** an event moved by dt seconds (with its chain, cut and steal times) */
+const shiftEv = (e: Ev, dt: number): Ev => ({ ...e, t: e.t + dt, cutAt: e.cutAt !== undefined ? e.cutAt + dt : undefined, stealAt: e.stealAt !== undefined ? e.stealAt + dt : undefined, chainEnd: e.chainEnd !== undefined ? e.chainEnd + dt : undefined, chain: e.chain?.map((c) => ({ ...c, t: c.t + dt })) })
 const midiOf = (v: Record<string, any>) => { const m = v.note !== undefined ? noteToMidi(v.note) : 36; return Number.isFinite(m) ? m : 36 }
 const num = (x: any, d: number) => (x === undefined || x === null ? d : Number(first(x)))
 
@@ -405,7 +436,28 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
   }
   let evs: Ev[] = input.events.map((e) => ({ ...e, value: flat(normalize(e.value)) })).filter((e) => e.t < input.seconds && e.t >= 0)
   const vname: VoicingName = input.voicing ?? 'plain'
-  evs = prepare(evs, vname)
+  evs = prepare(addAutoSub(evs), vname)
+
+  // resampling: each bounce renders on its own (its voices and sends, then its `fx` as a master chain), in
+  // order, and becomes a sample that later bounces and the piece play by name
+  if (input.bounces?.length) {
+    buffers = [...buffers]
+    const bounceIdx = new Map<string, number>()
+    const bind = (list: Ev[]) => { for (const e of list) if (e.bounce !== undefined && bounceIdx.has(e.bounce)) e.sample = bounceIdx.get(e.bounce) }
+    for (const b of input.bounces) {
+      const bevs = prepare(addAutoSub(b.events.map((e) => ({ ...e, value: flat(normalize(e.value)) })).filter((e) => e.t < b.seconds && e.t >= 0)), vname)
+      bind(bevs)
+      const fx = b.fx && Object.keys(b.fx).length ? { master: b.fx } : undefined
+      // rendered with a 50 ms pre-roll, cut off afterwards, so voices with oversampled stages at t = 0 still land on time
+      const pre = 0.05, len = Math.max(0.01, b.seconds)
+      const raw = await renderPass(len + pre, bevs.map((e) => shiftEv(e, pre)), { windows: false, seed: input.seed ^ 0xb0c5, mix: fx })
+      const off = Math.round(pre * sr), buf = new AudioBuffer({ numberOfChannels: 2, length: Math.max(1, raw.length - off), sampleRate: sr })
+      for (let c = 0; c < 2; c++) buf.getChannelData(c).set(raw.getChannelData(c).subarray(off))
+      bounceIdx.set(b.name, buffers.length)
+      buffers.push(buf)
+    }
+    bind(evs)
+  }
 
   // A stem render (some events muted) of a piece with a compressor on a bus or on the master is "held": the
   // buses are built twice, layer 0 with every event (it is not heard; its compressors work as in the full
@@ -469,6 +521,30 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     if (evs.some((e) => Number(e.value.coarse) > 1) || needComp) {
       const url = URL.createObjectURL(new Blob([WORKLETS], { type: 'application/javascript' }))
       await ctx.audioWorklet.addModule(url)
+    }
+    // dubstep tools: the OTT worklet, when a voice or a bus uses it
+    const dubBus = (k: string) => !!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => P && P[k] !== undefined && P[k] !== null)
+    if (evs.some((e) => e.value.ott !== undefined) || dubBus('ott')) {
+      const url = URL.createObjectURL(new Blob([DUB_WORKLETS], { type: 'application/javascript' }))
+      await ctx.audioWorklet.addModule(url)
+    }
+    // comb, flanger, multi-stage phaser, transient shaper
+    if (evs.some((e) => usesFx2(e.value)) || (!!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => usesFx2(P)))) {
+      const url = URL.createObjectURL(new Blob([FX2_WORKLETS], { type: 'application/javascript' }))
+      await ctx.audioWorklet.addModule(url)
+    }
+    // an oversampled clipper on a bus or the master delays it by OS_LATENCY: the voices feeding it start that much
+    // earlier, so the bus still lands on time
+    const clipLat = (P?: Record<string, any>) => (P && P.clipper !== undefined && P.clipper !== null ? OS_LATENCY['4x'] / sr : 0) +
+      (P && P.wshape !== undefined && P.wshape !== null ? OS_LATENCY['4x'] / sr : 0)
+    const masterLat = clipLat(mixP?.master)
+    const busLat = (n: number) => clipLat(busP(n))
+    // ducking lists (`duck("2:3")`, one depth / onset / release / dB per target) and low-band-only ducking
+    // (`duckmode("low")`: the target orbit is split at `duckfreq` Hz, LR4, and only its low band ducks)
+    const duckList = (x: any, d: any) => (Array.isArray(x) ? x : String(x ?? d).split(':')).map(Number)
+    const lowDuck = new Map<number, number>()
+    for (const e of evs) if (e.value.duckorbit !== undefined && String(e.value.duckmode) === 'low') {
+      for (const tg of duckList(e.value.duckorbit, '')) if (!lowDuck.has(tg)) lowDuck.set(tg, num(e.value.duckfreq, 150))
     }
     // worklet filter models used by this pass (the hook above)
     const modules = new Set<string>()
@@ -539,6 +615,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     }
     const partialWaves = new Map<string, PeriodicWave>()
     const reversed = new Map<AudioBuffer, AudioBuffer>()
+    const stretched = new Map<string, AudioBuffer>()
 
     // ---- master and bus chains
     // Layers: a render has one set of buses, layer 0, which is heard. A held stem render has two: layer 0
@@ -580,6 +657,9 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       filt('lowpass', 'lpf', 'lpq', 'lpslope')
       filt('bandpass', 'bpf', 'bpq', 'bpslope')
       if (has('sat')) h = saturation(ctx, h, P)
+      if (has('wshape')) h = wshaper(ctx, h, P, 0)
+      if (has('ott')) h = ott(ctx, h, P, 0, 2)
+      if (has('tattack') || has('tsustain')) h = transient(ctx, h, P, 0, Infinity)
       if (has('comp') && hold && layer === 1) {
         // the twin of a layer-0 compressor: the gain that one computes from the full mix, applied to the stem
         const g = ctx.createGain()
@@ -592,11 +672,16 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       }
       if (has('tremolo') || has('tremolosync')) h = tremolo(ctx, h, P, 0, seconds, input.cps)
       if (has('autopan')) { const pn = ctx.createStereoPanner(); autopan(ctx, pn, P, 0, seconds); link(pn) }
-      if (has('phaser')) h = phaser(ctx, h, P, 0, seconds)
+      if (has('phaser') || newPhaser(P)) h = newPhaser(P) ? phaserN(ctx, h, P, 0, Infinity) : phaser(ctx, h, P, 0, seconds)
+      if (has('comb')) h = comb(ctx, h, P, 0, Infinity, 48)
+      if (has('flanger')) h = flanger(ctx, h, P, 0, Infinity, input.cps)
       if (has('chorus')) h = chorus(ctx, h, P, 0, seconds)
-      if (has('width') || has('monobass')) h = width(ctx, h, P)
+      // (with widthabove, `width` applies above that frequency only: msTools below, not width())
+      if ((has('width') && !has('widthabove')) || has('monobass')) h = width(ctx, h, has('widthabove') ? { ...P, width: undefined } : P)
+      if (has('monobelow') || has('widthabove')) h = msTools(ctx, h, P, 0)
       if (num(P.wow, 0) > 0 || num(P.flutter, 0) > 0) h = wowFlutter(ctx, h, P, seconds, rnd)
       if (has('tapestop') || has('stutter')) h = edits(ctx, h, P.tapestop ?? [], P.stutter ?? [])
+      if (has('clipper')) h = clipper(ctx, h, P, 0)
       if (has('gain')) { const g = ctx.createGain(); setParam(g.gain, P.gain, 0); link(g) }
       return h
     }
@@ -611,12 +696,21 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       if (layer === 1) orbit(n, 0)
       const hold = opts.held ? (holds.get(n) ?? holds.set(n, { draws: [] }).get(n)!) : undefined
       const out = ctx.createGain()
-      out.connect(masterIn[layer])
+      let lowG: GainNode | undefined
+      if (lowDuck.has(n)) {
+        // low-band ducking: out -> LR4 low-pass -> duck gain, + LR4 high-pass, both into the master
+        const xf = lowDuck.get(n)!
+        const lr = (type: BiquadFilterType) => { const a = ctx.createBiquadFilter(), b = ctx.createBiquadFilter(); for (const f of [a, b]) { f.type = type; f.frequency.value = xf; f.Q.value = BUTTERWORTH_Q } a.connect(b); return [a, b] }
+        const [la, lb] = lr('lowpass'), [ha, hb] = lr('highpass')
+        lowG = ctx.createGain()
+        out.connect(la); lb.connect(lowG); lowG.connect(masterIn[layer])
+        out.connect(ha); hb.connect(masterIn[layer])
+      } else out.connect(masterIn[layer])
       const sum = ctx.createGain()
       const dry = ctx.createGain(), dryDuck = ctx.createGain(), wet = ctx.createGain(), wetDuck = ctx.createGain()
       dry.connect(dryDuck); dryDuck.connect(sum)
       wet.connect(wetDuck); wetDuck.connect(sum)
-      const o: Orbit = { out, sum, dry, dryDuck, wet, wetDuck, reverb: new Map(), lines: new Map() }
+      const o: Orbit = { out, sum, dry, dryDuck, wet, wetDuck, reverb: new Map(), lines: new Map(), lowDuck: lowG }
       orbits.set(id, o)
       const P = busP(n)
       if (P && Object.keys(P).length) {
@@ -726,7 +820,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     }
 
     // ---- ducking: collect per target orbit and mode (all | wet | dry)
-    const ducks: { orbit: number; mode: string; t: number; depth: number; onset: number; attack: number }[] = []
+    const ducks: { orbit: number; mode: string; t: number; depth: number; onset: number; attack: number; db?: number }[] = []
 
     const curveCache = new Map<string, Float32Array>()
     const shaper = (kind: string, amt: number, make: (x: number) => number) => {
@@ -747,10 +841,12 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     for (const e of evs) {
       const v = e.value
       if (v.duckorbit === undefined) continue
-      const targets = String(v.duckorbit).split(':').map(Number)
-      const depths = String(v.duckdepth ?? cal.duckdepth).split(':').map(Number)
+      const targets = duckList(v.duckorbit, '')
+      const depths = duckList(v.duckdepth, cal.duckdepth)
+      const onsets = duckList(v.duckonset, cal.duckonset), attacks = duckList(v.duckattack, cal.duckattack)
+      const dbs = v.duckdb !== undefined ? duckList(v.duckdb, 0) : null
       const mode = String(v.duckmode ?? 'all')
-      targets.forEach((tg, i) => ducks.push({ orbit: tg, mode, t: e.t, depth: depths[i] ?? depths[0], onset: Number(v.duckonset ?? cal.duckonset), attack: Number(v.duckattack ?? cal.duckattack) }))
+      targets.forEach((tg, i) => ducks.push({ orbit: tg, mode, t: e.t, depth: depths[i] ?? depths[0], onset: onsets[i] ?? onsets[0], attack: attacks[i] ?? attacks[0], db: dbs ? dbs[i] ?? dbs[0] : undefined }))
     }
 
     /** build one event's voice; returns when it ends and the node(s) to disconnect afterwards */
@@ -762,7 +858,9 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       if (e.sample === undefined && SYNTHS.has(s) && !NOISES.has(s) && voicing(v, vname).vcasat > 0) n++
       if (vname === 'vos' && num(v.shape, 0) > 0) n++
       if (vname === 'vos' && num(v.distort, 0) > 0) n++
-      return (n * OS_LATENCY['4x']) / sr
+      if (v.clipper !== undefined) n++
+      if (v.wshape !== undefined) n++
+      return (n * OS_LATENCY['4x']) / sr + busLat(Number(v.orbit ?? 1)) + masterLat
     }
     const playEvent = (e0: Ev, now = 0): { stopAt: number; outs: AudioNode[] } | null => {
       // a voice with oversampled shapers is scheduled that much earlier, so it still sounds on time
@@ -799,6 +897,9 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         if (k !== 1 || ka !== 1) env = [env[0] * k * ka, env[1] * k, env[2], env[3] * k]
       }
       const rel = env[3]
+      // per-note LFO (dubstep tools): null unless one of its targets is set
+      const lfo = makeLfo(v, t0, input.cps, opts.seed)
+      const lfoDepth = (k: string) => (lfo && v[k] !== undefined ? num(v[k], 0) : 0)
       const curves: [number, number, number] = [num(v.acurve, 0), num(v.dcurve, 0), num(v.rcurve, 0)]
       const rcEnv = !!vc?.rc && !curves.some((c) => c !== 0)
 
@@ -810,6 +911,18 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       if (isSample) {
         buf = buffers[e.sample!]
         if (!buf) return null
+        // time-stretch without a pitch change (WSOLA), one buffer per sound and factor
+        const sf = v.stretch !== undefined ? num(v.stretch, 1) : 1
+        if (sf > 0 && Math.abs(sf - 1) > 1e-6) {
+          const k = `${e.sample}|${sf}`
+          if (!stretched.has(k)) {
+            const ch = Array.from({ length: buf.numberOfChannels }, (_, c) => buf!.getChannelData(c))
+            const ys = wsola(ch, buf.sampleRate, sf), nb = ctx.createBuffer(ys.length, ys[0].length, buf.sampleRate)
+            ys.forEach((y, c) => nb.getChannelData(c).set(y))
+            stretched.set(k, nb)
+          }
+          buf = stretched.get(k)!
+        }
         const speed = Number(first(v.speed ?? 1))
         // unit "c": measured rate = speed * sample duration (Strudel's offline render behaves as if cps = 1)
         if (v.unit === 'c') rate = speed * buf.duration * cal.unitCps
@@ -846,7 +959,11 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       // ---- source(s)
       const freqTargets: AudioParam[] = [] // detune params (cents) for pitch env / vibrato
       const freqHz: AudioParam[] = [] // frequency params for FM
-      const level = isSample ? (e.soundfont ? cal.soundfontLevel : cal.sampleLevel) * 10 ** ((e.trim ?? 0) / 20) : cal.oscLevel
+      let fmParams: { index: AudioParam; feedback: AudioParam } | undefined // the FM worklet's (worklets/fm.ts)
+      let bypass: { node: AudioNode; output: number } | undefined // a model output joining after the formant stage
+      let tailEnd = 0 // when a ringing comb / flanger tail has died away
+      // (a bounce plays back at the level it was rendered at under the default gain: x 1 / cal.gain)
+      const level = isSample ? (e.soundfont ? cal.soundfontLevel : cal.sampleLevel) * 10 ** ((e.trim ?? 0) / 20) * (e.bounce !== undefined ? 1 / cal.gain : 1) : cal.oscLevel
       const srcOut = ctx.createGain()
       srcOut.gain.value = level
       // pre-filter drive (this engine's own): the oscillator mix into a tanh, peak-normalised to the source level, 4x
@@ -925,10 +1042,12 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         noiseSource(s, t0, stopAt).connect(oscIn)
       } else if (OSC_MODELS.length && oscModel(v, s)) {
         // a worklet oscillator (registerOscModel); per-voice tolerance and drift go on its detune timeline
-        const o = oscModel(v, s)!.build(ctx, { v, s, freq, t0, stopAt, seed: (rand3() * 4294967296) >>> 0, phase: vc?.phase ?? rand3(), pwOffset: tol ? tol.pw : 0 })
+        const o = oscModel(v, s)!.build(ctx, { v, s, freq, t0, stopAt, seed: (rand3() * 4294967296) >>> 0, phase: vc?.phase ?? rand3(), pwOffset: tol ? tol.pw : 0, hold, lfo, cps: input.cps })
         o.output.connect(oscIn)
+        if (o.bypass) bypass = o.bypass
         freqTargets.push(...o.detune)
         freqHz.push(...o.frequency)
+        if (o.fm) fmParams = o.fm
         if (tol && vc) {
           const len = stopAt - t0, n = Math.max(2, Math.ceil(len * 50) + 1), c = new Float32Array(n)
           for (let i = 0; i < n; i++) c[i] = tol.cents[0] + driftAt(tol.key, 0, t0 + (i / (n - 1)) * len, vc.analog)
@@ -1042,7 +1161,31 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
 
       // ---- FM: a sine modulator at freq*fmh, deviation = fmi * modulator frequency
       const fmi = Number(v.fmi ?? 0)
-      if (fmi > 0 && freqHz.length) {
+      // the FM index as a moving target (a lane on fmi, the per-note LFO's lfofm, and the FM envelope), and
+      // the FM worklet (fmfb / fmos) with operator feedback (lfofb, a lane on fmfb)
+      const fmMoves = isLane(v.fmi) || lfoDepth('lfofm') !== 0
+      const fmEnvSet = ['fmattack', 'fmdecay', 'fmsustain', 'fmrelease'].some((k) => v[k] !== undefined)
+      const fmIndexAt = (() => {
+        const base = valueFn(v.fmi, 0), d = lfoDepth('lfofm')
+        const fe = subEnvelope(v, 'fm', [0.001, 0.001, 1, 0.01])
+        return (x: number) => Math.max(0, (base(x) + (lfo && d ? d * lfo.at(x) : 0)) * (fmEnvSet ? envAt(x, fe, hold) : 1))
+      })()
+      if (fmParams) {
+        if (!fmMoves && !fmEnvSet) fmParams.index.value = Math.max(0, first(v.fmi ?? 0) || 0)
+        else curveOn(fmParams.index, t0, stopAt - t0, fmIndexAt)
+        const fbBase = valueFn(v.fmfb, 0), fbd = lfoDepth('lfofb')
+        if (!isLane(v.fmfb) && !fbd) fmParams.feedback.value = Math.min(1, Math.max(0, first(v.fmfb ?? 0) || 0))
+        else curveOn(fmParams.feedback, t0, stopAt - t0, (x) => Math.min(1, Math.max(0, fbBase(x) + (lfo && fbd ? fbd * lfo.at(x) : 0))))
+      } else if (fmMoves && freqHz.length) {
+        const fmh = Number(v.fmh ?? cal.fmh)
+        const m = ctx.createOscillator()
+        m.frequency.value = freq * fmh
+        const mg = ctx.createGain()
+        curveOn(mg.gain, t0, stopAt - t0, (x) => fmIndexAt(x) * freq * fmh)
+        m.connect(mg)
+        for (const f of freqHz) mg.connect(f)
+        m.start(t0); m.stop(stopAt)
+      } else if (fmi > 0 && freqHz.length) {
         const fmh = Number(v.fmh ?? cal.fmh)
         const m = ctx.createOscillator()
         m.frequency.value = freq * fmh
@@ -1124,6 +1267,13 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         b.offset.setValueCurveAtTime(c, t0, (n - 1) / k)
         cents.push(b)
       }
+      // per-note LFO on pitch: semitones x the LFO (0..1)
+      const lpd = lfoDepth('lfopitch')
+      if (lpd && freqTargets.length) {
+        const b = ctx.createConstantSource()
+        curveOn(b.offset, t0, stopAt - t0, (x) => lpd * 100 * lfo!.at(x))
+        cents.push(b)
+      }
       for (const b of cents) { for (const d of freqTargets) b.connect(d); b.start(t0); b.stop(stopAt) }
 
       // ---- chain
@@ -1134,6 +1284,24 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       setParam(g.gain, v.gain ?? cal.gain, t0, (y) => y * vel * lvlK)
       if (e.chain && !isLane(v.gain)) for (const c of e.chain) if (Number.isFinite(c.gain)) g.gain.setTargetAtTime(c.gain * lvlK, c.t, 0.004)
       link(g)
+      // per-note LFO on gain: depth d closes the gain to 1 - d at the LFO's 0 (the delay leaves it open)
+      const lgd = lfoDepth('lfogain')
+      if (lgd) {
+        const gg = ctx.createGain()
+        curveOn(gg.gain, t0, stopAt - t0, (x) => Math.max(0, 1 - lgd * (lfo!.amp(x) - lfo!.at(x))))
+        link(gg)
+      }
+      // slice fades: bounce() sounds fade in and out over `slicefade` s (default 3 ms), other samples only
+      // when it is set, so slices of a loop start and end without clicks
+      const sfade = isSample ? num(v.slicefade, e.bounce !== undefined ? 0.003 : 0) : 0
+      if (sfade > 0) {
+        const fg = ctx.createGain(), f = Math.min(sfade, hold / 2)
+        fg.gain.setValueAtTime(0, t0)
+        fg.gain.linearRampToValueAtTime(1, t0 + f)
+        fg.gain.setValueAtTime(1, t0 + hold - f)
+        fg.gain.linearRampToValueAtTime(0, t0 + hold)
+        link(fg)
+      }
       // VCA saturation (this engine's own): y = tanh(k x) / k after the envelope and gain, so louder notes are slightly
       // thicker and softer peaks; 4x oversampled
       if (vc && vc.vcasat > 0) {
@@ -1165,6 +1333,23 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           const kt = type === 'lowpass' ? vc.lpkey : vc.hpkey
           if (kt) mult *= 2 ** ((kt * (midi - 60)) / 12)
           if (type === 'lowpass') { mult *= 2 ** (vc.lpvel * (Math.min(1, vel) - 1)); fe *= 1 - vc.lpenvvel * Math.max(0, 1 - vel) }
+        }
+        // per-note LFO on the cutoff: lfolpf / lfobpf octaves x the LFO, on top of the lane, envelope or value
+        const lfd = type === 'lowpass' ? lfoDepth('lfolpf') : type === 'bandpass' ? lfoDepth('lfobpf') : 0
+        if (lfd) {
+          let baseAt: (x: number) => number
+          if (isLane(v[fk])) { const f = valueFn(v[fk], 1000); baseAt = (x) => f(x) * mult }
+          else {
+            const base = Math.min(sr / 2, Math.max(1, Number(v[fk]) * mult))
+            if (envOn) {
+              let fenv = subEnvelope(v, pre, cal.fenv)
+              if (tol) fenv = [fenv[0] * tol.env, fenv[1] * tol.env, fenv[2], fenv[3] * tol.env]
+              baseAt = filterEnvAt(base, fe, fenv, hold, !!vc?.rc)
+            } else baseAt = () => base
+          }
+          for (const fp of st.frequency) curveOn(fp, t0, stopAt - t0, (x) => Math.min(sr / 2, Math.max(10, baseAt(x) * 2 ** (lfd * lfo!.at(x)))))
+          head.connect(st.input); head = st.output
+          return
         }
         for (const fp of st.frequency) {
           if (isLane(v[fk])) setParam(fp, v[fk], t0, (y) => fclamp(y * mult))
@@ -1198,6 +1383,39 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         })
         head = sum
       }
+      // formant morph: three band-passes (F1-F3, levels 0 / -4 / -10 dB, Q `formantq`) moving along the vowel
+      // sequence `formantseq` with `formant` 0..1 (lanes and the LFO's lfoformant move it), interpolated in log
+      // frequency; `formantmix` dry/wet
+      const lfod = lfoDepth('lfoformant')
+      // `syllable` (or the voice source's default "ah") drives the formants by keyframes when neither
+      // `formant` nor `formantseq` is set
+      const syl = v.formant === undefined && v.formantseq === undefined && !lfod
+        ? (v.syllable !== undefined ? String(v.syllable) : s === 'voice' && !isSample && !model ? 'ah' : undefined) : undefined
+      const sylF = syl !== undefined ? syllableAt(syl, hold) : null
+      if (v.formant !== undefined || v.formantseq !== undefined || lfod || sylF) {
+        const seq = formantSeq(v), posAt = valueFn(v.formant, 0), q = num(v.formantq, FORMANT_Q)
+        const moving = sylF ? sylF.moving : isLane(v.formant) || lfod !== 0
+        const sum = ctx.createGain(), wet = ctx.createGain(), dry = ctx.createGain(), out = ctx.createGain()
+        const at = (x: number) => posAt(x) + (lfod ? lfod * lfo!.at(x) : 0)
+        const fAt = sylF ? sylF.at : (x: number) => formantAt(seq, at(x))
+        for (let k = 0; k < 3; k++) {
+          const bp = ctx.createBiquadFilter()
+          bp.type = 'bandpass'
+          bp.Q.value = q
+          if (moving) curveOn(bp.frequency, t0, stopAt - t0, (x) => fAt(x)[k])
+          else bp.frequency.value = fAt(0)[k]
+          const gg = ctx.createGain()
+          gg.gain.value = 10 ** (FORMANT_DB[k] / 20) * FORMANT_GAIN
+          head.connect(bp); bp.connect(gg); gg.connect(sum)
+        }
+        const mix = v.formantmix ?? 1
+        setParam(wet.gain, mix, t0, (m) => Math.min(1, Math.max(0, m)))
+        setParam(dry.gain, mix, t0, (m) => 1 - Math.min(1, Math.max(0, m)))
+        sum.connect(wet); wet.connect(out)
+        head.connect(dry); dry.connect(out)
+        head = out
+      }
+      if (bypass) { const j = ctx.createGain(); head.connect(j); bypass.node.connect(j, bypass.output); head = j }
       if (Number(v.coarse) > 1) {
         const w = new AudioWorkletNode(ctx, 'voice-coarse', { outputChannelCount: [2] })
         w.parameters.get('coarse')!.value = Number(v.coarse)
@@ -1221,6 +1439,12 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         const ws = link(shaper('distort', amt, (x) => ((1 + k) * x) / (1 + k * Math.abs(x)))) as WaveShaperNode
         if (vname === 'vos') ws.oversample = '4x'
       }
+      // the waveshaper menu, after shape / distort
+      if (v.wshape !== undefined) head = wshaper(ctx, head, v, t0)
+      // OTT and clipper per voice, after the shapers
+      if (v.ott !== undefined) head = ott(ctx, head, v, t0, isSample ? buf!.numberOfChannels : s === 'supersaw' || s === 'jpsaw' ? 2 : 1)
+      if (v.clipper !== undefined) head = clipper(ctx, head, v, t0)
+      if (v.tattack !== undefined || v.tsustain !== undefined) head = transient(ctx, head, v, t0, stopAt + 0.05, 2)
       if (v.tremolo !== undefined || v.tremolosync !== undefined) head = tremolo(ctx, head, v, t0, stopAt, input.cps)
       if (v.compressor !== undefined) {
         const [th, ra, kn, at, re] = String(v.compressor).split(':').map(Number)
@@ -1238,8 +1462,12 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         if (v.autopan !== undefined) autopan(ctx, pn, v, t0, stopAt)
         link(pn)
       }
-      if (v.phaser !== undefined) head = phaser(ctx, head, v, t0, stopAt)
+      if (v.phaser !== undefined || newPhaser(v)) head = newPhaser(v) ? phaserN(ctx, head, v, t0, stopAt + 0.05) : phaser(ctx, head, v, t0, stopAt)
+      // (a comb or flanger with feedback rings on after the voice stops: its node lives until the ring is 80 dB down)
+      if (v.comb !== undefined) { const ring = ringTime(1 / combHz(v, midi), num(v.combfb, 0.7)); tailEnd = Math.max(tailEnd, stopAt + ring); head = comb(ctx, head, v, t0, stopAt + ring, midi) }
+      if (v.flanger !== undefined) { const ring = ringTime(num(v.flangerdelay, 2) / 1000 * 2, num(v.flangerfb, 0.5)); tailEnd = Math.max(tailEnd, stopAt + ring); head = flanger(ctx, head, v, t0, stopAt + ring, input.cps) }
       if (v.chorus !== undefined) head = chorus(ctx, head, v, t0, stopAt)
+      if (v.monobelow !== undefined || v.widthabove !== undefined) head = msTools(ctx, head, v, t0)
       if (v.postgain !== undefined) {
         const pg = ctx.createGain()
         setParam(pg.gain, v.postgain, t0)
@@ -1262,10 +1490,12 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       const on = Number(v.orbit ?? 1)
       // A muted event (a stem render) reaches no bus that is heard: there it only sets what a heard event
       // would set on the delay line. In a held render it still reaches layer 0, where the compressors listen.
+      // (outs: every node of this voice that feeds a shared node, disconnected when the voice is done; head last)
+      const outs: AudioNode[] = []
       for (const [L, o] of orbitLayers(on).entries()) {
         const sent = !e.mute || L !== HEARD
         if (!sent) { /* not connected */ }
-        else if (v.dry !== undefined) { const dg = ctx.createGain(); setParam(dg.gain, v.dry, t0); head.connect(dg); dg.connect(o.dry) }
+        else if (v.dry !== undefined) { const dg = ctx.createGain(); setParam(dg.gain, v.dry, t0); head.connect(dg); dg.connect(o.dry); outs.push(dg) }
         else head.connect(o.dry)
         const room = Number(first(v.room ?? 0))
         if (sent && (room > 0 || isLane(v.room)) && cal.reverb) {
@@ -1273,6 +1503,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           setParam(send.gain, v.room, t0)
           head.connect(send)
           send.connect(reverbIn(o, v))
+          outs.push(send)
         }
         const dl = Number(first(v.delay ?? 0))
         if (dl > 0 || isLane(v.delay)) {
@@ -1282,6 +1513,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
             setParam(send.gain, v.delay, t0)
             head.connect(send)
             send.connect(line.inp)
+            outs.push(send)
           }
           for (const d of line.delays) d.delayTime.setValueAtTime(Number(v.delaytime ?? cal.delaytime), t0)
           for (const fb of line.fbs) fb.gain.setValueAtTime(Math.min(0.995, Number(v.delayfeedback ?? cal.delayfeedback)), t0)
@@ -1291,19 +1523,20 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           }
         }
       }
-      return { stopAt, outs: [head] }
+      return { stopAt: Math.max(stopAt, tailEnd), outs: [...outs, head] }
     }
 
     // swells rendered in sub-passes go straight into their orbit's sum
     for (const p of opts.placed ?? []) {
+      const at = p.at - busLat(p.orbit) - masterLat
       for (const [L, o] of orbitLayers(p.orbit).entries()) {
         const buf = L === HEARD ? p.buf : p.whole
         if (!buf) continue
         const src = ctx.createBufferSource()
         src.buffer = buf
         src.connect(o.sum)
-        if (p.at >= 0) src.start(p.at)
-        else src.start(0, -p.at)
+        if (at >= 0) src.start(at)
+        else src.start(0, -at)
       }
     }
 
@@ -1315,12 +1548,13 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       const WIN = 1
       const windows = new Map<number, Ev[]>()
       for (const e of evs) { const k = Math.floor(e.t / WIN); if (!windows.has(k)) windows.set(k, []); windows.get(k)!.push(e) }
-      const live: { stopAt: number; outs: AudioNode[] }[] = []
+      const live: { stopAt: number; outs: AudioNode[]; release: () => void }[] = []
       const build = (k: number, now: number) => {
         for (let i = live.length - 1; i >= 0; i--) {
-          if (live[i].stopAt + 0.5 < now) { for (const n of live[i].outs) n.disconnect(); live.splice(i, 1) }
+          // (outs from the shared nodes first, so the voice is detached before its anchors go: src/voice/junction.ts)
+          if (live[i].stopAt + 0.5 < now) { for (const n of live[i].outs) n.disconnect(); live[i].release(); live.splice(i, 1) }
         }
-        for (const e of windows.get(k) ?? []) { const r = playEvent(e, now); if (r) live.push(r) }
+        for (const e of windows.get(k) ?? []) { const [r, release] = collectAnchors(() => playEvent(e, now)); if (r) live.push({ ...r, release }) }
       }
       build(0, 0)
       const q = 128 / sr
@@ -1338,7 +1572,9 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     for (const [k, ds] of byTarget) for (const o of orbitLayers(Number(k.split('|')[0]))) {
       const mode = k.split('|')[1]
       ds.sort((a, b) => a.t - b.t)
-      const p = mode === 'wet' ? o.wetDuck.gain : mode === 'dry' ? o.dryDuck.gain : o.out.gain
+      const p = mode === 'wet' ? o.wetDuck.gain : mode === 'dry' ? o.dryDuck.gain : mode === 'low' && o.lowDuck ? o.lowDuck.gain : o.out.gain
+      // a clipper on the master (or, for wet / dry, on this bus) runs its input early: so does the duck
+      const shift = masterLat + (mode === 'wet' || mode === 'dry' ? busLat(Number(k.split('|')[0])) : 0)
       p.setValueAtTime(1, 0)
       // piecewise curve, evaluated so overlapping ducks continue from the current value
       const cur = { t: 0, v: 1, segs: [] as [number, number, number, number][] } // [t0, v0, t1, v1] exponential segments
@@ -1348,8 +1584,8 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       }
       let lastT = -1
       for (const d of ds) {
-        const t = Math.max(d.t + cal.duckDelay, lastT + 1e-4)
-        const low = Math.max(0.01, 1 - Math.sqrt(Math.min(1, Math.max(0, d.depth))))
+        const t = Math.max(0, d.t + cal.duckDelay - shift, lastT + 1e-4)
+        const low = d.db !== undefined && Number.isFinite(d.db) ? Math.max(0.001, 10 ** (-Math.abs(d.db) / 20)) : Math.max(0.01, 1 - Math.sqrt(Math.min(1, Math.max(0, d.depth))))
         const v0 = Math.max(0.01, valueAt(t))
         const on = Math.max(cal.duckonsetMin, d.onset), at = Math.max(0.001, d.attack)
         cur.segs = cur.segs.filter((sg) => sg[2] <= t)
@@ -1411,6 +1647,15 @@ function filterEnv(p: AudioParam, base: number, depth: number, env: [number, num
   }
   p.setValueAtTime(curve[0], t0)
   p.setValueCurveAtTime(curve, t0, len)
+}
+
+/** the same filter envelope as a function of x seconds after the onset (for the LFO's combined curve) */
+function filterEnvAt(base: number, depth: number, env: [number, number, number, number], hold: number, rc = false): (x: number) => number {
+  const [a, d, s, r] = env
+  const f0 = depth >= 0 ? base : base * 2 ** -depth
+  const ratio = 2 ** depth
+  const ls = depth !== 0 ? Math.log2(Math.max(1e-6, 1 + (ratio - 1) * s)) / depth : s
+  return (x) => f0 * ratio ** (rc ? rcEnvAt(x, [a, d, ls, r], hold) : envVal(x, [a, d, ls, r], hold))
 }
 
 function envVal(x: number, [a, d, s, r]: [number, number, number, number], hold: number) {

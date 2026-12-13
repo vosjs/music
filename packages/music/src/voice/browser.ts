@@ -1,10 +1,18 @@
 // The render page's script: the voice engine with its worklets, bundled for a headless browser
 // (src/node/bundle.ts). It decodes the sound files it is handed, renders, and gives the audio back in chunks.
 import { type EngineInput, renderEngine } from './engine.ts'
+import { installDeterministicSumming } from './junction.ts'
 import './worklets/vcf.ts'
 import './worklets/vco.ts'
 import './worklets/modal-synth.ts'
 import './worklets/pluck-synth.ts'
+import './worklets/fm.ts'
+import './worklets/voice.ts'
+import './worklets/wavetable.ts'
+
+// renders bit-identical run to run: exact sums and no Chrome-side disabling mid-render (src/voice/junction.ts)
+// (VOICE_FLAT_SUM=1 in the environment turns it off, to reproduce the old run-to-run differences)
+if (!(globalThis as any).__voiceFlatSum) installDeterministicSumming()
 
 async function render(input: EngineInput & { urls: string[] }) {
   const started = performance.now()

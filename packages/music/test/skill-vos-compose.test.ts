@@ -26,9 +26,9 @@ const rel = (f: string) => relative(SKILL, f)
 const map = new SampleMap(() => true).init()
 const MODELS = new Set(['modal', 'pluck'])
 /** the licence a sound name plays under, 'synth' for a synthesized source, or null when no row answers */
-function licenseOf(v: Record<string, any>): SoundLicense | 'synth' | null {
+function licenseOf(v: Record<string, any>, bounces: Set<string> = new Set()): SoundLicense | 'synth' | null {
   const s = String(v.s ?? 'triangle')
-  if (SYNTHS.has(s) || MODELS.has(s)) return 'synth'
+  if (SYNTHS.has(s) || MODELS.has(s) || bounces.has(s)) return 'synth'
   return map.resolve(v)?.license ?? null
 }
 /** evaluates a piece over `seconds`: its events, the names no row answers to, and the licences heard */
@@ -36,10 +36,12 @@ function read(code: string, seconds: number) {
   const piece = evaluate(code)
   const events = piece.events(seconds)
   piece.automation(seconds)
+  // a bounce() is a sound of the piece's own: its name plays it, and what it plays is checked like the piece
+  const bounced = piece.bounces(), names = new Set(bounced.map((b) => b.name))
   const missing = new Set<string>(), licenses = new Set<string>()
-  for (const e of events) {
+  for (const e of [...events, ...bounced.flatMap((b) => b.events)]) {
     const v = e.value ?? {}
-    const l = licenseOf(v)
+    const l = licenseOf(v, names)
     if (l === null) missing.add(v.bank ? `${v.bank}_${v.s}` : String(v.s))
     else if (l !== 'synth') licenses.add(l)
   }
@@ -66,7 +68,12 @@ const BUS = new Set(['comp', 'ratio', 'compattack', 'comprelease', 'attack', 're
   'sat', 'sattype', 'satmix', 'satsub', 'lshelf', 'lshelfdb', 'hshelf', 'hshelfdb', 'peak', 'peakdb', 'peakq', 'peak2', 'peak2db', 'peak2q',
   'notch', 'notchq', 'hpf', 'hpq', 'hpslope', 'lpf', 'lpq', 'lpslope', 'bpf', 'bpq', 'width', 'monobass', 'gain', 'wet', 'dry',
   'tremolo', 'tremolosync', 'tremolodepth', 'tremoloshape', 'tremoloskew', 'tremolophase', 'phaser', 'phaserdepth', 'phasercenter',
-  'phasersweep', 'chorus', 'chorusrate', 'chorusdepth', 'chorusdelay', 'chorustype', 'autopan', 'autopandepth', 'tapestop', 'stutter'])
+  'phasersweep', 'chorus', 'chorusrate', 'chorusdepth', 'chorusdelay', 'chorustype', 'autopan', 'autopandepth', 'tapestop', 'stutter',
+  // the dubstep tools (src/voice/dub.ts, src/voice/fx2.ts)
+  'ott', 'otttime', 'ottlow', 'ottmid', 'otthigh', 'ottup', 'ottdown', 'ottgain', 'ottxlow', 'ottxhigh', 'clipper', 'clipdb', 'clipceil', 'clipknee',
+  'wshape', 'wsdrive', 'wsmix', 'wsbias', 'wsout', 'tattack', 'tsustain', 'phaserstages', 'phaserfb', 'comb', 'combnote', 'combhz', 'combfb',
+  'combdetune', 'combdamp', 'flanger', 'flangerrate', 'flangersync', 'flangerdepth', 'flangerdelay', 'flangerfb', 'flangerphase', 'flangerspread',
+  'monobelow', 'widthabove'])
 const MASTER = new Set([...BUS, 'wow', 'wowrate', 'flutter', 'flutterrate', 'lufs', 'ceiling', 'maxgr', 'limitrelease'])
 function busParams(code: string, seconds: number): string[] {
   const a = evaluate(code).automation(seconds)
@@ -129,7 +136,7 @@ describe.skipIf(!files.length)('skills/vos-compose', () => {
 
   test('every name in a code span exists: controls, functions, bus parameters, sounds', () => {
     const methods = new Set<string>([...Object.getOwnPropertyNames(Pattern.prototype), ...Object.keys(CONTROL_NAMES)])
-    const scope = new Set<string>([...Object.keys(library), 'mix', 'bus', 'master', 'setcpm', 'setcps', 'samples', 'hush'])
+    const scope = new Set<string>([...Object.keys(library), 'mix', 'bus', 'master', 'setcpm', 'setcps', 'samples', 'hush', 'bounce'])
     const known = (name: string) => methods.has(name) || scope.has(name) || MASTER.has(name) || licenseOf({ s: name }) !== null
     // words that are values, flags, field names or plain JavaScript, not names the engine must know
     const WORDS = new Set(readFileSync(join(SKILL, 'references/words.txt'), 'utf8').split(/\s+/).filter(Boolean))

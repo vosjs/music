@@ -144,6 +144,11 @@ piece: its layers from the drums to the lead, and each event as `[start,
 length, layer, pitch, level]`, the times in seconds and the pitch a MIDI
 number (null on drums and effects).
 
+A render comes out the same to the bit every time it is made from the same
+code, sounds and browser build. `--determinism` makes sure of it: the piece
+is rendered a second time in a browser of its own, and when the two differ
+by more than -120 dBFS anywhere nothing is written and the command exits 3.
+
 ### Music for a film
 
 A piece keeps one tempo and starts at zero, so its tempo decides where every

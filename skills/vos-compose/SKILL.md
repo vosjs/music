@@ -61,7 +61,8 @@ Read these before the first piece, in this order:
 4. One worked example near your brief and one that failed: `references/examples/README.md`.
 
 Look up as you write: `references/engine-controls.md` (buses, master, automation, performance and filter controls,
-the composition helpers), `references/sounds.md` (names, licences, per-sound lessons, mix defaults),
+the composition helpers, the dubstep tools: OTT, clippers, per-note LFOs, formants, the voice and wavetable sources,
+bounce and slice), `references/sounds.md` (names, licences, per-sound lessons, mix defaults),
 `references/patches.md` (designed synth patches), `references/techniques-production.md`,
 `references/techniques-notes.md`, `references/measures.md` (every number the check prints, its human range, where
 it misleads), `references/brief.md`.

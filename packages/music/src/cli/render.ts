@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 import { pieceFacts } from '../checks/facts.ts'
 import { soundingEvents } from '../checks/sounding.ts'
 import { encodeWav24 } from '../master/index.ts'
-import { barSpan, launchBrowser, parseBars, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
+import { barSpan, launchBrowser, parseBars, renderDiff, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
 import { SOUND_SETS, type SoundSet } from '../sounds/index.ts'
 import { typed, usage, type Command } from './command.ts'
 
@@ -12,7 +12,7 @@ export const render: Command = {
   name: 'render',
   summary: 'a piece to a mastered 24-bit WAV, with what made it and what it is written beside it',
   usage: [
-    '<piece.js> <seconds> <out.wav> [--set cc0|cc-by] [--sounds <dir>] [--pinned] [--stems groups|parts|orbits]',
+    '<piece.js> <seconds> <out.wav> [--set cc0|cc-by] [--sounds <dir>] [--pinned] [--stems groups|parts|orbits] [--determinism]',
     '<piece.js> <out.wav> --bars <a>..<b> [--times <n>] [the same flags]',
   ],
   help: `A render plays whatever the piece names, sound packs it loads with samples() included (a relative pack is
@@ -40,8 +40,12 @@ a picture of the piece is drawn from.
           chain (no limiter), and every stem is written at one common gain, so the files add up to the mix
           as it stood before the limiter. <out.wav>.stems/stems.json says what each stem holds, the gain,
           how far the sum is from the mix, and each stem's own provenance.
+--determinism renders the piece a second time in its own browser launch and refuses (exits 3, writes
+          nothing) when the two renders differ by more than -120 dBFS anywhere; the 100 ms windows that
+          differ are listed. The engine renders bit-identically run to run, so any difference is a bug.
 
-Exits 1 when a sound the piece names is missing or a held render is refused.`,
+Exits 1 when a sound the piece names is missing or a held render is refused, 3 when --determinism finds two
+renders that differ.`,
   async run(argv, at) {
     const args = [...argv]
     const flag = (k: string) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : undefined }
@@ -51,6 +55,8 @@ Exits 1 when a sound the piece names is missing or a held render is refused.`,
     const barsArg = flag('--bars'), timesArg = flag('--times')
     const pinned = args.includes('--pinned')
     if (pinned) args.splice(args.indexOf('--pinned'), 1)
+    const determinism = args.includes('--determinism')
+    if (determinism) args.splice(args.indexOf('--determinism'), 1)
     const bars = parseBars(barsArg)
     const times = timesArg === undefined ? 1 : Number(timesArg)
     // with --bars the length is the bars' own: <piece.js> <out.wav>
@@ -78,6 +84,22 @@ Exits 1 when a sound the piece names is missing or a held render is refused.`,
       return 1
     } finally {
       await browser.close()
+    }
+    if (determinism) {
+      // the second render in a browser of its own: what one launch's memory layout or timing did must not show
+      const again = await launchBrowser({ channel: pinned ? 'chromium' : undefined })
+      let r2: RenderPieceResult
+      try {
+        r2 = await renderPiece(code, { seconds, sounds: set, soundsDir, browser: again, packsDir: dirname(file), ...(span ? { excerpt: { from: span.from, times } } : {}) })
+      } finally {
+        await again.close()
+      }
+      const d = renderDiff(r.audio, r2.audio, r.sampleRate)
+      if (d.peakDb > -120) {
+        console.error(`refused: two renders of ${file} differ (peak ${d.peakDb.toFixed(1)} dBFS) at ${d.spots.slice(0, 20).map(([t, db]) => `${t.toFixed(1)} s (${db.toFixed(1)} dBFS)`).join(', ')}${d.spots.length > 20 ? ` and ${d.spots.length - 20} more windows` : ''}`)
+        return 3
+      }
+      console.log(`determinism: two renders in separate browser launches ${Number.isFinite(d.peakDb) ? `differ by ${d.peakDb.toFixed(1)} dBFS at most` : 'are bit-identical'}`)
     }
     const p = r.provenance
     writeFileSync(`${out}.provenance.json`, JSON.stringify(p, null, 2) + '\n')
