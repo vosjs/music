@@ -69,6 +69,8 @@ const CONTROLS: Record<string, string[]> = {
   wtsrc: [], wtn: [], wtratio: [], wtindex: [], wtframes: [], wtwaves: [], wtpos: [], wtenv: [], wtattack: [], wtdecay: [], wtsustain: [], wtrelease: [],
   wshape: [], wsdrive: [], wsmix: [], wsbias: [], wsout: [],
   autosub: [], autosuboct: [], autosuborbit: [], autosublpf: [], autosubrel: [], stretch: [],
+  // trailer orchestra: the section stacker (src/node/section.ts) and recorded IRs for the reverb
+  section: [], secspread: [], sectime: [], secpan: [], roomir: [],
 }
 
 /** Controls whose "a:b:c" values spread over several names. */

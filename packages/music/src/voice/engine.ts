@@ -44,6 +44,12 @@ export interface PlayEvent {
   mute?: boolean
   /** resampling: this event plays the rendered bounce of that name (set by the node side) */
   bounce?: string
+  /** the section stacker (section(n), set by the node side): this copy's level factor, 1/sqrt(n) */
+  sec?: number
+  /** the section stacker: this copy's place, a balance after the note's pan, -1 (left) to 1 (right), power kept */
+  secbal?: number
+  /** roomtype("ir"): index into the decoded buffers of the recorded IR this event's reverb plays */
+  ir?: number
 }
 /** a bounce(): events rendered to a buffer before the piece, played by events whose `bounce` is its name */
 export interface BounceInput { name: string; seconds: number; events: PlayEvent[]; fx?: Record<string, any> }
@@ -731,15 +737,31 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       if (!irCache.has(key)) irCache.set(key, makeIR(ctx, size, fade, lp, dim, rng(opts.seed ^ 0x9e37 ^ Math.round(size * 1000))))
       return irCache.get(key)!
     }
-    const reverbIn = (o: Orbit, v: Record<string, any>): GainNode => {
+    // recorded IRs (roomtype("ir")): one buffer per file and length, stereo, energy-matched to the generated IR of
+    // the same decay time
+    const recordedIR = (idx: number, len: number | undefined): AudioBuffer | null => {
+      const k = `rec|${idx}|${len ?? ''}`
+      if (irCache.has(k)) return irCache.get(k)!
+      const src = buffers[idx]
+      if (!src) return null
+      const ir = stereoIR(ctx, src, len)
+      const t60 = Math.max(0.1, Math.min(12, decayTime(ir)))
+      const g = Math.sqrt(energy(defaultIR(t60 / CAL_T60, cal.roomFade, cal.roomLp, cal.roomDim)) / Math.max(1e-12, energy(ir)))
+      for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] *= g }
+      irCache.set(k, ir)
+      return ir
+    }
+    const reverbIn = (o: Orbit, v: Record<string, any>, irIdx?: number): GainNode => {
       const size = Number(v.roomsize ?? cal.roomsize), fade = Number(v.roomfade ?? cal.roomFade)
       const lp = Number(v.roomlp ?? cal.roomLp), dim = Number(v.roomdim ?? cal.roomDim)
       const type = v.roomtype !== undefined ? String(v.roomtype) : '', gate = num(v.roomgate, 0)
       const pre = num(v.roompre, 0), hp = num(v.roomhp, 0)
-      const key = `${size}|${fade}|${lp}|${dim}` + (type || gate || pre || hp ? `|${type}|${gate}|${pre}|${hp}` : '')
+      const rec = type === 'ir' && irIdx !== undefined ? recordedIR(irIdx, v.roomsize !== undefined ? size : undefined) : null
+      const key = `${size}|${fade}|${lp}|${dim}` + (type || gate || pre || hp ? `|${type}|${gate}|${pre}|${hp}` : '') + (rec ? `|ir${irIdx}` : '')
       if (o.reverb.has(key)) return o.reverb.get(key)!
       let ir: AudioBuffer
-      if (!type && !gate) ir = defaultIR(size, fade, lp, dim)
+      if (rec) ir = rec
+      else if (!type && !gate) ir = defaultIR(size, fade, lp, dim)
       else {
         const k2 = `typed|${size}|${type}|${gate}|${v.roomfade ?? ''}|${v.roomlp ?? ''}|${v.roomdim ?? ''}`
         if (!irCache.has(k2)) {
@@ -963,7 +985,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       let bypass: { node: AudioNode; output: number } | undefined // a model output joining after the formant stage
       let tailEnd = 0 // when a ringing comb / flanger tail has died away
       // (a bounce plays back at the level it was rendered at under the default gain: x 1 / cal.gain)
-      const level = isSample ? (e.soundfont ? cal.soundfontLevel : cal.sampleLevel) * 10 ** ((e.trim ?? 0) / 20) * (e.bounce !== undefined ? 1 / cal.gain : 1) : cal.oscLevel
+      const level = (isSample ? (e.soundfont ? cal.soundfontLevel : cal.sampleLevel) * 10 ** ((e.trim ?? 0) / 20) * (e.bounce !== undefined ? 1 / cal.gain : 1) : cal.oscLevel) * (e.sec ?? 1)
       const srcOut = ctx.createGain()
       srcOut.gain.value = level
       // pre-filter drive (this engine's own): the oscillator mix into a tanh, peak-normalised to the source level, 4x
@@ -1462,6 +1484,20 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         if (v.autopan !== undefined) autopan(ctx, pn, v, t0, stopAt)
         link(pn)
       }
+      if (e.secbal !== undefined && e.secbal !== 0) {
+        // a section copy's place: the voice made two channels (a mono voice as two equal ones, as it is heard
+        // unpanned), then each side scaled by sqrt(1 -/+ b), which keeps the power of anything it is given
+        const b = Math.max(-1, Math.min(1, e.secbal))
+        const up = ctx.createGain()
+        up.channelCount = 2; up.channelCountMode = 'explicit'; up.channelInterpretation = 'speakers'
+        const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2)
+        const gl = ctx.createGain(), gr = ctx.createGain()
+        gl.gain.value = Math.sqrt(1 - b); gr.gain.value = Math.sqrt(1 + b)
+        link(up); up.connect(split)
+        split.connect(gl, 0); split.connect(gr, 1)
+        gl.connect(merge, 0, 0); gr.connect(merge, 0, 1)
+        head = merge
+      }
       if (v.phaser !== undefined || newPhaser(v)) head = newPhaser(v) ? phaserN(ctx, head, v, t0, stopAt + 0.05) : phaser(ctx, head, v, t0, stopAt)
       // (a comb or flanger with feedback rings on after the voice stops: its node lives until the ring is 80 dB down)
       if (v.comb !== undefined) { const ring = ringTime(1 / combHz(v, midi), num(v.combfb, 0.7)); tailEnd = Math.max(tailEnd, stopAt + ring); head = comb(ctx, head, v, t0, stopAt + ring, midi) }
@@ -1502,7 +1538,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           const send = ctx.createGain()
           setParam(send.gain, v.room, t0)
           head.connect(send)
-          send.connect(reverbIn(o, v))
+          send.connect(reverbIn(o, v, e.ir))
           outs.push(send)
         }
         const dl = Number(first(v.delay ?? 0))
@@ -1663,6 +1699,43 @@ function envVal(x: number, [a, d, s, r]: [number, number, number, number], hold:
   if (x <= hold) return gate(x)
   const v0 = gate(hold)
   return x >= hold + r ? 0 : v0 * (1 - (x - hold) / Math.max(r, 1e-9))
+}
+
+/** A recorded IR made ready for the convolver: two channels (a mono recording is decorrelated into two by a
+ *  different chain of four Schroeder allpasses per side, fixed delays, so the result is the same every render), cut
+ *  to `len` seconds with a fade over its last third when a length is given. */
+function stereoIR(ctx: BaseAudioContext, src: AudioBuffer, len?: number): AudioBuffer {
+  const sr = ctx.sampleRate
+  const n = Math.max(1, Math.min(src.length, len !== undefined && len > 0 ? Math.round(len * sr) : src.length))
+  const out = ctx.createBuffer(2, n, sr)
+  const allpass = (x: Float32Array, msList: number[]): Float32Array => {
+    let y = x
+    for (const ms of msList) {
+      const d = Math.max(1, Math.round((ms / 1000) * sr)), g = 0.6, z = new Float32Array(y.length)
+      for (let i = 0; i < y.length; i++) z[i] = -g * y[i] + (i >= d ? y[i - d] + g * z[i - d] : 0)
+      y = z
+    }
+    return y
+  }
+  for (let c = 0; c < 2; c++) {
+    const x = src.getChannelData(Math.min(c, src.numberOfChannels - 1)).subarray(0, n)
+    out.getChannelData(c).set(src.numberOfChannels > 1 ? x : allpass(Float32Array.from(x), c === 0 ? [3.1, 5.3, 8.9, 13.7] : [3.7, 6.1, 9.7, 15.1]))
+  }
+  if (len !== undefined && n < src.length) {
+    const f = Math.max(1, Math.floor(n / 3))
+    for (let c = 0; c < 2; c++) { const x = out.getChannelData(c); for (let i = 0; i < f; i++) x[n - f + i] *= 0.5 * (1 + Math.cos((Math.PI * (i + 1)) / f)) }
+  }
+  return out
+}
+
+/** decay time of an IR in seconds: the Schroeder integral's fall from -5 to -25 dB, times 3 */
+function decayTime(ir: AudioBuffer): number {
+  const n = ir.length, edc = new Float64Array(n)
+  let acc = 0
+  for (let i = n - 1; i >= 0; i--) { for (let c = 0; c < ir.numberOfChannels; c++) { const y = ir.getChannelData(c)[i]; acc += y * y } edc[i] = acc }
+  if (!(acc > 0)) return 1
+  const at = (db: number) => { const lim = edc[0] * 10 ** (db / 10); for (let i = 0; i < n; i++) if (edc[i] <= lim) return i / ir.sampleRate; return n / ir.sampleRate }
+  return 3 * (at(-25) - at(-5))
 }
 
 /** Stereo reverb IR (our own design, fitted to Strudel's measured tails): independent noise per channel,

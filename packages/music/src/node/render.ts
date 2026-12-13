@@ -12,12 +12,16 @@ import { filesIn, inSet, PACKS_PATH, pickLayer, SampleMap, SOUNDS_PATH, UNKNOWN,
 import { loadPacks, readPackFile } from './packs.ts'
 import type { BounceInput, CAL, MixInput, PlayEvent } from '../voice/engine.ts'
 import { SYNTHS } from '../voice/engine.ts'
+import { first, isLane } from '../voice/fx.ts'
 import { normalize as normValue, noteToMidi, type VoicingName } from '../voice/params.ts'
+import { sectionCopies } from './section.ts'
 import { voiceBundle } from './bundle.ts'
 import { launchBrowser } from './launch.ts'
 
 /** sounds played by a worklet source model (registered in src/voice/browser.ts) */
 const MODEL_SOUNDS = new Set(['modal', 'pluck'])
+/** the recorded IR roomtype("ir") plays when the piece names none (roomir) */
+export const DEFAULT_IR = 'notredame'
 
 export interface VoiceEvent { t: number; dur: number; value: Record<string, any> }
 export interface RenderEventsOptions {
@@ -141,12 +145,38 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
   for (const b of opts.bounces ?? []) { const m = noteToMidi(b.root); bounceRoot.set(b.name, Number.isFinite(m) ? m : 48) }
   const bounceUrls = new Map<string, Set<string>>(), bounceUses = new Map<string, Set<string>>(), bounceRefused = new Map<string, typeof refused>(), bouncesHeard = new Set<string>()
   type Used = { urls: Set<string>; bounces: Set<string>; refused: typeof refused }
+  /** the buffer index of the recorded IR an event's reverb plays (roomtype("ir")), undefined when it plays none, or
+   *  null when the IR is unknown or outside the sound set (the event is then left out, as a missing sound is) */
+  const irFor = (v: Record<string, any>, muted: boolean, used?: Used): number | null | undefined => {
+    if (String(v.roomtype ?? '') !== 'ir') return undefined
+    const sends = Number(first(v.room ?? 0)) > 0 || isLane(v.room)
+    if (!sends) return undefined
+    const name = String(v.roomir ?? DEFAULT_IR)
+    const key = name.startsWith('ir_') ? name : `ir_${name}`
+    const ref = map.resolve({ s: key })
+    if (!ref) { missing.add(key); return null }
+    if (!inSet(opts.sounds, ref.license)) { (used?.refused ?? refused).set(key, { name: key, sound: ref.sound, license: ref.license }); return null }
+    refs.set(ref.url, { sound: ref.sound, license: ref.license, credit: ref.credit })
+    if (!urlIndex.has(ref.url)) { urlIndex.set(ref.url, urls.length); urls.push(ref.url) }
+    if (used) used.urls.add(ref.url)
+    else if (!muted) heard.add(ref.url)
+    return urlIndex.get(ref.url)!
+  }
   const resolveList = (events: VoiceEvent[], play: PlayEvent[], muted: (i: number) => boolean, used?: Used) => {
-  for (const [i, e0] of events.entries()) {
-    let e = e0
+  for (const [i, ev] of events.entries()) {
+  // the section stacker: a note with section(n) plays as n copies, one after another through everything below
+  // (each copy takes the next round-robin take of its sound); section(1) or none is the event itself
+  const s0 = String(normValue(ev.value).s ?? 'triangle')
+  const sampled = bounceRoot.has(s0) || !(SYNTHS.has(s0) || ev.value.s === undefined || MODEL_SOUNDS.has(s0))
+  for (const e0 of sectionCopies(ev, sampled, opts.seed ?? 1)) {
+    let e: VoiceEvent = e0
     let v = normValue(e.value)
     const s = String(v.s ?? 'triangle')
-    const mute = muted(i) ? { mute: true } : {}
+    const mute = { ...(muted(i) ? { mute: true } : {}), ...(e0.sec !== undefined ? { sec: e0.sec } : {}), ...(e0.secbal !== undefined ? { secbal: e0.secbal } : {}) }
+    // a recorded hall for the reverb (roomtype("ir"), roomir(name)): its file is fetched and credited like a sound
+    const ir = irFor(v, muted(i), used)
+    if (ir === null) continue
+    if (ir !== undefined) Object.assign(mute, { ir })
     if (bounceRoot.has(s)) {
       if (used) used.bounces.add(s)
       else if (!muted(i)) bouncesHeard.add(s)
@@ -223,6 +253,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     if (used) used.urls.add(url)
     else if (!muted(i)) heard.add(url)
     play.push({ t: e.t, dur: e.dur, value: e.value, sample: urlIndex.get(url), root: ref.root, loop: ref.loop, soundfont: ref.soundfont, trim, ...mute })
+  }
   }
   }
   // (the piece's events first, then the bounces': the round robins advance in that order)
