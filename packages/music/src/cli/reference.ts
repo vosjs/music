@@ -70,7 +70,6 @@ package sits in: audio is not kept in git.`,
       console.log(`${slug}: "${c.title}" by ${c.artist} (${c.licence}), ${(body.length / 1e6).toFixed(1)} MB, ${c.analysis.grid.bars} bars at ${Math.round(c.analysis.grid.bpm * 10) / 10} BPM -> ${out}`)
       for (const caveat of c.caveats) console.log(`  caveat: ${caveat}`)
     }
-    if (slugs.length > refused) console.log('next: read a track from its stems and print its bar map with skills/vos-compose/tools/reftrack (see its README.md)')
     return refused ? 1 : 0
   },
 }

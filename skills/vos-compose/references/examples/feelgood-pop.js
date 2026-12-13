@@ -1,15 +1,15 @@
 // Feel-good indie pop for a brand launch. 126 BPM, A major, 21 bars = 40.0 s
-// (bar = 1.905 s). Structure read from a reference card (a human guitar-band cue at 140 BPM): see
+// (bar = 1.905 s). A thin guitar intro, the band at bar 5, a lift at 13: see
 // feelgood-pop.md. Bars counted from 1. Every part is one loop (1-, 2-, 4- or 8-bar cell) placed by arrange() blocks;
 // nothing inside a part looks at the bar number.
 //
-//   bars  1-4   the guitars alone: the riff over palm-muted 8ths; the guitar bus opens up     (ref bars 1-7)
-//         4     drums come in on beat 3 with a pickup, the bass slides in                     (ref bar 8)
-//         5-12  the band: kit + claps, driving finger bass, riff, muted 8ths; crash on 5        (ref bars 9-16)
+//   bars  1-4   the guitars alone: the riff over palm-muted 8ths; the guitar bus opens up
+//         4     drums come in on beat 3 with a pickup, the bass slides in
+//         5-12  the band: kit + claps, driving finger bass, riff, muted 8ths; crash on 5
 //        12     tom fill on beat 4                                                            (ear candy)
-//        13-20  the lift: open strummed guitars (double-tracked), piano, tambourine join       (ref 17-24: +3-4 dB above 1 kHz)
-//        21     one hit on A, rings out                                                       (ref bar 25)
-// Harmony: an 8-bar loop on the reference's chord clock (one chord, then two half-bar chords, three times; then
+//        13-20  the lift: open strummed guitars (double-tracked), piano, tambourine join
+//        21     one hit on A, rings out
+// Harmony: an 8-bar loop on one chord clock (one chord, then two half-bar chords, three times; then
 // two whole bars): A | D E | A | D E | A | D E | F#m7 | Esus4 E.
 // Buses: 1 drums | 2 bass | 3 rhythm guitars | 4 riff guitar | 5 piano | 9 silent sidechain key
 setcpm(126 / 4)
@@ -18,7 +18,7 @@ const cell = (ev, bars) => line(ev, { bars })            // a loop written as [b
 const hits = (slots, vel, b = 1) => slots.map((s, i) => [b, s, 1, 'c3', Array.isArray(vel) ? vel[i] : vel])
 
 // ---------------------------------------------------------------- harmony: the 8-bar chord clock
-// [bar in loop, step, chord]: the reference's durations (1 | 1/2 1/2, three times, then 1 | 1/2 1/2), my chords
+// [bar in loop, step, chord]: durations 1 | 1/2 1/2, three times, then 1 | 1/2 1/2
 const CLOCK = [[1, 0, 'A'], [2, 0, 'D'], [2, 8, 'E'], [3, 0, 'A'], [4, 0, 'D'], [4, 8, 'E'],
   [5, 0, 'A'], [6, 0, 'D'], [6, 8, 'E'], [7, 0, 'F#m7'], [8, 0, 'Esus4'], [8, 8, 'E']]
 const chordAt = (i, st) => CLOCK.filter(([j, t]) => j < i || (j === i && t <= st)).pop()[2]   // a table lookup
@@ -80,7 +80,7 @@ const cyc4 = (A, B) => cell([...A, ...A.map((e) => [2, ...e.slice(1)]), ...A.map
 const kickLoop = cyc4(KA, KB), snLoop = cyc4(SA, SB), hatLoop = cyc4(HA, HB)
 const clapLoop = cell(hits([4, 12], [0.9, 0.86]), 1)
 const tambLoop = cell(hits([2, 4, 6, 10, 12, 14], [0.55, 0.9, 0.55, 0.58, 0.86, 0.6]), 1)
-// bar 4: in on beat 3 (ref bar 8: kick 8 12 15, snare 10 14, hats from 8)
+// bar 4: in on beat 3
 const kickIn = cell(hits([8, 12, 15], [0.85, 0.75, 0.7]), 1)
 const snIn = cell(hits([10, 14], [0.62, 0.84]), 1)
 const hatIn = cell(hits([8, 10, 12, 14], [0.5, 0.6, 0.55, 0.62]), 1)

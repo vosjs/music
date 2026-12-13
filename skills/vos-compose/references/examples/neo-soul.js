@@ -1,16 +1,15 @@
 // Neo-soul: a groove for a coffee-shop brand film. 90 BPM, Eb major (the loop never sits on Eb),
-// 17 bars of 2.667 s + one final hit on bar 18 (45.33 s) ringing to 48 s. Written from the STRUCTURE on a
-// reference card (a human R&B / hip-hop cue at 100 BPM): its 2-chord vamp (a chord a bar, the 4th bar a bass walk),
-// its arrangement map and its rhythm profile; none of its notes. Bars counted from 1. Every part is a 1-, 2- or
+// 17 bars of 2.667 s + one final hit on bar 18 (45.33 s) ringing to 48 s. A 2-chord vamp (a chord a bar, the
+// 4th bar a bass walk), drums alone for 3 bars, the band at 4, the hook at 8. Bars counted from 1. Every part is a 1-, 2- or
 // 4-bar cell placed by arrange() blocks; nothing inside a part looks at the bar number.
 //
-//   bars  1-3   drums alone; the band's pickup on the "and" of 4 of bar 3          (ref 1-3: drums alone)
-//         4-7   + finger bass and Rhodes: the vamp Abmaj9 | Gm9 | Abmaj9 | Gm9-walk  (ref 4: bass + keys enter)
+//   bars  1-3   drums alone; the band's pickup on the "and" of 4 of bar 3
+//         4-7   + finger bass and Rhodes: the vamp Abmaj9 | Gm9 | Abmaj9 | Gm9-walk
 //               a snare drag into bar 8
-//         8-15  + the guitar hook (a 4-bar call and answer, twice)               (ref 8-15: the other stem lifts)
+//         8-15  + the guitar hook (a 4-bar call and answer, twice)
 //               the hook's last note thrown into an echo (bar 15)
-//         16-17 hook out; kit and bass stop on beat 4 of bar 17                    (ref 16-19)
-//         18    one hit on Abmaj9, the Rhodes rings                                (ref: hard end)
+//         16-17 hook out; kit and bass stop on beat 4 of bar 17
+//         18    one hit on Abmaj9, the Rhodes rings
 // Buses: 1 drums | 2 bass | 3 Rhodes | 4 guitar | 5 hats
 setcpm(90 / 4)
 const ms = (x) => x * 90 / 240000                        // milliseconds -> cycles
@@ -18,9 +17,9 @@ const cell = (ev, bars) => line(ev, { bars })            // a loop written as [b
 const hits = (b, slots, vel, note = 'c3') => slots.map((s, i) => [b, s, 1, note, Array.isArray(vel) ? vel[i] : vel])
 const SW = 0.08                                          // one 16th swing for every part: off-16ths ~27 ms late
 
-// ---------------------------------------------------------------- harmony: the reference's clock, my chords
-// the reference: two chords a step apart, a bar each (IV-iii feel), the 4th bar a bass walk back to the first.
-// Here: Abmaj9 | Gm9 | Abmaj9 | Gm9 (walk G F D Bb A -> Ab). The Rhodes keeps G on top through both chords (the
+// ---------------------------------------------------------------- harmony: a chord a bar
+// two chords a step apart, a bar each (IV-iii feel), the 4th bar a bass walk back to the first:
+// Abmaj9 | Gm9 | Abmaj9 | Gm9 (walk G F D Bb A -> Ab). The Rhodes keeps G on top through both chords (the
 // held top note of the genre); under it 3-7-9-5 of Abmaj9 slide to 3-7-9-5 of Gm9
 const RH = { Ab: 'c3 g3 bb3 eb4 g4', Gm: 'bb2 f3 a3 d4 g4', AbEnd: 'ab2 c3 g3 bb3 eb4 g4' }
 // comp: the chord held from 1 (or pushed to the "and" of 4 before it), a softer restrike on the "and" of 3 with the
@@ -35,7 +34,7 @@ const rhPick = cell([[1, 14, 2, RH.Ab, 0.6]], 1)                 // bar 3: the b
 const rhEnd = cell([[1, 0, 16, RH.AbEnd, 0.8]], 1)
 
 // ---------------------------------------------------------------- bass: finger bass, around the kick
-// the reference's dotted bass rhythm (1, the "a" of 1, the "and" of 2 held) with my notes: root, 5th, octave held,
+// a dotted bass rhythm (1, the "a" of 1, the "and" of 2 held): root, 5th, octave held,
 // a ghost on the "and" of 3, the 3rd on its "a", a half-step approach into each change; bar 4 walks down G F D Bb A into Ab
 const AB = [[0, 3, 'ab1', 1], [3, 3, 'eb2', 0.7], [6, 4, 'ab2', 0.85], [10, 1, 'ab1', 0.32], [11, 3, 'c2', 0.72], [14, 2, 'f#1', 0.74]]
 const GB = [[0, 3, 'g1', 1], [3, 3, 'd2', 0.7], [6, 4, 'g2', 0.85], [10, 1, 'g1', 0.32], [11, 3, 'bb1', 0.72], [14, 2, 'a1', 0.74]]

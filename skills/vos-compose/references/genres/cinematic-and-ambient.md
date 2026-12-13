@@ -5,11 +5,11 @@ A piece here reads as made by a person when it has a shape over time: a quiet op
 
 ## At a glance
 
-Bars for 30 / 45 / 60 s name the bar whose downbeat is the final hit or chord, with about 3 to 5 s left for it to ring. No genre of this family swings.
+Bars for 30 / 45 / 60 s are the whole bars that fit the length. The ending happens inside them, with 3 to 5 s for the last notes to ring or fade: see "Endings" below. No genre of this family swings.
 
 | Genre | Tempo | Bar; bars for 30 / 45 / 60 s | Swing | Kit | Bass | Harmony | Hook |
 |---|---|---|---|---|---|---|---|
-| Hopeful cinematic | 96 to 104 | 2.35 s at 102; 12 / 18 / 25 | none | no kit: a sine low drum, `kit_rim`, `kit_hat` ticks; `taiko_ens` and a `timpani` roll at the lift | a sine plus a low-passed triangle under the low strings, from the big move on | a 4-bar loop of 3 chords, each change a beat early; the tonic waits for the final hit | a violin tune in octaves, in the last 4 bars |
+| Hopeful cinematic | 96 to 104 | 2.35 s at 102; 12 / 18 / 25 | none | no kit: a sine low drum, `kit_rim`, `kit_hat` ticks; `taiko_ens` and a `timpani` roll at the lift | a sine plus a low-passed triangle under the low strings, from the big move on | a 4-bar loop of 3 chords, each change a beat early; the tonic waits for the last phrase | a violin tune in octaves, in the last 4 bars |
 | Hybrid trailer | 96 to 120 | 2.00 s at 120; 14 / 22 / 29 | none | `taiko_ens`, `timpani`, `impact`, `riser`, `reverse_cymbal`; quiet machine hats if any | a synth pulse on the root plus a sine sub; no bass in the bar before the hit | a minor loop, 2 bars a chord; one chord from outside the key at the lift | minimal: a rising scale or one repeated note, in three octaves at the climax |
 | Cinematic piano and strings | 76 to 88 | 2.93 s at 82; 10 / 15 / 20 | none | none until the build; then `taiko_ens`, ticks on `kit_hat`, a `timpani` roll | the piano's left hand and the celli; a sine sub at the climax | a 4-bar loop whose 4th bar is different on every pass | the piano tune; violins take it in octaves at the climax |
 | Ambient piano | 60 to 76 | 3.33 s at 72; 9 / 13 / 18 | none | none | the piano's left hand; celli on root and fifth | 4 chords, 1 or 2 bars each; one borrowed chord before the end | a motif of 2 to 6 notes around one repeated note |
@@ -22,7 +22,7 @@ Bars for 30 / 45 / 60 s name the bar whose downbeat is the final hit or chord, w
 - No two drums land at the same instant. Give each layer its own `late` of 3 to 9 ms.
 - `taiko_ens` holds big hits at `n` 0 to 2, medium at 3 to 5 and rim accents at 6 and 7. Rotate `n` so a repeated hit is never the same recording, and keep the big ones for the last section.
 - A roll is a velocity ramp over the last half bar before a seam, on `timpani` or `kit_snare`. Use one roll into one seam.
-- A trailer runs taiko 16ths with accents grouped 3+3+2, quiet at the start and growing. Most of the cue builds; nothing before the end comes close to the final hit, and nothing plays after it.
+- A trailer runs taiko 16ths with accents grouped 3+3+2, quiet at the start and growing. Most of the cue builds; nothing before the end comes close to the final hit, and nothing plays after it. A trailer for a reveal is the one cue in this family that calls for a final hit.
 - Minimal ambient electronica has a straight machine kit. Its drums were measured beat-heavy (0.63 of drum energy on the beat) in the piece that was marked AI-made, so let the off-beat hats lead and put one kick of each bar off the beat.
 
 ```js
@@ -45,7 +45,7 @@ $: velocity("~@8 .25 .33 .41 .49 .57 .65 .73 .81").s("timpani").n("[4 8]*8").mas
 - In the piano genres the bass is the piano's left hand and the celli. A separate bass enters at the big move: a sine on the roots with a low-passed triangle an octave up for small speakers, 4 ms behind, no reverb.
 - That bass holds. It may pulse the root in 8ths off the downbeat in every second bar, and it pushes to the next root with the chords.
 - A trailer has a synth pulse: 16ths on the root with one tone that follows the chord, accents 3+3+2. Design it as a patch (`ftype("ladder")`, `lpkey`, `lpenvvel`, `oscphase(0)`) and let its filter open across the build. It stays under the strings.
-- Take the bass out for the bar or two before the final hit. The hit is the low octave coming back.
+- In a trailer, take the bass out for the bar or two before the final hit. The hit is the low octave coming back.
 - Minimal ambient electronica holds one root per chord on a sine with a dark saw above it, `mono` with a short `glide`, with one octave pop per loop.
 
 ```js
@@ -64,7 +64,7 @@ mix(5, { lpf: saw.rangex(500, 5000).slow(8) })     // the pulse opens across 8 b
 ## Harmony and the chord part
 
 - Few chords, held long: 3 or 4 in the whole cue, 1 to 2 bars each, in one loop that repeats. Ambient changes chord on the downbeat. The hopeful build pushes every change one beat early.
-- A hopeful cue can circle the fourth, sixth and fifth degrees and keep the tonic for the final hit: the ending is then the one arrival of the piece.
+- A hopeful cue can circle the fourth, sixth and fifth degrees and keep the tonic for the last phrase: the ending is then the one arrival of the piece, landing softly and left to ring.
 - A trailer loop is minor and diatonic. Play one chord from outside the key once, at the lift: the major chord on the fourth degree, or a major chord a third away. A minor tonic going to the major chord on the flat sixth, over and over, is the worn version.
 - Keep common tones in place. On the piano one high note repeats over every chord while two inner notes move by step. In the strings each voice is its own line, and a voice that keeps its note is tied through the change, not bowed again.
 - The piano part is a rhythm part: a 2-bar figure (one busy bar, one sparse bar) on a 4-bar loop, with soft notes between the accents. The left hand is 10 to 12 ms behind the right.
@@ -73,7 +73,7 @@ mix(5, { lpf: saw.rangex(500, 5000).slow(8) })     // the pulse opens across 8 b
 ```js
 setcpm(96 / 4)
 const ms = (x) => x * 96 / 240000
-// D | F#m | E | D in A major, each change on beat 4 of the bar before; the tonic A waits for the final hit
+// D | F#m | E | D in A major, each change on beat 4 of the bar before; the tonic A waits for the last phrase
 const lh = line([[1, 0, 8, 'd2', 0.6], [1, 8, 4, 'a2', 0.4], [1, 12, 12, 'f#2', 0.55], [2, 8, 4, 'c#3', 0.4], [2, 12, 12, 'e2', 0.55],
   [3, 8, 4, 'b2', 0.4], [3, 12, 12, 'd2', 0.55], [4, 8, 8, 'a2', 0.4]], { bars: 4 })
 // right hand: C#5 repeats over all three chords (7th of D, 5th of F#m, 6th of E) while two inner notes move by step
@@ -118,7 +118,7 @@ $: arrange([8, silence], [8, note("<[a2,e3]@2 [g2,b2]@2 [g2,d3]@2 [f2,c3]@2>")])
 - Strings: `strings_ensemble` with `attack(0.22)` for chords, `attack(0.08)` for a tune and above 1 s for an ambient swell; `release(1.1)` or longer so a note never ends abruptly. A held note swells with a per-note ramp on `gain`. The worked pieces tune the strings 6 cents down to sit with the piano recordings. Violins in octaves are two lines: the upper louder and further left, the lower an octave down beside it.
 - The hall goes on the strings (`room(0.24)`, `roomtype("hall")`, `roomsize(2.4)`, `roompre(0.03)`, `roomhp(350)`, `roomlp(7000)`), less on the piano (0.18), 0.08 to 0.16 on percussion, none on the bass. This family passed with that much room; other families did not.
 - Movement is in the mix: the piano bus opens its `lpf` over the quiet opening, the string bus brightens in steps with the form.
-- Never as a sustained part: `gm_pad_warm`, `gm_choir_aahs`, `gm_synth_choir`, or the credited voices. A pad in electronica is a designed patch: a saw and a pulse with `pwm` through `ftype("ota")` with `chorustype("juno1")`.
+- Never as a sustained part: `gm_pad_warm`, `gm_choir_aahs`, `gm_synth_choir`, or the credited voices. A pad in electronica is a designed patch: the `jpsaw` bed through `ftype("ota")` with `chorustype("juno1")`, held across each chord's bars, rootless and wide (`patches.md` 3.1). The chillwave Juno pad (a saw with `subosc` and a PWM pulse) is not recommended: it sat in a piece marked AI-made and in both failed chill house pieces.
 - Ambient advice often asks for room tone, hiss and a long bright reverb with a long delay after it. Leave the noise out (`room_tone` and `tape_hiss` were heard as murk); a quiet darker echo of the tune on the other side is enough.
 
 ```js
@@ -133,39 +133,77 @@ $: note("<[f2 c3 g3 a3]*2 [e2 c3 g3 c4]*2 [d2 a2 f3 c4]*2 [bb1 f2 c3 d3]*2>").ve
   .s("grand_pedal").clip(1.5).release(0.9).rcurve(3).veltone(0.55).room(0.18).roomtype("hall").roomsize(2.2).pan(0.36).orbit(1)
 ```
 
-## Form for a 30 to 60 s cue
+## Form: ranges and shapes
 
-The idea is audible in the first bars; there is no slow fade up. One loop repeats while layers enter at seams. Bar maps of pieces that passed:
+There is no form template on this page. A piece that followed one genre form bar for bar was called "it sucks",
+and its next version "clearly AI made". The idea is audible in the first bars, with no slow fade up; one loop
+repeats while layers enter at seams. Choose the form from the use of the video (its length, the second where it
+has to open up, whether a voice speaks over the middle) and vary it. The shapes below are ones human cues and
+pieces that passed take, not a plan to fill in.
+
+Ranges measured on human library tracks of the family (6 cinematic, 7 minimal), the middle 80 % of them. Levels
+and patterns are read from separated stems, so read them as rough.
+
+| measure | human range | what it means for a cue |
+|---|---|---|
+| 4-bar block level range | cinematic 2 to 29 dB (median 2.9); minimal 0.3 to 10.7 dB (median 1.2) | a build has to be heard: 6 dB or more between the quietest and the loudest block. The piece marked AI-made had 3.5 |
+| fewest stems sounding in a bar | cinematic 0.5 to 2 (median 1.5); minimal 1 to 3 (median 2) | the opening has a layer or two out |
+| bar the drums enter | cinematic median 4, up to 10; minimal bar 1 in most, up to 17 | percussion is a layer that arrives |
+| bar the bass enters | cinematic median 8, up to 13; minimal 1 to 6 | the separate bass arrives at the big move |
+| composite 16th slots | cinematic 9.5 to 16 (median 14); minimal 8 to 16 | |
+| drum energy on the beat | cinematic 0.26 to 0.55; minimal 0.35 to 0.67 | the AI-marked electronica piece read 0.63 |
+| harmony | read from audio, 1.2 to 3.5 bars a chord (median 1.9); 3 to 5 distinct chords in most | few chords, held |
+| endings | cinematic: 4 fade, 1 ring, 1 hard of 6 (7 of 9 fade in a wider count); minimal: 4 ring, 2 fade, 1 hard of 7 | see "Endings" |
+
+Shapes; the first four come from pieces that passed or were rated usable:
 
 ```text
 hopeful cinematic, 50 s at 102        1-4    piano alone, growing (velocity 0.6 to 1 across the 4 bars)
                                       5-8    strings come in under the piano
                                       9-16   the big move: light percussion and the bass arrive
                                       17-20  the lift: violins take the tune in octaves, a soft taiko joins
-                                      21     the hit on the tonic, which no earlier bar has played; it rings
+                                      21     the tune's last phrase lands on the tonic, which no earlier bar has
+                                             played; the percussion is out and the strings ring
 cinematic piano and strings, 50 s     1-4    piano alone, celli from bar 3
 at 82                                 5-8    strings in; the loop's 4th bar turns minor
                                       9-12   the motif moves up by step, pulse and drums build, a suspension resolves
                                       13-16  the theme in octaves, everything in, two borrowed major chords
-                                      17     the hit, ringing 3 s
+                                      17     the last chord rings 3 s while the strings fade
 ambient piano, 32 s at 75             1-4    piano and low strings
                                       5-8    the same again, violins double the tune, a glockenspiel an octave above its long notes
                                       9      one borrowed minor chord
                                       10     the last chord, held
 minimal ambient electronica, 45 s     1-4    drums, piano chord hits, a pad whose filter opens
 at 112                                5-16   the big move: sub bass and the mallet riff; ticks join at 13
-                                      17-20  riff out
-                                      21     one hit on the loop's first chord
+                                      17-21  riff out; the loop plays on and fades over its last 2 bars
+hybrid trailer for a reveal, 48 s     1-6    the pulse alone, its filter opening, over a low string drone
+at 120                                7-14   taiko and strings arrive; the pulse rests for 8 bars of the cue
+                                      15-21  everything, the ostinato growing; the bass out for the last bar
+                                      22     the reveal: one hit, its tail, then nothing
 ```
 
-- One or two big moves, placed at 8-bar seams, each a whole layer. Devices at seams are different each time and used once: a crescendo, a timpani roll, a reversed cymbal (`swell`), the low boom of the hit.
-- Contrast is measured, and it was the weak point of the piece that was marked AI-made: its loudest and quietest 4-bar blocks were 3.5 dB apart, where its human reference had 7.3. Start with fewer layers and lower velocities than feels safe.
-- A trailer: quiet pulse and one `braam` or hit at the start, the ostinato growing, a riser over the last bars with the bass out, a short gap, the hit, the tail. No earlier moment may match the hit.
-- The ending is a hit or a held chord with its ring, never a fade. Ambient holds the last chord and the motif's home note and adds no new notes.
+- One or two big moves, placed at 8-bar seams, each a whole layer. Devices at seams are different each time and
+  used once: a crescendo, a timpani roll, a reversed cymbal (`swell`), the low boom of a hit.
+- Contrast is measured, and it was the weak point of the piece that was marked AI-made: its loudest and quietest
+  4-bar blocks were 3.5 dB apart, where a human track of the genre had 7.3. Start with fewer layers and lower
+  velocities than feels safe.
+
+### Endings
+
+End the way human tracks end. In this family that is mostly a fade of the music that keeps playing (7 of 9
+cinematic library tracks), or a last phrase that lands and rings out, and ambient holds the last chord and the
+motif's home note and adds no new notes. Of 60 human library tracks measured, 29 fade, 15 ring out and 16 end
+hard. A hopeful build lost the pick on its ending, a composed close on the piano: "the ending part of ai-made
+usually very deliberate, not as natural as human-made". A fade is written on the master fader
+(`engine-controls.md`, "Endings").
+
+The exception is a cue that calls for a hit, such as a trailer whose reveal lands on the last bar. A hybrid
+trailer that ended on an impact, a big taiko hit and a short tutti was taken for the human track. The trailer's
+last bars:
 
 ```js
 setcpm(120 / 4)
-// the last 4 bars of a trailer cue: taiko growing, a cymbal swell, half a bar with no drums and no bass, one hit, nothing after it
+// the last 4 bars of a trailer cue for a reveal: taiko growing, a riser, half a bar with no drums and no bass, one hit, nothing after it
 const taiko = velocity("[1 .4 .45 .85 .4 .45 .8 .45]*2").s("taiko_ens").n("<3 4 5 4>*16").late("[0 .002 .001 .003]*4")
 $: arrange([2.5, taiko.mul(velocity(saw.range(0.5, 1).slow(2.5)))], [0.5, silence], [1, s("taiko_ens").n(0)], [4, silence]).orbit(4)
 $: arrange([1, silence], [2, s("riser").n(0).slow(2)], [5, silence]).hpf(300).gain(0.6).orbit(5)
@@ -180,7 +218,7 @@ One listener judged every piece without knowing its origin. "Passed" means the p
 
 - Cinematic with piano and strings, later with light percussion, passed every time. Cinematic piano and strings was rated 5 of 5.
 - The hybrid trailer passed (taiko and impacts, a synth pulse, strings), and so did ambient piano.
-- Minimal ambient electronica was rated 4 of 5 and marked AI-made. The reason is not confirmed. What was measured: the weakest contrast of its round (3.5 dB between the loudest and quietest 4-bar blocks, against 7.3 in its human reference) and beat-heavy drums (0.63 of drum energy on the beat). Its own producer worried about the repeated-note riff on vibraphone and felt piano.
+- Minimal ambient electronica was rated 4 of 5 and marked AI-made. The reason is not confirmed. What was measured: the weakest contrast of its round (3.5 dB between the loudest and quietest 4-bar blocks, against 7.3 in a human track of the genre) and beat-heavy drums (0.63 of drum energy on the beat). Its own producer worried about the repeated-note riff on vibraphone and felt piano.
 - The family tolerates more room than the listener accepts elsewhere: a hall on the strings and little anywhere else. The listener still prefers clear production to realistic production, so noise beds and saturation stay out here too.
 - Across two rounds, pieces carried by recorded acoustic instruments (piano, strings, electric piano, guitar, finger bass, horns) passed more easily than pieces carried by oscillator synths, until the synths were designed as patches.
 
@@ -195,6 +233,7 @@ Read these as limits and defaults, not as things to add: a model that is told wh
 - String notes cut short to stand in for short bows, or ending abruptly. Fix: long notes with a long `release`; leave fast figures to the piano or the pulse.
 - Every string voice bowed again at every chord. Fix: tie the common tones.
 - Percussion layers that hit at the same instant, or the same hit repeated. Fix: a `late` per layer, `n` rotated.
-- Notes after the final hit. Fix: the hit, its ring, empty bars.
+- In a trailer, notes after the final hit. Fix: the hit, its ring, empty bars.
+- A designed final hit or a composed close on a cue that did not call for one. Fix: the music fades, or the last phrase lands and rings. Of the cinematic library tracks measured, 7 of 9 fade.
 - A pad or choir from the General MIDI style sounds, a hall on every bus, a noise bed for warmth. Fix: strings or a designed patch; the hall on the strings; no noise.
 - A riff that is one note in one rhythm for the whole cue. Fix: a 2-bar figure with two tails, out for the last section.

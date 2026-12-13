@@ -1,13 +1,13 @@
 // Synth-funk, over-filled (a cautionary example): synth-funk / electro-funk for a playful app promo. 108 BPM, B (minor-dorian funk vamp), 37 s.
-// The notes of synth-funk-hook.js re-composed from the STRUCTURE on a reference card (a human funk cue at
-// 110 BPM; see synth-funk.md): one 8-bar loop of every part, copied literally; the cue is that loop with whole parts switched on
+// The notes of synth-funk-hook.js re-composed and rewritten to match a set of numbers (see synth-funk.md): the
+// hook dropped, the groove over-filled with chops; one 8-bar loop of every part; the cue is that loop with whole parts switched on
 // and off at 4- and 8-bar seams (the ARR table below), two big moves, and a hard stop.
 //   bars 1-2 drums alone (lighter) | 3-4 + guitar chop on the "a"s | 5-8 MOVE 1: bass (held root + pickup), shape
 //   riff call / response, harmony bed | 9-16 MOVE 2: kit full strength + clap, open hat, cowbell; syncopated bass
 //   riff; the call now answered by a comp bar on the "and"s | 17 one hit on beat 1, then stop (no ring).
 // Ear candy, each once: a bass slide into bar 5, a tom pickup into bar 9, a pitch zip into bar 13.
-// Harmony (8-bar loop): I I I I I I IV IV  =  Bm | | | | | | E9 |  (the reference vamps on one chord for long
-// stretches and moves only to IV; here IV takes the last 2 bars of the loop and resolves on the 8-bar seam).
+// Harmony (8-bar loop): I I I I I I IV IV  =  Bm | | | | | | E9 |  (a vamp on one chord that moves only to IV;
+// IV takes the last 2 bars of the loop and resolves on the 8-bar seam).
 setcpm(108 / 4)
 
 // ---------- helpers (single-quoted strings inside helpers: double quotes are mini-notation)

@@ -1,7 +1,9 @@
 # The measures
 
-What the commands print, what each number means, the range human tracks sit in, and where each number misleads.
-Every row is advice with a number. None blocks a piece. You decide, and you write the reason down.
+What the commands print, what each number means, the range human library tracks sit in, and where each number
+misleads. Every row is advice with a number. None blocks a piece. You decide, and you write the reason down. Judge a
+number against a range (section 5 and the genre pages), never against a single value: the numbers are necessary,
+not sufficient, and a piece can meet every row and be "pretty naive".
 
 ## The commands
 
@@ -15,29 +17,19 @@ export VOS_MUSIC_SOUNDS=/path/to/sounds
 npx vos-music render /abs/piece.js 45 /abs/piece.wav --set cc0
 npx vos-music render /abs/piece.js 45 /abs/piece.wav --set cc0 --stems groups
 
-# the gate: the render, clarity, the note checks, the arrangement measures, the piece beside a card
-# (it renders the piece five times side by side, about 15 s; --genre names the stock group for clarity,
-#  --no-render skips the audio rows, --all prints every measure of the card)
-npx vos-music check /abs/piece.js 45 --card <slug> --set cc0
+# the gate: the render, clarity, the note checks, the arrangement measures
+# (it renders the piece five times side by side, about 15 s; --genre names the group of human tracks the clarity
+#  rows are set on: upbeat, chill, groove, cinematic, minimal; --no-render skips the audio rows)
+npx vos-music check /abs/piece.js 45 --genre groove --set cc0
 
-# the reference cards
-npx vos-music cards --mood chill          # moods: upbeat, chill, groove, cinematic, minimal
-npx vos-music cards --genre funk          # matches a model's guess at what is heard, and titles
-npx vos-music cards <slug>                # one card in short
+# some bars of the piece, as they stand in it, played four times: a section checked as the loop it should be
+npx vos-music render /abs/piece.js /abs/bars.wav --bars 9..12 --times 4 --set cc0 --stems groups
 
 # the note checks alone
 npx vos-music notes-check /abs/piece.js 45
-
-# the reference track itself, and your render beside it (tools/README.md has the setup)
-npx vos-music reference fetch <slug>                        # CC0 only, into ~/vos-music-reference
-<skill>/tools/reftrack read <slug> --stems <dir>              # a track, from its stems
-<skill>/tools/reftrack read /abs/piece.wav --bpm 120          # your render, from the engine's stems
-<skill>/tools/reftrack barmap <name>
-<skill>/tools/reftrack compare <yours> <slug> --map 1-4=1-4,5-12=5-8
 ```
 
-The exact layout of what `check` and `cards` print, and the exact fields of a card file, may change. Read what is
-printed and read the card file itself. Do not write a parser around either.
+The exact layout of what `check` prints may change. Read what is printed. Do not write a parser around it.
 
 ### What the render tells you
 
@@ -51,6 +43,20 @@ printed and read the card file itself. Do not write a parser around either.
   `orbits`: one per bus), for level and balance checks. The stems add up to the mix as it stood before the limiter.
 
 The render does not fade the end. Whatever is sounding at the last second is cut.
+
+### What the facts file tells you
+
+A whole render writes `<out.wav>.facts.json`: the tempo, where the bars fall, the stretch that comes round, every
+bar line at which a part comes in or goes out (with how many parts play from there), and how the piece ends. It is
+read from the events, so it is exact. Read it each round against your plan: it is your own layer map. If the count
+of parts never falls, every layer plays from the first bar to the last.
+
+### Per-part levels
+
+Solo each part once (mute the others with `_$:`), render a few bars, and read the loudness the render prints.
+Targets from the passing pieces: the hook 3 to 6 dB over the chord layer; the chord layer 2 to 3 dB under the drums
+("a pad as loud as the drums takes too much space"); a clap or snare nowhere near 20 dB under the kick. A filter or
+`drive` change moves a part by several dB: level it again after one.
 
 ## 1. Loudness and peak
 
@@ -106,8 +112,8 @@ gives the chords, `--style ambient` relaxes the groove rows.
 
 ## 4. The arrangement measures
 
-These are the measures that found the beginner structure. `check` prints yours, the card's when `--card` is
-given, and the target.
+These are the measures that found the beginner structure. `check` prints yours and the target. Section 5 gives the
+ranges human library tracks sit in, by group.
 
 ### Harmony
 
@@ -136,8 +142,8 @@ given, and the target.
 | sections per minute | 4 or fewer | |
 | toggles per part / re-entries per 8 bars | 2 or fewer / 1.5 or fewer | parts do not switch on and off |
 | share of entries on the biggest entry bar | 0.4 or more | one big move, not many small ones |
-| 4-bar block level range | inside the cards' range, 2 to 13 dB; 9 or more in upbeat genres | real contrast |
-| fewest stems in a bar; bass-off share | as the card | a thin place exists |
+| 4-bar block level range | 2 to 13 dB; 9 or more in upbeat genres (section 5 by group) | real contrast |
+| fewest stems in a bar; bass-off share | 1 to 3 stems; the bass out somewhere in most cues | a thin place exists |
 
 ### Rhythm
 
@@ -165,61 +171,69 @@ given, and the target.
 
 ### Where they mislead
 
-- **One card can sit outside the targets.** A human track with a chord a bar exists, and a piece that followed it
-  was liked. When the card and the target disagree, follow the card, write it down, and name it as a doubt.
+- **One human track can sit outside the targets.** Human tracks with a chord a bar exist, and a piece with one was
+  liked. When the genre and a target disagree, follow the genre, write it down, and name it as a doubt.
 - **The genre can contradict a target.** A four-on-the-floor kit reads 0.6 to 0.7 on the beat. A disco octave
   bass starts on most kicks. A guitar-pop riff plays in every bar. Keep the genre.
 - **Chord measures depend on voicing.** The same chord durations measured from 1.0 to 2.0 bars per chord as the
   voicings changed. Short turnarounds are not counted at all. Trust your written harmony when the events agree
   with it.
-- **Matching every number makes a bad piece.** One piece matched its reference on a one-chord vamp and stayed
-  naive. One reached its slot count and was heard as chaos.
+- **Matching every number makes a bad piece.** One piece matched a human track's numbers on a one-chord vamp and
+  stayed naive. One reached its slot count and was heard as chaos.
 - **A short piece has no 8-bar repeat.** Eleven bars with an intro and a tag cannot score on the 8-bar measures.
 - **Timing offsets leak across bar lines.** Parts played 15 ms late with swing can put a pickup's root in the next
   bar's count.
-- **Where measures come from separated stems**, sound leaks between them: a dotted bass can read as drum
-  variation.
 - **A stereo measure rewards widening.** A part widened to pass a check can sound seasick. Widen by doubling a
   part as two takes, not by an effect.
 
-## 5. The bar map and the compare
+## 5. The ranges human library tracks sit in, by group
 
-The bar map is a reading of audio, yours or the reference's, by one method: so the two can be laid side by side.
-Its legend says what each mark means. What each part is for:
+Measured by this engine's analysis on 49 human-made CC0 library tracks (12 upbeat, 12 groove, 12 chill, 6
+cinematic, 7 minimal), from their audio: drums, bass and the rest separated, the first two minutes read bar by bar.
+Each cell is the middle 80 % of the group (the 10th to the 90th percentile), with the median in brackets. Use them
+as targets with room in them: a number inside the range is human; a number outside it is a question for the notes,
+not an order.
 
-| part | read it for | where it misleads |
-|---|---|---|
-| levels per bar (mix, drums, bass, music) | sections, entries, the size of a move | on separated stems a stem reads about -40 dB where it is silent: bleed |
-| the four bands of the music stem | layers inside "everything else": a band that comes or goes is an instrument entering or leaving | a cymbal wash can light the high band on separated stems |
-| chord per bar | how long a chord holds | the name is a fitted triad: a 7th or a sus chord gets the nearest one |
-| kick, snare, hat patterns | the drum loop, where it changes, fills | the snare lane is snares, claps and rims together; quiet 16th hats are missed |
-| bass and music patterns | rhythm: which slots, how busy, where it rests | a mark can sit a 16th off on separated stems; a held note has no mark |
-| sections, where each layer plays, moves | the form, in bar numbers | a one-bar hole in a band is not counted as an exit |
-| form | whether there is anything to copy | it reads from bar 3 on: a pickup is not a form |
+| measure | upbeat | groove | chill | cinematic | minimal |
+|---|---|---|---|---|---|
+| tempo, BPM | 101 to 140 (120) | 95 to 128 (113) | 91 to 143 (109) | 102 to 147 (136) | 87 to 127 (120) |
+| 4-bar block level range, dB | 2.8 to 14.9 (5.0) | 0.3 to 9.0 (1.2) | 0.2 to 6.4 (1.1) | 2.0 to 28.9 (2.9) | 0.3 to 10.7 (1.2) |
+| fewest stems in a bar, of 3 | 0 to 2 (1) | 0 to 3 (1.5) | 0 to 3 (2) | 0.5 to 2 (1.5) | 1 to 3 (2) |
+| stems entering or leaving, per 8 bars | 0.9 to 3.2 (1.3) | 0.3 to 3.2 (1.8) | 0.7 to 3.0 (1.7) | 0.2 to 4.9 (1.3) | 0.2 to 4.6 (2.1) |
+| bar the drums enter | 1 to 10 (4.5) | 1 to 4 (1) | 1 (1) | 1 to 10 (4) | 1 to 17 (1) |
+| bar the bass enters | 1 to 9 (4.5) | 1 to 8 (2) | 1 to 4 (1) | 3 to 13 (8) | 1 to 6 (1) |
+| composite 16th slots, of 16 | 9 to 15 (12) | 9 to 14 (11) | 7 to 16 (10) | 9.5 to 16 (14) | 8.4 to 16 (16) |
+| drum energy on the beat | 0.35 to 0.82 (0.45) | 0.34 to 0.59 (0.43) | 0.42 to 0.77 (0.56) | 0.26 to 0.55 (0.47) | 0.35 to 0.67 (0.45) |
+| bass notes that start with a kick | 0.01 to 0.40 (0.10) | 0.14 to 0.61 (0.35) | 0.06 to 0.46 (0.28) | 0.05 to 0.34 (0.12) | 0 to 0.31 (0.22) |
+| snare hits off the backbeat | 0.05 to 0.25 (0.14) | 0.09 to 0.40 (0.25) | 0 to 0.44 (0.12) | 0.04 to 0.29 (0.11) | 0.12 to 0.50 (0.32) |
+| hat 16th swing, ms | -1 to 8 (3) | 1 to 11 (7) | (too few read) | (too few read) | 1 to 38 (13) |
+| co-variation across parts | -0.25 to 0.24 (0.06) | -0.02 to 0.47 (0.12) | 0.04 to 0.48 (0.27) | 0.09 to 0.54 (0.26) | -0.14 to 0.27 (0.09) |
+| span of the music layer, semitones | 12 to 27 (19) | 14 to 33 (22) | 16 to 27 (21) | 20 to 38 (24) | 14 to 29 (21) |
+| top-line pitch classes per 4 bars | 2.4 to 5.8 (4.6) | 3.8 to 8.3 (5.7) | 4.0 to 7.2 (5.1) | 4.1 to 5.4 (5.0) | 3.4 to 7.0 (5.3) |
+| bass against drums, dB | -10 to +4 (-1) | -7 to +6 (+2) | -5 to +7 (+2) | -15 to -2 (-8) | -3 to +4 (-2) |
+| the music against drums, dB | -11 to +2 (-2) | -12 to +2 (0) | -7 to +6 (-3) | -14 to -2 (-10) | -10 to 0 (-7) |
+| endings: fade / ring / hard | 7 / 2 / 3 | 4 / 3 / 5 | 4 / 3 / 5 | 4 / 1 / 1 | 2 / 4 / 1 |
 
-The rows of the compare, and when a gap matters:
+How to read them:
 
-| row | a gap that matters | what to do |
-|---|---|---|
-| bars with every stem and band on | yours 20 points or more above the reference's | take whole parts out where it rests them |
-| a stem or band plays in | 20 points apart | the same, for that layer or register |
-| a stem enters at | a tenth of the length apart | move the entry, or say why not |
-| bars where a stem or band enters or leaves, per 8 | under half the reference's, or over twice | change by whole layers at seams; or stop toggling |
-| 4-bar blocks of the mix span | 3 dB apart | more or less contrast between sections |
-| bass or music against drums | 4 dB apart | a mix move, if the genre agrees |
-| level range of the music over its bars | the reference's 6 dB or more, yours under half | the bed is one level throughout: let it step |
-| bars a chord | a factor of 1.5 apart | check your written harmony first: short turnarounds are not read |
-| hits or onsets a bar, per lane | a factor of 1.5 apart | a busier or sparser part; never fill to reach a count |
-| bass notes that start with a kick | yours 20 points above | move bass notes off the kick's slots, unless the genre puts them there |
-| ending | different | a choice: say which and why |
-
-Rows marked `~` are blurred when one side is true stems and the other separated. The reference is one track: a
-gap is a question to answer in the notes, not an order.
+- **These are long tracks.** They run 2 to 4 minutes and were read over their first two minutes, so an intro of 8
+  or 16 bars is common and long flat stretches pull the block range down. A cue of 30 to 60 s compresses the form:
+  its entries come sooner and its moves have to land inside fewer bars. Keep the targets of section 4 for contrast
+  (2 to 13 dB, 9 or more in upbeat genres) and read the medians as where human tracks sit, not as a goal.
+- **Endings.** Across a wider count of 60 human library tracks, 29 fade, 15 ring out and 16 end hard; of the 9
+  cinematic ones, 7 fade. A designed final hit is the least common human ending.
+- **Levels against the drums** come from separated stems, which bleed into each other: a difference of 2 dB is not
+  a finding, a step of 6 dB is.
+- **Harmony** is not in this table: chords read from audio miss turnarounds and sevenths. Use section 4 (1.5 bars
+  or more per chord, from a study of human tracks against our flagged pieces).
+- **Density of pitched figures** is not in it either. Count it from your own events: passing synth pieces had 6.5 to
+  8.2 pitched 16th slots a bar from one or two figures, the failed ones 10.4 to 10.8 from three (`rules.md` R2).
 
 ## 6. How to use a round of numbers
 
 1. Read every row once.
-2. Mark the rows far outside the human range, or far from the reference. Ignore rows that are a little out.
+2. Mark the rows far outside the human range of the genre (section 5, the genre page). Ignore rows that are a
+   little out.
 3. For each marked row, find the cause in the code: which part, which bars.
 4. Change that. Do not touch what is in range.
 5. Render and check again. A fix often moves another row: if a row that was in range left it, look at whether the

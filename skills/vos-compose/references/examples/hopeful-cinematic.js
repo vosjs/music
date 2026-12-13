@@ -1,15 +1,15 @@
 // Hopeful cinematic: a build for a non-profit story. Piano, strings, light percussion.
 // 102 BPM, D major, 20 bars of 2.353 s + the final hit on bar 21 (47.06 s), ringing to 50 s.
-// Structure read from a reference card (a human piano-led cinematic cue, see hopeful-cinematic.md): copied as durations, layer map and
-// rhythm profile, never its notes. Bars counted from 1. Every part is a 1-, 2- or 4-bar cell placed by arrange()
+// One big move: piano alone for 8 bars, then percussion and bass in together; see hopeful-cinematic.md.
+// Bars counted from 1. Every part is a 1-, 2- or 4-bar cell placed by arrange()
 // blocks; nothing inside a part looks at the bar number.
 //
-//   bars  1-4   piano alone, growing                                         (ref 1-4: keys alone, rising)
-//         5-8   strings come in under the piano                              (ref 5-8: the bed steady)
-//         9-16  the big move: light percussion and the bass arrive            (ref 9: drums + bass)
-//        17-20  the lift: violins take a tune in octaves, a soft taiko joins (my addition: the brief says rising)
-//        21     the hit on D, the first tonic of the piece, rings out        (ref 26: one ringing hit)
-// Harmony: the reference's loop shape, IV for 8 beats, vi 4, V 4, every change a beat early: G G Bm A, the
+//   bars  1-4   piano alone, growing
+//         5-8   strings come in under the piano
+//         9-16  the big move: light percussion and the bass arrive
+//        17-20  the lift: violins take a tune in octaves, a soft taiko joins (the brief says rising)
+//        21     the hit on D, the first tonic of the piece, rings out
+// Harmony: a 4-bar loop, IV for 8 beats, vi 4, V 4, every change a beat early: G G Bm A, the
 // changes on beat 4 of the bar before. The cue never touches I until the final hit (IV -> I).
 // Ear candy, one device each: the intro crescendo | a timpani roll into bar 9 | a reversed cymbal into 17 |
 // the hit's low boom.
@@ -28,7 +28,7 @@ const TOP = 'f#5'
 const LH = { G: 'g2 d3', Bm: 'b1 f#2', A: 'a1 e2', D: 'd2 a2' }
 
 // ---------------------------------------------------------------- piano: a rhythm part, 2-bar figure on the
-// 4-bar loop. Bar A (busy, as the reference's keys): 8ths, the top note on 2 and 8, the next chord pushed on 12.
+// 4-bar loop. Bar A (busy): 8ths, the top note on 2 and 8, the next chord pushed on 12.
 // Bar B (sparse): the top on 2, two quick notes on 3-4, the push on 12. Soft 16ths around them: 1 3 11 13 (A), 7 15 (B).
 const FIG_A = [[0, 'lo', 0.62], [1, 2, 0.26], [2, 'top', 0.5], [3, 1, 0.3], [4, 2, 0.4], [6, 1, 0.38], [8, 'top', 0.46], [10, 2, 0.38], [11, 1, 0.28], [12, 'lo', 0.58], [13, 1, 0.26], [14, 2, 0.36]]
 const FIG_B = [[2, 'top', 0.48], [3, 2, 0.34], [4, 1, 0.38], [7, 2, 0.3], [8, 1, 0.32], [12, 'lo', 0.56], [14, 1, 0.34], [15, 2, 0.28]]
@@ -61,7 +61,7 @@ const voiceCell = (map, i, v) => {
 const midCell = (v) => stack(...[0, 1, 2].map((i) => voiceCell(MID, i, v)))
 const lowCell = (v) => stack(...[0, 1].map((i) => voiceCell(LOW, i, v)))
 const midEnd = cell([[1, 0, 16, MID.D, 0.75]], 1), lowEnd = cell([[1, 0, 16, LOW.D, 0.85]], 1)
-// bass (from bar 9): the reference's bass profile. Bar A of the 2-bar rhythm pulses the root in 8ths off the
+// bass (from bar 9). Bar A of the 2-bar rhythm pulses the root in 8ths off the
 // downbeat (2 4 6 8); the next root is pushed on 12 and held; bar B only holds, with a pickup on 12-14 into the loop.
 const BR = { G: 'g1', Bm: 'b1', A: 'a1', D: 'd2' }
 const bassCell = cell([
@@ -79,8 +79,8 @@ const TUNE = cell([
 ], 4)
 const tuneEnd = cell([[1, 0, 16, 'a5 d6', 0.8]], 1)
 
-// ---------------------------------------------------------------- light percussion: the reference's 2-bar kit
-// profile. Low drum on 1, the "and" of 2, beat 4 (0 6 12) in bar A and a pickup on 14 in bar B; a cross-stick on
+// ---------------------------------------------------------------- light percussion: a 2-bar kit
+// loop. Low drum on 1, the "and" of 2, beat 4 (0 6 12) in bar A and a pickup on 14 in bar B; a cross-stick on
 // beat 2 every bar plus a ghost on 10 in bar B; ticks on 8ths with 16ths on 3 and 11 in bar A.
 const kickLoop = cell([...hits([0, 6, 12], [0.85, 0.6, 0.72], 1), ...hits([14], [0.5], 2)], 2)
 const rimLoop = cell([...hits([4], [0.7], 1), ...hits([4, 10], [0.66, 0.3], 2)], 2)
@@ -110,7 +110,7 @@ const swellPat = arrange([16, silence], [1, crashSwell], [4, silence])
 const boomPat = arrange([20, silence], [1, hitCell])
 
 // ---------------------------------------------------------------- sounds (those of cinematic-piano.js, which passed)
-// the intro grows: velocity per bar 0.6 -> 1 over bars 1-4 (the reference's keys rise ~6 dB)
+// the intro grows: velocity per bar 0.6 -> 1 over bars 1-4 (about 6 dB)
 const growV = (p) => p.mul(velocity(arrange([1, '0.6'], [1, '0.7'], [1, '0.8'], [1, '0.9'], [17, '1'])))
 const pianoRoom = (p) => p.drift(1).room(0.18).roomtype('hall').roomsize(2.2).roompre(0.022).roomhp(300).roomlp(8000).orbit(1)
 const pianoRH = pianoRoom(growV(rhPat).s('grand_pedal').clip(1.6).release(0.9).rcurve(3).veltone(0.5).gain(0.8).pan(0.62))

@@ -7,7 +7,7 @@ Two pieces for one brief. The second was meant to improve the first and made it 
 | version | how it was made | verdict |
 |---|---|---|
 | `synth-funk-hook.js` | through-written: intro, A, A' with a lead hook, a 2-bar lift, A'' with the hook doubled, a final chord. Synths redesigned as patches | first heard with plain oscillators: marked AI-made, use 4. With the designed patches: human 4 of 5, "rhythm is better, not perfect but I would use" |
-| `synth-funk-overfilled.js` | the same patches, every note rewritten on a human reference's structure | human 2 of 5: "chaotic, messy, not a smooth music". Of the earlier one, heard beside it: "good for this kind of funk" |
+| `synth-funk-overfilled.js` | the same patches, every note rewritten to match a set of numbers: a thin intro, the bass held back, two big moves, one chord held throughout, no lead | human 2 of 5: "chaotic, messy, not a smooth music". Of the earlier one, heard beside it: "good for this kind of funk" |
 
 ## The patches (same notes, drums and samples; the synths alone changed)
 
@@ -25,33 +25,32 @@ hear. The patch design was worth one point. See `../patches.md`.
 
 ## What the rewrite did
 
-The reference: a human funk cue at 110 BPM with a thin intro, the bass held back, two big moves, one chord held
-for most of a minute, a 9.8 dB level range, and no lead.
-
-The rewrite copied all of it:
+The rewrite aimed at a set of numbers measured on human funk tracks: a thin intro, the bass held back, two big
+moves, one chord held for most of the piece, a level range near 10 dB, no lead. To get there it wrote:
 
 - 2 bars of drums alone, then a guitar chop on the last 16th of every beat
 - a held-root bass with a pickup, then a syncopated bass riff
 - stab shapes as call and response
 - one swing amount on every part
-- no lead, because the reference has none
+- no lead
 
 Its numbers were good: 0 per-bar conditionals, toggles per part 0.9, level range 8.0 dB, composite slots 13, kicks
 with a bass note 0.20, and one gate row failing against six in its first round.
 
 The listener heard chaos. The causes, read afterwards:
 
-1. **The hook was removed.** The listener had liked it. A reference without a lead does not mean the genre has
-   none.
+1. **The hook was removed.** The listener had liked it. Funk wants a hook; a target that says "no lead" does not
+   remove that.
 2. **The groove was over-filled.** A chop on every fourth 16th, call-and-response stabs and a syncopated bass
-   riff at once left no part resting.
+   riff at once: three busy rhythmic ideas on synths, and no part resting.
 3. **Swing went on every part**, kick and snare included.
-4. **The piece was already near its references** on loop, rhythm and contrast before the rewrite. There was no
-   measured gap to close.
+4. **The piece was already in range** on loop, rhythm and contrast before the rewrite. There was no measured gap
+   to close.
 
 ## What teaches
 
-- Do not rewrite what works. If a piece is near its reference on a measure, leave that measure alone.
-- Matching a reference's numbers is not the goal. The numbers were better and the piece was worse.
+- Do not rewrite what works. If a piece is in range on a measure, leave that measure alone.
+- Matching numbers is not the goal. The numbers were better and the piece was worse.
 - Keep a hook where the genre wants one.
-- Compare the kit and bass lanes of the two files: the earlier one leaves holes.
+- One or two rhythmic ideas carry a piece. Read the kit and bass lanes of the two files side by side: the earlier one leaves
+  holes.

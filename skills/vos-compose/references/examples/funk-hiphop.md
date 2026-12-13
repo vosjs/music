@@ -4,7 +4,7 @@ Brief: a funky boom-bap instrumental for a creator vlog. Head-nodding, confident
 Verdict: passed as human-made, use 5 of 5.
 Sounds: CC0 except `rhodes`, which needs a credit. For a CC0 release use `felt_piano`, `vibraphone` or a designed
 electric piano.
-Method: through-written in sections, before the reference-led method.
+Method: through-written in sections, before the loop-first method.
 
 ## What is in it
 

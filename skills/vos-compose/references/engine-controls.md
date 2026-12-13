@@ -189,6 +189,33 @@ master({ comp: -14, ratio: 1.5, knee: 8, comprelease: 0.3, monobass: 120, lufs: 
 master({ wow: 6, wowrate: 0.5, flutter: 2, flutterrate: 6, width: "<1 1 1 1.4>" })
 ```
 
+### Endings
+
+The render never fades: the piece has to end itself. A listener heard designed endings as the tell ("the ending
+part of ai-made usually very deliberate, not as natural as human-made"). Of 60 human library tracks measured, 29
+fade, 15 ring out and 16 end hard. Three endings, in that order of use:
+
+- **A fade of the music that keeps playing**, on the master fader. The parts play their loops on through the last
+  2 to 4 bars while the level falls: no final hit, no stop. `saw.range(1, 0).slow(2)` over 2 bars is linear in
+  level: about 1 dB down after the first bar, 5 dB at three quarters, 11 to 17 dB in the last half bar, then
+  silence, the shape of a fade drawn in a DAW. `saw.rangex(1, 0.003).slow(2)` falls evenly in dB instead. `lufs`
+  is measured on the whole file, so a fade costs no loudness. End the form in silence after the fade.
+- **A soft resolution or a phrase end**: the last phrase lands on the tonic (or a plagal or suspended close),
+  layers thin over the last bar or two, and the last notes ring out inside the length. Give the last notes `clip`
+  and `release` so they are silent before the render ends.
+- **A hit or a stop**: one hit and its ring, or a hard cut on a downbeat. Only when the cue calls for it: a trailer
+  or a product reveal that lands on the payoff. One hit, plain: a sub drop, a dub echo and a riff echo stacked on
+  the last hit were heard as the deliberate ending of an otherwise human-sounding piece.
+
+```js
+setcpm(120 / 4)
+const groove = stack(s("bd*4, ~ cp ~ cp, [~ hh]*4").bank("RolandTR909"),
+  note("<a1 a1 f1 g1>").struct("x ~ ~ x ~ x ~ ~").s("sawtooth").lpf(500).gain(0.5))
+// 22 bars of music, the last 2 fading on the master; the form after that is silence
+$: arrange([22, groove], [8, silence])
+master({ monobass: 120, lufs: -14, gain: arrange([20, "1"], [2, saw.range(1, 0).slow(2)], [8, "0"]) })
+```
+
 ## 4. Sends and space (per note)
 
 Each orbit has its own reverbs and delay lines. Notes on one orbit with different room settings get separate
@@ -448,6 +475,9 @@ rings its natural length unless `clip` or `release` is set, and then the release
   down: vibraphone is 2 dB over full scale at C4 and 20 dB over at F3, xylophone 12 dB over at G4, marimba 11 dB
   over at C2. Write vibraphone from G4, xylophone from C6, marimba from C3, or play softer and read the peak line.
 - Kalimba, bell and every `pluck` preset are even from C2 to C7. Glockenspiel peaks 1 to 6 dB over: lower its `gain`.
+- No `pluck` preset has passed a blind test, and a hook on `pluck:nylon` was heard as "the synths part sounds too
+  ai". Put no `pluck` model on a hook unless you render a recorded or designed alternative beside it and say why
+  you chose (`patches.md` 3.5 is the designed pluck). `modal:marimba` passed as a riff.
 
 ```js
 setcpm(100 / 4)

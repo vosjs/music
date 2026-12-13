@@ -2,18 +2,18 @@
 
 ## How to use this page
 
-1. Write the loop from the reference track's structure, as you read it from its bar map, before you open this page:
-   its chord durations, its bar-by-bar map of which layers play, the rhythm of each part.
+1. Write the plan in your notes before you open this page (`method.md`): the form in bars with the layers that
+   enter and leave, the harmony clock (how long each chord holds), each lane's 16th grid and feel, the ending.
 2. Use this page for two jobs: writing each part well inside that structure, and fixing one measured gap ("the top
    voice of the chords jumps", "the lead plays in 63 % of bars", "the bass starts a note on 80 % of kicks").
 3. The notes checker (`notes-check`) is advice. Pieces whose notes were rewritten until every row said PASS were the
    least human in the blind test. The last section says which rows to act on.
-4. Never apply a technique in every bar. Each technique below comes with a limit: how often human reference tracks do
+4. Never apply a technique in every bar. Each technique below comes with a limit: how often human library tracks do
    it. Too much variation is its own tell.
 
-What was measured, our flagged pieces against human reference tracks. The right column is the default.
+What was measured, our flagged pieces against human library tracks. The right column is the default.
 
-| what | our flagged pieces | human reference tracks |
+| what | our flagged pieces | human library tracks |
 |---|---|---|
 | bars per chord | 1.0 (a new chord every bar) | about 1.7; often a 1 or 2 chord vamp |
 | chord changes per 8 bars | 7.5 | about 4 |
@@ -307,12 +307,12 @@ keeps one index pattern for the whole section and does not answer the lead.
 ```js
 setcpm(100 / 4)
 // the index pattern is the rhythm and the order; one note moves at the change, the shape stays
-$: chord("<Am9!2 Fmaj9!2>").lead({ rootless: true, range: "g3:d5" }).arp("0 2 1 3 2 1 3 2").s("pluck:nylon")
+$: chord("<Am9!2 Fmaj9!2>").lead({ rootless: true, range: "g3:d5" }).arp("0 2 1 3 2 1 3 2").s("modal:marimba").hardness(0.3)
 ```
 
 ## Hooks and leads
 
-Decide from the reference track and the genre whether the cue has a hook. Funk, pop, house and garage want one: a
+Decide from the genre and the use whether the cue has a hook. Funk, pop, house and garage want one: a
 synth-funk piece fell from 4/5 to 2/5 when its hook was dropped. An underscore or an ambient bed may have none.
 
 | decision | default | limit |
@@ -323,7 +323,7 @@ synth-funk piece fell from 4/5 to 2/5 when its hook was dropped. An underscore o
 | repetition | exact, every statement | the ending changes once, in the last statement before a seam |
 | where it starts | after beat 1, or on a pickup into the bar | not the same on-beat cell of quarter notes in every bar |
 | rests | at least as much silence as sound inside the figure | a rest of a beat or more every 2 bars |
-| bars it plays in | the bars the reference gives it; about a quarter to a third of the cue | over 40 % of bars is too much |
+| bars it plays in | the bars your plan gives it; about a quarter to a third of the cue | over 40 % of bars is too much |
 | top note | if one note is the highest, it comes late and once | do not plan a climax into every 8 bars |
 | against the comp | under a third of its onsets land with a chord onset | place chord hits in the hook's rests |
 
@@ -339,7 +339,7 @@ const turn = "~ a4 ~ a4 c5 ~ e5 ~ ~ ~ ~ ~ ~ ~ ~ ~"   // the same start, the last
 $: note("<0!14 1 0>".pick([hook, turn])).mask("<0!8 1 0 1 0 1 0 1 0>").s("square").lpf(2500).clip(0.6)
 ```
 
-This hook plays in 4 of 16 bars (25 %) and its top note, E5, is heard once. A sustained lead, where the reference has
+This hook plays in 4 of 16 bars (25 %) and its top note, E5, is heard once. A sustained lead, where the genre has
 one, keeps the same limits with longer notes: phrases of 2 to 4 bars, a rest of a beat or more between them, chord
 tones on beats 1 and 3, `mono` with `glide` where two notes touch. A counter-line is a single event of the cue: it
 enters in the last section, an octave from the lead, with at least half of its onsets where the lead holds or rests.
@@ -383,7 +383,7 @@ npx vos-music notes-check /abs/piece.js 55 --parts lead=hook,ignore=riser --chor
 It lists the parts with the role it gave each (drums, bass, chords, lead, counter, arp), then one row per check. Label
 a part with a comment `// part: hook` above its `$:` line; correct a wrong role with `--parts`; if no part plays
 chords, give them with `--chords`, one bar each. The targets come from lists of what good writing contains, so a loop
-written the way human reference tracks are written fails several rows by design. Fix: a real fault. Judge: read the
+written the way human library tracks are written fails several rows by design. Fix: a real fault. Judge: read the
 number and act if it is gross. Leave: a FAIL here is normal for a committed loop.
 
 | row | what it measures | target | act on a FAIL |

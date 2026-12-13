@@ -5,12 +5,12 @@ A piece here reads as made by a person when every instrument is played the way i
 
 ## At a glance
 
-Bars for 30 / 45 / 60 s name the bar whose downbeat is the final chord, with about 3 to 5 s left for it to ring.
+Bars for 30 / 45 / 60 s are the whole bars that fit the length. The ending happens inside them, with room for the last notes to ring: see "Endings" below.
 
 | Genre | Tempo | Bar; bars for 30 / 45 / 60 s | Swing | Kit | Bass | Harmony | Hook |
 |---|---|---|---|---|---|---|---|
 | Lo-fi hip-hop | 70 to 88 | 2.93 s at 82; 10 / 15 / 20 | kick and snare `swingBy(0.14, 4)`, hats `swingBy(0.24, 8)`; or one 16th swing of 0.2 to 0.3 on every part | `kit_kick`, `kit_snare`, `kit_hat`, dry, with a quiet `.bank("LinnDrum")` kick and snare under them | `bass_finger` or `bass_upright`: roots, one fill a bar | 2 to 4 seventh and ninth chords, 1 or 2 bars each, in a loop that avoids the tonic chord | a short answer line that rests half the time |
-| Neo-soul, R&B groove | 80 to 95 | 2.67 s at 90; 11 / 16 / 22 | one 16th swing on every part: `swingBy(0.33, 8)` in the piece that passed, `swingBy(0.08, 8)` in the one that did not | the acoustic kit, dry and close: ghost snares, an open hat closing into beat 1 | `bass_finger` plus a sine sub: root on 1, a ghost, a half step into each change | 2 to 4 chords, 1 bar each, one top note held through all of them | a guitar call and answer, in the second half of the cue |
+| Neo-soul, R&B groove | 80 to 95 | 2.67 s at 90; 11 / 16 / 22 | one 16th swing on every part: `swingBy(0.33, 8)` in the piece that passed, `swingBy(0.08, 8)` in the one that did not | the acoustic kit, dry and close: ghost snares, an open hat closing into beat 1 | `bass_finger` plus a sine sub: root on 1, a ghost, a half step into each change | 2 to 4 chords, 1 or 2 bars each, one top note held through all of them (a chord a bar was flagged once) | a guitar call and answer, in the second half of the cue |
 | Funk hip-hop | 86 to 96 | 2.67 s at 90; 11 / 16 / 22 | kick and snare `swingBy(0.14, 4)`, hats and ghosts `swingBy(0.24, 8)`, bass, keys and horns `swingBy(0.2, 8)` | the acoustic kit with a `.bank("LinnDrum")` kick and snare under it for punch | `bass_finger` plus a sine sub, syncopated; the second pass changes its ending | a 2-bar loop of 2 or 3 chords | yes, the genre wants one: a `brass_stab` call and answer |
 | Downtempo | 85 to 100 | 2.61 s at 92; 11 / 17 / 22 | hats `swingBy(0.16, 8)`, everything else straight | machines: `.bank("vosclean")` kick and hats, `.bank("RolandTR909")` snare with a `.bank("RolandTR808")` clap | `bass_finger` plus a sine sub, ducked lightly by the kick | 4 chords, 1 bar each, one top note held; 2 borrowed chords in a 2-bar middle | a guitar motif of 2 to 6 notes, answered higher once |
 
@@ -62,6 +62,7 @@ mix(2, { monobass: 140 })
 ## Harmony and the chord part
 
 - Commit to one loop of 2 to 4 chords and repeat it literally for 8 to 16 bars. A new colourful chord every bar with no repeat was heard as a beginner.
+- Hold chords where the genre allows: 1.5 to 2 bars or more a chord. The lo-fi and neo-soul pieces that were flagged both kept a chord-a-bar clock (about 1.1 bars a chord). A neo-soul piece with a chord a bar passed on other sounds, so the clock is a suspect, not a proven cause; if you keep a chord a bar, write it down as a doubt.
 - Chords are ninths, thirteenths and altered dominants. Neo-soul and downtempo take a dorian key, where the major chord on the fourth degree is the colour. A lo-fi loop floats when it never lands on the tonic chord.
 - Voice the right hand without the root, four notes between about G3 and A4, the upper extensions close together. Hold one top note through every chord and move the inner voices by step. A stack of thirds from the root, moved in parallel, is a tell.
 - `chord("...").voicing()` drops several chord types without a warning. Write the notes, or use `lead()`.
@@ -87,6 +88,7 @@ $: note("<g1 c2 eb2 d2>").s("bass_finger").lpf(520).orbit(2)
 ## Hook, riff or tune
 
 - Funk hip-hop needs its hook. Neo-soul and downtempo take a guitar line. Lo-fi takes an answer line at most.
+- One or two rhythmic ideas carry a piece; a third only from played instruments. This family is played by recorded players (kit, finger bass, keys, guitar or horns), so a comp, a bass line and a hook can live together, each a simple repeating figure with holes for the others. On synths keep to two.
 - The hook plays in the second half of the cue, for about 8 bars, and it rests: half of its bars' time is silence.
 - Write a 4-bar call and answer: the same opening twice, a different ending the second time. Keep it within about an octave, mostly by step, with tensions on strong beats that resolve by step. A line made of chord tones alone sounds assembled.
 - Repeat the hook exactly. Change its ending at a seam, nothing else.
@@ -116,6 +118,7 @@ $: take.add(note(0.05)).late(ms(11)).pan(0.22).postgain(0.75).orbit(4)      // t
 - The `rhodes` recording is dark and mono. High-pass it between 140 and 260 Hz, and either layer a quiet `grand_pedal` high-passed at 600 Hz for the attack, or lift the bus with `hshelf` at 2500 Hz.
 - Width comes from two takes panned apart: the second 4 or 5 cents up, 5 to 11 ms late and quieter. On the keys bus, `autopan` at 1.2 Hz with `autopandepth` 0.25 to 0.35 is the stereo tremolo of the instrument.
 - Space is close: no reverb on drums and bass, a short plate on keys and guitar (`room(0.14)` to `room(0.18)`, `roomtype("plate")`, `roomsize(1)`, `roompre(0.015)`, `roomhp(400)`), one delay throw in the cue.
+- A synth pad is optional under the keys. If there is one, use the `jpsaw` bed through the OTA filter with the Juno chorus (`patches.md` 3.1), held across each chord's bars, 2 to 3 dB under the drums. Not the chillwave Juno pad (a saw with `subosc` and a PWM pulse): it sat in a piece marked AI-made and in both failed chill house pieces.
 - Leave out `vinyl_crackle`, `tape_hiss`, `room_tone`, saturation on every bus and master `wow`. The usual lo-fi advice asks for them; in the blind tests they were heard as murk.
 
 ```js
@@ -129,16 +132,36 @@ $: ep(note("<[bb3,d4,f4,a4] [bb3,d4,e4,a4] [g3,d4,f4,a4] [f#3,c4,f4,bb4]>").velo
 mix(3, { autopan: 1.2, autopandepth: 0.3, chorus: 0.3 })
 ```
 
-## Form for a 30 to 60 s cue
+## Form: ranges and shapes
 
-Finish one loop of all parts, then build the cue from literal copies of it. Parts enter and leave whole, at 4- or 8-bar seams. Bar maps of pieces that passed:
+There is no form template on this page. A piece that followed one genre form bar for bar was called "it sucks",
+and its next version "clearly AI made". Finish one loop of all parts, then choose the form from the use of the
+video (its length, where it has to open up, whether a voice speaks over the middle) and build the cue from literal
+copies of the loop. Parts enter and leave whole, at 4- or 8-bar seams. The shapes below are ones human cues take,
+not a plan to fill in.
+
+Ranges measured on 12 human chill library tracks, the middle 80 % of them. Levels and patterns are read from
+separated stems, so read them as rough.
+
+| measure | human range | what it means for a cue |
+|---|---|---|
+| 4-bar block level range | 0.2 to 6.4 dB (median 1.1) | this family moves little in level: the moves are entries, the hook, a thinner bar |
+| fewest stems sounding in a bar | 0 to 3 (median 2) | a bar or two with the drums or the bass out |
+| bar the drums and the bass enter | bar 1 in nearly all; the drums up to 8, the bass up to 5 | the groove is there at once, or after a short keys intro |
+| composite 16th slots | 7 to 16 (median 10) | a laid-back groove can use fewer slots |
+| kicks that start a bass note | 0.06 to 0.46 (median 0.28) | lock beat 1, apart elsewhere |
+| snare off the backbeat; snare ghosts | 0 to 0.44 (median 0.12); 0.08 to 0.60 (median 0.21) | a few ghosts, never three in a row |
+| hat 16th swing | from straight to over 50 ms | swing the band together, or play straight |
+| harmony | read from audio, 1.0 to 4.1 bars a chord (median 1.2); 3 to 5 distinct chords | short turnarounds read as changes |
+| endings | 5 hard, 4 fade, 3 ring out of 12 | see "Endings" |
+
+Shapes of cues in this family, the first three from pieces that passed:
 
 ```text
 funk hip-hop, 30 s at 90     1      keys loop low-passed, hats, a snare pickup
                              2-5    the beat drops: drums, bass, keys
                              6-9    the horn hook: call, then answer with a new ending
-                             10     the band stops on beat 4, a snare pickup
-                             11     tonic chord, horns, kick and crash; it rings
+                             10-11  the answer lands on the tonic; the band thins to keys and bass, which ring
 downtempo, 45 s at 92        1-2    keys, the guitar motif, kick, bass, 8th hats
                              3-10   snare in; a pad from 5, a rim from 7
                              11-12  kick out, two borrowed chords, the motif answered higher
@@ -147,26 +170,40 @@ downtempo, 45 s at 92        1-2    keys, the guitar motif, kick, bass, 8th hats
 neo-soul, 30 s at 88         1      a turnaround bar: the last two chords of the loop
                              2-5    the groove: kit, bass, keys, muted guitar stabs on off-16ths
                              6-9    the guitar hook, a ride joins; a tom fill led into it
-                             10     a tag on two chords with a fill
-                             11     the last chord rings
+                             10-11  a tag on two chords, the last chord rings
+lo-fi, 45 s at 82            1-2    keys alone, low-passed
+                             3-10   kit and bass; the answer line from 7, resting half the time
+                             11-12  the kit drops to hats and rim, the bass holds
+                             13-15  the loop again, fading over its last 2 bars, unresolved on the loop's first chord
 ```
 
-- One or two big moves a cue: the band's entry and the hook's entry. The intro shows the idea in the first 2 or 3 bars.
-- Mark 2 to 4 moments, each with a different device, each used once: a low-passed first bar, a snare drag into the hook, the hook's last note thrown into an echo, a reversed cymbal into the return.
-- The ending is a stop: beat 4 of the last bar empty, then one rolled chord with the bass and a kick. A lo-fi cue may end on the loop's first chord and stay unresolved. No fade. Add empty bars after the last chord so `arrange` does not loop back inside the render.
+- One or two big moves a cue: the band's entry and the hook's entry. The intro shows the idea in the first 2 or 3
+  bars.
+- Mark 2 to 4 moments, each with a different device, each used once: a low-passed first bar, a snare drag into the
+  hook, the hook's last note thrown into an echo, a reversed cymbal into the return.
+
+### Endings
+
+End the way human tracks end: the last phrase landing and ringing out, a soft resolution, or the loop fading while
+it keeps playing. Of 60 human library tracks measured, 29 fade, 15 ring out and 16 end hard. The listener heard
+designed endings as the tell: "the ending part of ai-made usually very deliberate, not as natural as human-made",
+and of a piece that ended on a hit with a sub drop and a dub echo, "I almost think C is human made until I hear the
+ending part." A lo-fi cue may end on the loop's first chord and stay unresolved. A fade is written on the master
+fader (`engine-controls.md`, "Endings"). Add empty bars after the last chord so `arrange` does not loop back inside
+the render.
 
 ```js
 setcpm(90 / 4)
 // every part's sections add up to the same 21 bars: 1-2 drums | 3-6 + bass and keys | 7-14 + the hook | 15-18 hook out,
-// beat 4 of bar 18 empty | 19 one chord rings | 20-21 empty
+// the kit stops after beat 2 of bar 18 | 19 keys and bass alone on the tonic, soft, ringing | 20-21 empty
 const kit = stack(velocity("1 ~ ~ .6 ~ ~ ~ ~ ~ ~ .85 ~ ~ ~ ~ ~").s("kit_kick"), velocity("~ ~ ~ ~ 1 ~ ~ ~ ~ ~ ~ ~ 1 ~ ~ ~").s("kit_snare").late(0.007))
 const bass = (n) => note(n).s("bass_finger").lpf(500)
 const keys = (n) => note(n).s("felt_piano_up").strum(0.012).gain(0.5)
 const hook = note("<[~@10 d5 f5 g5@4] [~@2 f5 d5@2 ~ c5@5 ~@5]>").s("guitar_jazz")
-$: arrange([17, kit], [1, kit.mask("1 1 1 0")], [1, s("kit_kick")], [2, silence])
-$: arrange([2, silence], [15, bass("<g1 c2 eb2 d2>")], [1, bass("d2@3 ~")], [1, bass("g1")], [2, silence])
-$: arrange([2, silence], [15, keys("<[bb3,d4,f4,a4] [bb3,d4,e4,a4] [g3,d4,f4,a4] [f#3,c4,f4,bb4]>")], [1, keys("[f#3,c4,f4,bb4]@3 ~")],
-  [1, keys("[g2,bb3,d4,f4,a4]")], [2, silence])
+$: arrange([17, kit], [1, kit.mask("1 1 0 0")], [3, silence])
+$: arrange([2, silence], [16, bass("<g1 c2 eb2 d2>")], [1, bass("g1")], [2, silence])
+$: arrange([2, silence], [16, keys("<[bb3,d4,f4,a4] [bb3,d4,e4,a4] [g3,d4,f4,a4] [f#3,c4,f4,bb4]>")],
+  [1, keys("[g2,bb3,d4,f4,a4]").velocity(0.5)], [2, silence])
 $: arrange([6, silence], [8, hook], [7, silence])
 ```
 
@@ -196,3 +233,5 @@ Read these as limits and defaults, not as things to add: a model that is told wh
 - A lead in every bar. Fix: the hook for 8 bars, resting half the time.
 - Busy off-beat chops and an answer on every bar. Fix: a few parts, each with one simple repeating figure.
 - Notes rewritten to satisfy a checklist. Fix: change one thing per revision and keep what works.
+- Every part on from the first bar to the last. Fix: rest whole parts for bars at a time.
+- A stop and a final hit where nothing called for one. Fix: let the last phrase land and ring, or let the loop fade.

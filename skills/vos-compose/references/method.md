@@ -44,309 +44,249 @@ One listener judged every result this method rests on. The same five preferences
 | "naive, like beginners" | a chord per bar, no committed loop, many short sections, a lead in every bar, the same transition at every seam, a square rhythm |
 | "it is the rhythm that makes it sound AI" | every part on the same rhythm cell, swing on the hats alone, the bass on every kick |
 | "chaotic, messy, not smooth" | too many independent rhythmic events: off-beat chops, call and response in every bar, swing on every part |
+| "the synths part sounds too ai" | a hook on a `pluck` string model, a pad that had been marked before, on a template form |
+| "clearly AI made ... terrible" | a schematic house form followed bar for bar, three busy pitched figures stacked from the first bar to the last |
+| "the ending part of ai-made usually very deliberate, not as natural as human-made" | designed final hits and stops where human tracks fade, resolve softly or end on a phrase |
+| "I almost think C is human made until I hear the ending part" | a final hit with a sub drop and a dub echo, after 46 s that passed |
+| "a little naive and flimsy" | guitar pop without a real electric guitar (no CC0 one exists) |
+| "I really like c this time. I would really use it in my videos" (picked over a human track) | a thin start, drums at bar 5, bass at bar 9, one riff as a rhythm part, no lead |
 
-## 2. Why the method is reference-led
+## 2. Why the method is plan-led and loop-first
 
-Three ways of working were tried before this one, and each failed in a way worth knowing.
+Four ways of working failed before this one, and each failed in a way worth knowing.
 
 - **Writing from a list of rules.** Told what good music contains (hook variation, approach notes, pushed changes,
   fills, ear candy), the producer put all of it in every bar. The piece that passed the most note checks was
   heard as the least human. Human tracks use each device rarely and repeat almost everything else.
-- **Writing in sections from a plan** (intro, A, A', break, A'', final chord). The bars looked human and the
-  structure was a beginner's: a new colourful chord every bar, parts toggling every few bars, little real
+- **Writing in sections from a schematic plan** (intro, A, A', break, A'', final chord). The bars looked human
+  and the structure was a beginner's: a new colourful chord every bar, parts toggling every few bars, little real
   contrast. Half of those pieces passed.
-- **Rewriting a piece to match a reference's numbers.** One piece matched its reference's statistics on a
-  one-chord vamp and stayed naive. Another lost its hook and gained a busy groove, and fell from 4 to 2.
+- **Following a genre form template.** A chill house piece followed a house template bar for bar (intro 1-4, loop
+  5-12, move 13-16, loop and a saved layer 17-23, a hit), with pad, keys and riff on for 21 of 22 bars and three
+  busy figures stacked: "it sucks"; blind, "clearly AI made ... terrible". A template is one piece's form, and
+  every piece written from it is the same piece.
+- **Bending a piece to numbers.** One piece matched a human track's statistics on a one-chord vamp and stayed
+  naive. Another reached a count of 16th slots with busy chops, lost its hook, and fell from 4 to 2.
 
-- **Working from a summary of the reference.** Given numbers about a track and not the track, the producer
-  could not see what the summary left out. A summary said the music stem played in every bar, and it did: but
-  inside that stem one stab a bar became a full comp at bar 5 and thinned again for two bars later on, and the
-  piece written from the summary held its pad, keys and riff on from the first bar to the last. The detail that makes an arrangement is in the
-  track, bar by bar and layer by layer.
+What worked: a structure written down bar by bar before any code, shaped the way human tracks of the genre are
+arranged (a thin start, whole layers entering and leaving at seams, one or two real moves, harmony that holds, a
+lead that rests, a natural ending); new notes written inside it; the piece built from one finished loop; and the
+render measured each round against the ranges human tracks sit in. Pieces written this way passed 5 times in 8,
+against 4 in 8 for the same sounds without it, and the mean "would you use it" rose from 4.13 to 4.88 of 5. In the
+CC0-only round they averaged 4.4 of 5 for "how human", and a trailer was taken for the human track.
 
-What worked: take the **structure** of one human track of the same genre and mood, read from the track itself,
-write new notes inside it, build the piece from one loop, and then measure your render the way you measured the
-track. Pieces written this way passed 5 times in 8, against 4 in 8 for
-the same sounds without it, and the mean "would you use it" rose from 4.13 to 4.88 of 5.
+Without a human track in front of you, the plan carries what you would have taken from one: the form, where each layer plays, the
+harmony clock, each lane's grid, the ending. The genre pages give the ranges human tracks sit in and several
+typical shapes. They are not templates: choose and vary from the use of the video.
 
 ## 3. The steps
 
 ### 3.1 Read or write the brief
 
-See `brief.md`. A brief fixes the genre, the mood words, the length in seconds, and a tempo range. Everything else
-is yours to decide. If you were given one line, write the brief yourself and show it before composing.
+See `brief.md`. A brief fixes the genre, the mood words, the use, the length in seconds, and a tempo range.
+Everything else is yours to decide. If you were given one line, write the brief yourself and show it before
+composing. Say in the brief whether the genre has passed before (the genre page, "What the blind tests said"):
+a genre that never passed is an experiment, and the notes should say so.
 
-### 3.2 Choose a reference track and read it
+### 3.2 Write the plan
 
-The reference is a track, read bar by bar. The cards are the index it is chosen from: a card holds measured
-facts about one human-made, CC0 track (its tempo, its form in brief, its rhythm profile) and where its audio is.
-A card is never the whole of a reference.
+In your notes, before any code, with bar numbers. This is the step that made pieces pass; do not shorten it.
 
-**Candidates.** List the cards and pick two or three, not one:
+1. **The form, from the use.** How long the piece is, in whole bars. Where the video needs its lift: the payoff
+   of a reveal, a cut, the moment the product appears; with no cue, about half to two thirds of the way in. How
+   the piece opens (something sounds in the first beat; the genre is clear within two bars). Each section in bars,
+   and at each seam which whole layers enter and which leave. Which layers rest, and where: a human track rests
+   whole layers for bars at a time, and the fewest layers in any bar is usually one to three. The one or two big
+   moves and their size in dB between 4-bar blocks (the genre page gives the range: about 2 to 13 dB, 9 or more
+   in upbeat genres).
+2. **The harmony clock.** How long each chord holds and how the loop repeats: 1.5 to 2 bars or more per chord,
+   3 or 4 chords, often a vamp of one or two. Then the chords, in a key chosen on purpose.
+3. **Each lane's 16th grid and feel.** Write the slots of the kick, the snare or clap, the hats, the bass and the
+   riff or comp as 16-slot rows (`x . . . x . . .`), where each changes, and what the last bar of a phrase does.
+   The swing: one amount on every part that plays the even 16ths, or none. Where the bass leaves the kick its
+   slots (about one kick in five starts a bass note in human tracks). Where the snare plays off the backbeat.
+4. **The density.** Count the rhythmic ideas: one or two carry a piece; a third only from played instruments.
+   Count the pitched 16th slots a bar in the fullest section (the union over riff, comp, bass and pad): passing
+   synth pieces had 6.5 to 8.2.
+5. **The ending.** A fade of the music that keeps playing, a soft resolution, or a phrase end that rings out
+   (`engine-controls.md`, "Endings"). A big designed final hit only when the cue calls for one.
+6. **Against the genre page.** Lay the plan beside the page's ranges and shapes, and write where it differs and
+   why. If it matches one shape bar for bar, change it to fit your use: that is a template.
 
-```bash
-npx vos-music cards --genre funk
-npx vos-music cards --mood chill
-```
+What a plan looks like (two pieces that a blind listener rated 5 of 5 for "how human"):
 
-Prefer, in this order: the same instrument family as the brief; a form with one or two real moves (a thin intro,
-a part held back, a dropout); a tempo near the brief's; an interlocking rhythm. If nothing in the mood fits, take
-candidates from a neighbouring mood and say so.
+> Minimal tech house, 48 s, 124 BPM, 24 bars. Bars 1-4: the riff with its ghost notes, the pad, a quiet sub, a
+> rim on 2. Bars 5-8: kick, galloping swung 16th hats and the clap arrive; the bass stays sub-only; bar 8 a clap
+> fill and the kick leaves beat 4. Bars 9-16, the move: the bass arrives whole, the hats switch to off-beat open
+> hats, the riff thins to its accents, the pad's filter closes and opens across the 8 bars. Bars 17-22: the
+> galloping hats return over the off-beats, the pad open, a low tom joins. Bar 23: hats and tom out for a bar.
+> Harmony 2 + 4 + 2 bars (Bbm | Ab | Ebm); the riff keeps one pitch set under all three. One swing (odd 16ths
+> about 27 ms late) on every part but the kick. (Its ending, a hit with a sub drop and a riff echo, was the one
+> thing the listener caught: plan a fade or a phrase end instead.)
 
-**Fetch and read each candidate.** The tools are in `skills/vos-compose/tools` and `tools/README.md` says how to
-set them up. A track is read from its stems, and the repository ships no stem splitter: you pass a folder of
-stems, or name your own splitter's command.
+> Hybrid trailer for a product reveal, 50 s, 115.2 BPM, 24 bars. Bars 1-2: a pulse alone over a low string
+> drone, its filter opening. Bars 3-6: big drums on a dotted figure, ticks, the sub pedal; the piano plays the
+> hook's first two notes, soft. Bars 7-14: ticks and pulse out; the whole hook and the string chords over the
+> pedal; a gap at the end of 14. Bars 15-22, the move: the bass leaves the pedal for the roots, the pulse back
+> and open, drums in 16ths, horns, violins from 19. Bars 23-24: the reveal lands on one impact and a short tutti,
+> then its ring. Harmony one 8-bar loop, two bars a chord, every change half a bar early.
 
-```bash
-npx vos-music reference fetch end-credits bring-on-the-fever
-<skill>/tools/reftrack read end-credits --stems ~/stems/end-credits
-<skill>/tools/reftrack barmap end-credits
-```
-
-Only a card's track is fetched, and a card exists for a CC0 track alone. No other track is downloaded, read or
-written down, whatever the request names.
-
-**Read the bar map.** One line a bar, then what the lines add up to. Read all of it:
-
-- the level of the mix, drums, bass and music stem in each bar, in dB under the loudest bars
-- the music stem alone in four bands. This is where the arrangement hides when the mix is flat: a band that
-  comes in at bar 5 is an instrument, or a register of one, entering
-- the chord of each bar. Read the durations. The names are for you to see where a change falls
-- a 16-slot pattern a bar for the kick, the snare, the hat, the bass and the music stem, and under the table the
-  patterns that repeat and the bars that play them
-- where every layer plays, every move in dB, the ending
-- the last lines: whether the track has a form
-
-**Refuse a track with no form, in words.** A level range does not settle it. A track can be flat in the mix and
-full of form inside its stems, and a track with a loud first bar can be a loop. Tell from the bar map:
-
-| the bar map shows | it is |
-|---|---|
-| every stem and band in every bar from bar 3 on, one pattern per lane, no step of 6 dB anywhere, under 2 dB between 4-bar blocks | a loop: nothing to copy. Refuse it |
-| the only move is in bar 1 or 2 | a pickup into a loop. Refuse it |
-| a stem missing through the whole track | half a reference: refuse it unless the brief wants that |
-| the mix flat, but the music stem steps 6 dB or its bands come and go, or its rhythm is twice as busy in one block as another | form inside the stems. Usable: copy that |
-| stems entering and leaving, 2 dB or more between blocks | form. Check that its big move fits your length |
-| a grid that does not sit: marks smeared across neighbouring slots in every lane | a swung or loose track read on a straight grid. Do not copy slots from it |
-
-Write the refusals in your notes as sentences: "one two-chord loop with everything on from bar 1 and 0.6 dB of
-contrast, so no form to copy". Then choose one track and say why.
-
-**Write the structure down as read.** Before any code, in your notes, with bar numbers:
-
-1. the grid: tempo, bars, where bar 1 starts
-2. the sections, as a table of bars and what plays
-3. each layer's entries and exits, the bands of the music stem included
-4. each drum lane: its main pattern, where it changes, what the last bar of a phrase does
-5. the bass: its rhythm in words (which slots, where the high notes fall, where it rests)
-6. the music stem: how busy it is in each section, chords or single notes, which register
-7. the harmonic rhythm: how long each chord holds and how the loop repeats
-8. the one or two big moves, in dB, and what makes each
-9. the ending
-
-What a reading looks like (two CC0 tracks, read with these tools):
-
-> 26 bars at 142 BPM. Bars 1 to 8: the music stem alone, rising 7 dB by bar 4. Bar 9: drums and bass enter
-> together, the mix up 4 dB. From 11 a 4-bar drum loop: three kicks in a bar on slots 0, 6 and 12, the fourth bar
-> without a kick and 16 dB down. The bass moves with the kick bars and holds through the rests. Chords hold 1 to
-> 2 bars in a 4-bar loop. Bar 26: everything out but one ringing hit, 2.75 s of tail.
-
-> 16 bars at 128 BPM, flat in the mix (0.2 dB between blocks), and still a form: the music stem is one stab a
-> bar for 4 bars at 20 dB under the mix, steps up 7 dB at bar 5 when a 16th comp enters, thins for bars 11 and 12,
-> and returns. Kick on every beat throughout. The snare lane fills in the last bar of each 8. The bass plays its
-> low note on the beat and a high note on the off-8th.
-
-Two fences:
-
-- If your piece will be judged beside particular tracks, in a blind test or a comparison, none of those tracks
-  is a reference for it. A piece must never be compared with the track it was built on.
-- You read the track closely, and you take none of its notes. The next step says where the line is.
-
-### 3.3 Copy the structure, never the notes
-
-Make a plan table: your bars beside the reference's, scaled to your length. If its intro is 8 bars and your
-piece is 45 s, halve it and say so. This table is also the `--map` you give the compare later.
-
-| your bars | what plays | its bars |
-|---|---|---|
-| 1-4 | drums, bass, one stab a bar | 1-4 |
-| 5-12 | the comp enters, the hook on beat 4 | 5-8 |
-| 13-16 | the change: two 2-bar chords, strings | 9-12 |
-| 17-23 | home, full | 13-15 |
-| 24 | the last hit | 16 |
-
-What you may carry over is anything that is a count:
-
-- **Harmonic rhythm**: how long each chord holds and how the loop repeats.
-- **The arrangement**: which layers play in which bars, the order they enter, how long the sections are, the big
-  moves and how large they are, the ending.
-- **The rhythm of each part**: which 16th slots it uses and how many, where a pattern changes, how the bass sits
-  against the kick, how much swing and on which parts.
-- **The balance**: how far the bass and the music sit under the drums, and how that changes by section.
-- **Register**: which band a layer lives in.
-
-What you may not carry over is anything that is a tune:
-
-- the pitches of a melody, a riff or a bass line, in its key or any other
-- its chord progression. Choose your own key and your own chords after the durations are fixed. Do not transpose
-  its roots
-- a rhythm and a contour together that make a figure someone would know
-
-The test for each part: a person who knows the track hears your part alone and does not think of it. The bar map
-prints rhythms with no pitches for this reason. The reading keeps a table of notes so the tools can be checked:
-do not write from it.
-
-No melody, riff, chord progression or arrangement may be recognisably taken from any existing song.
-
-### 3.4 Write in this order
+### 3.3 Write in this order
 
 1. Drums and bass: the groove.
-2. A riff written as a rhythm part: few pitch classes, repeated notes allowed.
-3. The harmony bed that follows the bass.
-4. A lead or hook, where the reference or the genre has one, and for those bars alone.
+2. A riff written as a rhythm part: few pitch classes, repeated notes allowed, mostly the same slots; double stops
+   and an octave answer are fine.
+3. The harmony bed that follows the bass: held across each chord's bars, rootless and wide.
+4. A hook where the genre wants one (funk, pop, house, garage, disco), and a lead only for the bars the plan gives
+   it.
 
-### 3.5 Loop first
+No melody, riff, chord progression or arrangement may be recognisably taken from any existing song. Choose your
+own key and chords on purpose: left alone, a model writes the same progressions in the same keys every time.
 
-Write one finished loop of 4 or 8 bars with all its parts. Render it played four times with `--stems groups`.
-Check it as a loop: it should already use most of the 16th slots across its parts, leave the kick its slots, and
-sit near the reference's rhythm. Then read the render and lay it beside the reference's fullest bars:
+### 3.4 Loop first
+
+Write one finished loop of 4 or 8 bars with all its parts: the fullest section of the plan. A `MODE` switch at the
+top of the file (`'loop'` or `'cue'`) keeps the loop and the piece in one file. Render it played four times with
+`--stems groups` and check it as a loop:
 
 ```bash
-npx vos-music render /abs/loop.js 32 /abs/loop.wav --set cc0 --stems groups
-<skill>/tools/reftrack read /abs/loop.wav --bpm 120
-<skill>/tools/reftrack compare loop bring-on-the-fever --map 1-16=5-8
+npx vos-music render /abs/piece.js 32 /abs/loop.wav --set cc0 --stems groups
+npx vos-music check /abs/piece.js 32 --genre groove --set cc0
 ```
 
-Look at the pattern rows and the balance rows. The form rows will say a loop has no form: that is what a loop
-is. A loop that is not right will not be rescued by an arrangement. This is the loop round. It does not count as
-one of the three rounds below.
+It should already use most of the 16th slots across its parts, leave the kick its slots, and hold the density the
+plan set. Solo each part once (mute the others with `_$:`) and read its loudness: the hook 3 to 6 dB over the chord
+layer, the chord layer 2 to 3 dB under the drums, a clap or snare nowhere near 20 dB under the kick (a loop round
+once found the clap 22 dB and the hats 33 dB under it). The form rows will say a loop has no form: that is what a
+loop is. A loop that is not right will not be rescued by an arrangement. This is the loop round, and it is a real
+round, though it does not count as one of the three below.
 
 Then build the piece from literal copies of that loop:
 
-- Place whole parts with `arrange()` or a per-bar mask (`.mask("<0 0 1 1>")`).
+- Place whole parts with `arrange()` or a per-bar mask (`.mask("<0 0 1 1>")`). End every part's form in silence.
 - No conditionals on the bar number inside a part. A part is a loop. The arrangement decides where it plays.
 - Change things at 8-bar seams, mostly by whole parts entering or leaving.
 - Ear candy: 2 to 4 moments in the whole piece, a different device each, each used once.
 
-### 3.6 Render, check, read your own render, revise
+### 3.5 The ending is part of the form
 
-Every round is the same four commands, on the whole piece:
+Write the ending you planned into the piece: the render does not fade. A fade of the music still playing, on the
+master fader over the last 2 to 4 bars; a soft resolution, the band thinning while the last phrase lands and
+rings; or a phrase end. A big designed hit only when the cue calls for it, and then one plain hit: a sub drop, a dub
+echo and a riff echo stacked on the last hit were heard as the deliberate ending of a piece that had passed as
+human for 46 s. Of 60 human library tracks measured, 29 fade, 15 ring out and 16 end hard. Code:
+`engine-controls.md` section 3, "Endings".
+
+### 3.6 Render, check, read, revise
+
+Every round is the same commands, on the whole piece:
 
 ```bash
 npx vos-music render /abs/piece.js 48 /abs/piece.wav --set cc0 --stems groups
-npx vos-music check /abs/piece.js 48 --card bring-on-the-fever --set cc0
-<skill>/tools/reftrack read /abs/piece.wav --bpm 120 --name piece-r1
-<skill>/tools/reftrack compare piece-r1 bring-on-the-fever --map 1-4=1-4,5-12=5-8,13-16=9-12,17-23=13-15,24=16
-```
-
-Your render is read from the engine's own stems, so it needs no splitter. The reference was read from separated
-stems, which bleed into each other: the compare says so and marks the rows this touches. Entries, exits and steps
-of 6 dB survive it. A difference of 2 dB in a marked row does not.
-
-To hear or measure some bars of the piece on their own, render those bars. Do not write a second file for it:
-
-```bash
+npx vos-music check /abs/piece.js 48 --genre groove --set cc0
 npx vos-music render /abs/piece.js /abs/bars.wav --bars 9..12 --times 4 --set cc0 --stems groups
-<skill>/tools/reftrack read /abs/bars.wav --bpm 120 --name bars-r1
-<skill>/tools/reftrack compare bars-r1 bring-on-the-fever --map 1-16=5-8
 ```
 
-That is bars 9 to 12 as they stand in the piece, four times over, read like the loop of the loop round. Use it
-to lay your fullest bars beside the reference's once the arrangement exists, and to check that a section is
-still the loop you committed to. What rings past the last bar is cut at each repeat.
+The last renders bars 9 to 12 as they stand in the piece, four times over: use it to check that a section is still
+the loop you committed to. What rings past the last bar is cut at each repeat.
 
-**Do at least three full rounds after the loop round.** A round is a full render, the check, the reading and the
-compare, then changes for what they showed. Three is the floor. In each round:
+**Do at least three full rounds after the loop round.** A round is a full render, the check, a reading of the
+facts file against the plan, and changes for what they showed. Three is the floor. In each round:
 
-1. Read the bar-by-bar table of the compare first, your bars beside its bars. Where does the reference rest a
-   layer that you hold on? Where does it step and you do not? This table is the round's main reading.
-2. Read the rows under it and the differences listed. A row marked far apart is a question, not an order: the
-   reference is one track.
-3. Read every row of the check. Pick the rows far outside the human range or far from the reference.
-4. Change the piece for those things alone. Do not touch what is in range.
-5. Write the round into your notes: what was far, the cause in the code, the change.
+1. Read `<out.wav>.facts.json` against your plan first: the bar lines where parts enter and leave, how many parts
+   play in each section, how the piece ends. Where does the plan rest a layer that the piece holds on? Where
+   should it step and does not?
+2. Read every row of the check. Judge each number against the genre page's range, not a single value. Pick the
+   rows far outside the range.
+3. Ask what a top producer of the genre would change. The check rows come along with those changes. **Never spend
+   a round only fixing check rows**: three "rounds" that fixed rows in two and a half minutes were part of a piece
+   heard as "it sucks".
+4. Change the piece for those things. Do not touch what is in range.
+5. Write the round into your notes: what was far, the cause in the code, the change, the measures table (yours
+   per round, the genre's range).
 
 See `measures.md` for what each row means and where it misleads.
 
-The question to ask of every bar map of your own piece: **does every layer play from the first bar to the last?**
-If the music stem and all its bands are on in every bar, the piece has no arrangement, whatever the mix level
-does. Take whole parts out where the reference rests them, and bring them back at a seam.
+The question to ask of every round: **does every layer play from the first bar to the last?** If every part plays
+in every bar, the piece has no arrangement, whatever the mix level does. Take whole parts out where the plan rests
+them, and bring them back at a seam.
 
 Check what was rendered, not what you wrote:
 
 - A missing sound is a bug. The render names it.
-- Solo each part once (mute the others with `_$:`) and read its loudness. A part 30 dB under the rest is not in
-  the piece.
+- Solo each part once and read its loudness. A part 30 dB under the rest is not in the piece.
 - Render any sound that is new to you alone, at two pitches, before relying on it.
-- Read the pattern rows of your own bar map against your code. A part you wrote that the reading does not find
-  is too quiet, too short or masked: a listener may not find it either.
+- Read the drum cells' pitch: a drum cell at `'c3'` plays an octave up and half as long (`notation.md`, traps).
 
 **You cannot listen.** Every number here is a stand-in for an ear you do not have, and some will disagree with
 what a producer would do. Where a number and taste disagree, choose what a top producer of the genre would do,
 and write three things in the notes: the number, the choice, the reason. A four-on-the-floor kick reads as too
-much energy on the beat, and stays. A hook the reference lacks stays where the genre wants one. A row that says
-your music is 4 dB louder than the reference's is a fact about one track: turn it down if the genre agrees, and
-say so if it does not. What you may never do is bend the piece to a number you believe is wrong for the music,
-or report a number as something heard.
+much energy on the beat, and stays. A pad kept 1.5 dB down for clarity can cost a row, and stays. What you may
+never do is bend the piece to a number you believe is wrong for the music, or report a number as something heard.
+
+**Every written doubt leads to an action.** If you doubt a sound or a part ("is the riff timbre sleek enough?",
+"the pluck model has no listener verdict", "did the move land?"), render the alternative beside it, measure both,
+and record what you chose and why. A producer once wrote six doubts, including the exact parts the listener later
+named, and acted on none. Another acted on all seven of theirs, and the piece was rated 5. A doubt with no action is
+not allowed in the notes.
 
 Stop when three full rounds are done, the check has at most two rows outside their range for which you have no
-reason, the compare shows no layer held on where the reference rests it without a reason, and nothing is left
-that a top producer would change.
+reason, no layer is held on where the plan rests it without a reason, and nothing is left that a top producer
+would change.
 
 ### 3.7 Deliver
 
-Three things: the piece (`.js`), the render (`.wav`, with the provenance file the render writes beside it), and
-notes. The notes are part of the work, not a report on it. They hold:
+Three things: the piece (`.js`, with a header comment: tempo, key, bars, the form with bar numbers, the harmony,
+the ear candy, the buses), the render (`.wav`, with the provenance file the render writes beside it), and notes.
+The notes are part of the work, not a report on it. They hold:
 
-- the brief
-- the tracks considered, the ones refused with the reason in a sentence each, the one chosen and why
-- the structure of the reference as read, with bar numbers
-- the plan table: your bars beside its bars, and what was scaled
-- tempo, key, bar count, the form as a table of bars
-- one table of measures per round: yours, the reference's, the target
-- what the last compare still shows
-- every number you left outside its target, with the reason
+- the brief, and whether the genre has passed before
+- the plan: the form from the use with bar numbers, the harmony clock, each lane's grid and feel, the density, the
+  ending, and where it differs from the genre page's shapes and why
+- tempo, key, bar count, the palette and its licences
+- one table of measures per round: yours, the genre's range
+- every number you left outside its range, with the reason
 - every place where a number and taste disagreed, and what you chose
-- **what you are least sure about**
+- every doubt, and the render that answered it
+- **what you are least sure about**, and the line "Nothing here was listened to."
 
 Write the doubts plainly. In the tests, a producer's doubts were often an accurate prediction of what the listener
 then heard. A producer's confidence predicted nothing.
 
-### 3.8 Three that passed, and why
+### 3.8 Pieces that passed, and why
 
-The worked examples in `examples/` hold the pieces and their notes. Three that a blind listener took for
-human-made, and what each took from its reference:
+The worked examples in `examples/` hold the pieces and their notes. Some that a blind listener took for
+human-made or rated 5 of 5:
 
-- **A disco-funk groove** (`examples/disco-funk.md`). Its reference was flat in the mix and was kept, because
-  the form was inside the stems: one stab a bar for four bars, then a 16th comp, a thinner pair of bars, a snare
-  fill at the end of each 8. The piece copied those entries and slot counts and wrote every note new. Two
-  candidates were refused: a bare loop with no form, and a track with no bass stem. It kept a hook the reference
-  did not have, because the genre wants one, and refused two targets in writing.
-- **A cinematic build** (`examples/hopeful-cinematic.md`). The reference's map was one move: keys alone for 8
-  bars, drums and bass in together at bar 9, one ringing hit to end. The piece halved the intro for its length,
-  kept the single big entry, and saved the tonic for the last hit. A candidate with 2.9 dB of contrast was
-  refused: no build.
-- **A chillwave piece written twice** (`examples/chillwave.md`). The same sounds scored higher once the notes
-  were re-composed on a reference's loop, map and rhythm: drums held back to bar 9, the bass out for 2 bars while
-  a low synth swells, each part a 4-bar loop gated by one lane.
+- **A hybrid trailer** (`examples/trailer-hybrid.md`), taken for the human track and picked over it: a pulse that
+  rests for 8 of 24 bars, one big move, harmony two bars a chord, and a single impact for the reveal the cue was
+  written for.
+- **Minimal tech house** (`examples/tech-house.md`): a loop round that found the levels, the bass held back to bar 9
+  so the move lands (the 4-bar block range went from 2.6 to 7.1 dB), one swing for the whole groove, a riff of one
+  pitch set as a rhythm part, the jpsaw bed held across its chords. Its ending is the one to avoid.
+- **A disco-funk groove** (`examples/disco-funk-rich.md`, rated 5: "more rich"): sampled players, an octave bass,
+  one stab a bar before a 16th comp enters, a move of 2 + 2 bars.
+- **A cinematic build** (`examples/hopeful-cinematic.md`): keys alone for 4 bars, drums and bass in together at
+  one seam, the tonic saved for the end.
 
-What they share: a reference chosen from several and the others refused in words; a structure written down with
-bar numbers before any code; whole parts entering and leaving at seams; and notes that say where a number was
-refused and why.
+What they share: a plan written with bar numbers before any code; one loop finished first; whole parts entering
+and leaving at seams; harmony that holds; and notes that say where a number was refused and why.
 
 ## 4. Guardrails
 
 Each of these is a way the method itself failed.
 
-- **Keep a hook where the genre wants one**: funk, pop, house, garage. A reference without a lead does not mean
-  the genre has none. A piece the listener liked lost its hook this way and fell from 4 to 2.
+- **Keep a hook where the genre wants one**: funk, pop, house, garage, disco. A cue in the genre without a lead
+  does not mean the genre has none. A piece the listener liked lost its hook this way and fell from 4 to 2.
 - **Do not over-fill the groove.** Fill the 16th slots with a few parts that each play a simple, repeating figure.
   Reaching a slot count with chops, call and response in every bar and swing on every part was heard as chaos.
-- **The numbers are necessary, not sufficient.** A one-chord vamp can match a reference's statistics and be naive. A
+- **The numbers are necessary, not sufficient.** A one-chord vamp can match a human track's statistics and be naive. A
   vamp needs a strong riff and a real build. No number supplies taste.
 - **Do not rewrite what works.** When you revise an existing piece, fix its measured gaps and leave the rest.
   Twice a full rewrite of a piece that was near its target made it worse.
 - **Do not compose to the numbers.** Write music, then measure, then fix what is far out.
+- **Rules are limits, not a list of things to add.** Told what good music contains, a model puts all of it
+  everywhere. `rules.md` says what to hold back as often as what to do.
 - **When a number and this method disagree, follow the method and say so in the notes.** When a number and the
   genre disagree (a four-on-the-floor kick reads as too much energy on the beat), follow the genre and say so.
 
@@ -407,16 +347,18 @@ You cannot listen. Hold to these, in the notes and in anything you report.
    and hold everything else: every note, every other sound, each part's level within 1 dB measured solo, and its
    place in the stereo field. A test that changed notes, drums and rooms at once came out worse and nobody could
    say why. Where you can, include a control: two identical versions should be rated the same.
-4. **A blind test needs a fair opponent.** The human track a piece was built on is never played against it.
+4. **A blind test needs a fair opponent.** The human tracks a piece will be heard beside are never studied,
+   measured or imitated for it. In the tests the human clip was cut at the piece's length and faded over its last
+   2 s, so the human side always ended in a fade of continuing music.
 5. **A verdict has two halves.** "Would you use it" and "is it AI-made" are separate questions and came apart
    often: several pieces were rated 5 for use and still marked.
 6. **Ask what gave a piece away.** A mark is the measure. The reason is the lesson. Without a reason, every
    explanation is a hypothesis: write it as one.
 7. **Check the tool before blaming the music.** A missing sound, a stale render, a part an octave low: look at the
    events and the rendered file before changing notes.
-8. **A reading is a measurement too.** A bar map of separated stems holds bleed, a pattern row can sit a 16th
-   off, a chord name is a fitted triad. Trust what several rows agree on: an entry that shows in the level, the
-   band and the pattern is real.
+8. **A measure is a reading too.** A chord row is a fitted chord and misses short turnarounds, a part played
+   late can count in the next bar, a role is guessed from a sound's name. Know your own parts, and trust what
+   several rows agree on.
 9. **Where a number and taste disagree, a top producer's choice wins, in writing.** The number, the choice and
    the reason go in the notes. Silence about a refused number is the failure, not the refusal.
 
@@ -435,6 +377,10 @@ Know your own defaults.
 - Trusting a sound's name. A name is not proof of the instrument: render it alone.
 - Every part on from bar 1. Asked for a full piece, a model fills every bar with every layer. Human tracks rest
   whole layers for bars at a time.
+- A designed ending: a final hit with a sub drop, a riser and an echo, where human tracks fade or let a phrase
+  ring.
+- Following a template, a prompt's example or a worked example's form bar for bar.
+- Doubts written down and left alone. Every doubt gets a render beside it.
 - Stopping after one clean check. The first render that passes the gate is the first round, not the last.
 
 ## 9. Open questions

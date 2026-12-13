@@ -2,7 +2,7 @@
 
 Brief: nu-disco / disco house for a fashion brand launch. Groovy, glamorous, feel-good. 50 s, 112 to 122 BPM.
 Verdict: passed as human-made, use 5 of 5. CC0 sounds and synthesis only.
-Method: through-written with sections (intro, A, B, A', button), before the reference-led method. It has per-bar
+Method: through-written with sections (intro, A, B, A', button), before the loop-first method. It has per-bar
 logic that a new piece should not copy. Read it for its sounds, its groove and its mix.
 
 ## What is in it

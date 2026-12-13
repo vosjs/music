@@ -171,8 +171,9 @@ synthesis alone) and the credits and packs lists are empty.
 - **Noise beds were heard as murk**: `vinyl_crackle`, `tape_hiss`, `room_tone`, with rooms on everything and
   saturation on every bus ("like recorded in a live house"). The listener picks the clear version.
 - **Plain single-oscillator synths were heard as AI-made.** Designed patches gained a point: [patches.md](patches.md).
-- **A synth built by hand to imitate an acoustic instrument was flagged.** Use the recording, or the `modal` and
-  `pluck` models, whose decay and brightness change with pitch and velocity.
+- **A synth built by hand to imitate an acoustic instrument was flagged.** Use the recording, or the `modal` models, whose decay and
+  brightness change with pitch and velocity (`modal:marimba` passed as a riff; the `pluck` models have no
+  verdict, and one on a hook was heard as AI-made).
 - **An acoustic kit in an electronic genre was part of the murk.** Electronic genres use the drum machines.
 
 ## 5. Lessons per sound
