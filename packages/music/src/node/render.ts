@@ -8,7 +8,7 @@ import type { Browser } from 'playwright'
 import type { Stereo } from '../master/loudness.ts'
 import { soundFile, SOUNDS_VERSION } from '../sounds/files.ts'
 import type { PackRequest } from '../sounds/packs.ts'
-import { filesIn, inSet, PACKS_PATH, pickLayer, SampleMap, SOUNDS_PATH, UNKNOWN, velocityLayer, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
+import { filesIn, inSet, PACKS_PATH, pickLayer, SampleMap, SOUNDS_PATH, UNKNOWN, velocityLayer, velocityLayerAt, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
 import { loadPacks, readPackFile } from './packs.ts'
 import type { BounceInput, CAL, MixInput, PlayEvent } from '../voice/engine.ts'
 import { SYNTHS } from '../voice/engine.ts'
@@ -230,7 +230,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     const pl = lay ? null : map.pitchedLayers(v)
     let pick: { layer: number; take: number } | undefined
     if (pl) {
-      const layer = velocityLayer(v.velocity, pl.layers)
+      const layer = pl.hivel ? velocityLayerAt(v.velocity, pl.hivel) : velocityLayer(v.velocity, pl.layers)
       const rrMode = v.rr !== undefined ? Number(v.rr) : 1
       let take = 0
       if (rrMode > 0 && pl.rr > 1) {

@@ -78,6 +78,13 @@ const STUDIO_PITCHED: Record<string, string> = {
   organ_drawbar: 'organ.drawbar', organ_perc: 'organ.percussive', strings_ensemble: 'strings.ensemble',
   harp_concert: 'harp', glock_bright: 'glock',
 }
+/** the racks whose velocity layers `vlayers(1)` opens (name in STUDIO_PITCHED): velocity picks the layer at the
+ *  rack's own split points, takes rotate inside it, and the layer is levelled to the middle one on its note (the one
+ *  these names play without vlayers), so the layer changes the timbre and gain x velocity still sets the level */
+export const RACK_LAYER_NAMES = ['grand', 'grand_pedal', 'guitar_clean', 'bass_finger', 'bass_upright'] as const
+/** a rack's velocity layers as a pitched layered sound: files[layer][take] = {note: file}; `hivel` the top velocity
+ *  of each layer; noteDb[note][layer] the loudest-100 ms level (dB) of the layer's first take on that note */
+export interface RackLayers { layers: number; rr: number; refLayer: number; layerDb: number[]; noteDb?: Record<string, number[]>; hivel: number[]; files: Record<string, string>[][] }
 const KIT_LANES: Record<string, string> = { kick: 'bd', snare: 'sd', clap: 'cp', hat: 'hh', ohat: 'oh', perc: 'rim', shaker: 'sh', tom: 'lt', crash: 'cr' }
 
 const originOf = (i: any): Origin => {
@@ -85,9 +92,10 @@ const originOf = (i: any): Origin => {
   return { sound: i.id, license: i.license, credit: i.credit }
 }
 
-function libraryBanks(): { banks: Record<string, Bank>; origins: Record<string, Origin> } {
+function libraryBanks(): { banks: Record<string, Bank>; origins: Record<string, Origin>; racks: Record<string, RackLayers> } {
   const banks: Record<string, Bank> = {}
   const origins: Record<string, Origin> = {}
+  const rackLayers: Record<string, RackLayers> = {}
   const racks = (racksJson as any).instruments as any[]
   const insts = (instrumentsJson as any).instruments as any[]
   const byId = new Map<string, any>([...racks, ...insts].map((i) => [i.id, i]))
@@ -97,6 +105,14 @@ function libraryBanks(): { banks: Record<string, Bank>; origins: Record<string, 
     if (i.layers) banks[name] = { ...i.layers[Math.floor(i.layers.length / 2)].rr[0] }
     else if (i.samples) banks[name] = { ...i.samples }
     if (banks[name]) origins[name] = originOf(i)
+    if (i.layers && i.layers.length > 1 && (RACK_LAYER_NAMES as readonly string[]).includes(name)) {
+      const L = i.layers as { hivel: number; rr: Record<string, string>[] }[]
+      const rr = Math.min(...L.map((l) => l.rr.length))
+      const noteDb = i.noteDb as Record<string, number[]> | undefined
+      const notes = noteDb ? Object.keys(noteDb) : []
+      const layerDb = L.map((_, li) => (notes.length ? notes.reduce((a, k) => a + noteDb![k][li], 0) / notes.length : 0))
+      rackLayers[name] = { layers: L.length, rr, refLayer: Math.floor(L.length / 2), layerDb, noteDb, hivel: L.map((l) => l.hivel), files: L.map((l) => l.rr.slice(0, rr)) }
+    }
   }
   for (const i of insts) {
     if (i.kind !== 'kit' || !i.samples) continue
@@ -105,7 +121,17 @@ function libraryBanks(): { banks: Record<string, Bank>; origins: Record<string, 
   }
   banks.vinyl = ['fx/vinyl.wav']
   origins.vinyl = originOf(byId.get('texture.vinyl'))
-  return { banks, origins }
+  return { banks, origins, racks: rackLayers }
+}
+
+/** velocity (0..1) -> layer index at the layers' own top velocities (a rack's split points) */
+export function velocityLayerAt(velocity: unknown, hivel: number[]): number {
+  let v = velocity as any
+  if (v && typeof v === 'object' && Array.isArray(v.lane)) v = v.lane[0]
+  const x = v === undefined || v === null ? 1 : Number(v)
+  if (!Number.isFinite(x)) return hivel.length - 1
+  for (let i = 0; i < hivel.length; i++) if (x <= hivel[i] + 1e-9) return i
+  return hivel.length - 1
 }
 
 /** One named sound (sounds/sounds.json): its files, how it plays, and where it came from. */
@@ -259,6 +285,7 @@ export class SampleMap {
   private maps: SetMap[] = []
   private subs: Record<string, NamedSound> = {}
   private origins: Record<string, Origin> = {}
+  private racks: Record<string, RackLayers> = {}
   /** `has`: which sound files are there (filesIn(dir) for a directory). A sound whose files are missing is
    *  treated as unknown. */
   constructor(readonly has: HasFile) {}
@@ -273,6 +300,7 @@ export class SampleMap {
     }
     const lib = libraryBanks()
     add(lib.banks, (k) => lib.origins[k])
+    this.racks = Object.fromEntries(Object.entries(lib.racks).filter(([, r]) => r.files.flat().every((g) => Object.values(g).every((f) => this.has(f)))))
     this.subs = namedSounds(this.has)
     add(Object.fromEntries(Object.entries(this.subs).map(([k, v]) => [k, v.files])), (k) => {
       const v = this.subs[k]
@@ -305,6 +333,7 @@ export class SampleMap {
     m.maps = [...this.maps]
     m.origins = { ...this.origins }
     m.subs = this.subs
+    m.racks = this.racks
     m.drums = this.drums
     packs.forEach((pack, i) => {
       const base = `${PACKS_PATH}${i}/`
@@ -363,12 +392,15 @@ export class SampleMap {
     return null
   }
 
-  /** velocity layers of a pitched sound (ship set: the `layered` sounds of sounds/sounds.json), else null */
-  pitchedLayers(v: Record<string, any>): { key: string; layers: number; rr: number; refLayer: number; layerDb: number[] } | null {
+  /** velocity layers of a pitched sound (ship set: the `layered` sounds of sounds/sounds.json, and with `vlayers` set
+   *  the racks of RACK_LAYER_NAMES), else null. `hivel`: the layers' own split points (racks), else an even split */
+  pitchedLayers(v: Record<string, any>): { key: string; layers: number; rr: number; refLayer: number; layerDb: number[]; hivel?: number[] } | null {
     if (v.bank) return null
     const key = this.keyFor(String(v.s), v.bank)
     const L = key ? this.subs[key]?.layered : undefined
-    return L ? { key: key!, layers: L.layers, rr: L.rr, refLayer: L.refLayer, layerDb: L.layerDb } : null
+    if (L) return { key: key!, layers: L.layers, rr: L.rr, refLayer: L.refLayer, layerDb: L.layerDb }
+    const R = key && rackLayersOn(v) ? this.racks[key] : undefined
+    return R ? { key: key!, layers: R.layers, rr: R.rr, refLayer: R.refLayer, layerDb: R.layerDb, hivel: R.hivel } : null
   }
 
   /** resolve one event's sample; null = unknown / no source in this set. `pick`: the velocity layer and take of
@@ -396,10 +428,16 @@ export class SampleMap {
       const d = Math.abs(noteToMidi(k) - midi)
       if (d < bd) { bd = d; best = k }
     }
-    const lay = pick && sub?.layered
+    const lay = pick && (sub?.layered ?? (!v.bank && rackLayersOn(v) ? this.racks[key] : undefined))
     if (lay) {
       const layer = Math.min(lay.layers - 1, pick.layer)
-      const f = lay.files[layer][pick.take % lay.rr][best]
+      const map = lay.files[layer][pick.take % lay.rr]
+      // (a rack layer may hold other notes than the middle one: the closest of its own)
+      if (!map[best]) {
+        let bd2 = Infinity
+        for (const k of Object.keys(map)) { const d = Math.abs(noteToMidi(k) - midi); if (d < bd2) { bd2 = d; best = k } }
+      }
+      const f = map[best]
       const db = lay.noteDb?.[best] ?? lay.layerDb
       return { ...origin, url: base + f, root: noteToMidi(best), trim: (trim ?? 0) + db[lay.refLayer] - db[layer], soundfont: sub?.sustain, loop: sub?.loops?.[f] }
     }
@@ -415,6 +453,9 @@ export class SampleMap {
   }
 
 }
+
+/** is `vlayers` on for this event (a number above 0)? */
+export const rackLayersOn = (v: Record<string, any>): boolean => v.vlayers !== undefined && v.vlayers !== null && Number(v.vlayers) > 0
 
 /** The shipping map as a table, for docs: Strudel name -> source (or gap). */
 export function shippingTable(has: HasFile, names: string[], banks: string[]): { name: string; source: string }[] {

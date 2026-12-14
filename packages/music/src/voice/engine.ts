@@ -21,6 +21,9 @@
 import { autopan, BUTTERWORTH_Q, chorus, OS_LATENCY, compressor, edits, energy, eqStages, first, isLane, phaser, saturation, scheduleEnvShaped, setParam, softClip, tremolo, typedIR, width, WORKLETS, wowFlutter } from './fx.ts'
 import { clipper, curveOn, DUB_WORKLETS, FORMANT_DB, FORMANT_GAIN, FORMANT_Q, formantAt, formantSeq, makeLfo, ott, valueFn, type Lfo } from './dub.ts'
 import { collectAnchors } from './junction.ts'
+import { delaySyncSeconds } from './delaysync.ts'
+import { formantShift } from './psola.ts'
+import { duckCurveOf, duckHoldSeconds, duckSegments, perTarget, type DuckCurve } from './duck.ts'
 import { addAutoSub, comb, combHz, flanger, FX2_WORKLETS, msTools, newPhaser, phaserN, ringTime, syllableAt, transient, usesFx2, wshaper, wsola } from './fx2.ts'
 import { ampEnvelope, envAt, midiToHz, normalize, noteToMidi, rcEnvAt, RC_END, RC_XFADE, scheduleEnvRC, subEnvelope, voicing, type Voicing, type VoicingName } from './params.ts'
 
@@ -842,7 +845,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     }
 
     // ---- ducking: collect per target orbit and mode (all | wet | dry)
-    const ducks: { orbit: number; mode: string; t: number; depth: number; onset: number; attack: number; db?: number }[] = []
+    const ducks: { orbit: number; mode: string; t: number; depth: number; onset: number; attack: number; db?: number; hold: number; curve: DuckCurve }[] = []
 
     const curveCache = new Map<string, Float32Array>()
     const shaper = (kind: string, amt: number, make: (x: number) => number) => {
@@ -868,7 +871,10 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       const onsets = duckList(v.duckonset, cal.duckonset), attacks = duckList(v.duckattack, cal.duckattack)
       const dbs = v.duckdb !== undefined ? duckList(v.duckdb, 0) : null
       const mode = String(v.duckmode ?? 'all')
-      targets.forEach((tg, i) => ducks.push({ orbit: tg, mode, t: e.t, depth: depths[i] ?? depths[0], onset: onsets[i] ?? onsets[0], attack: attacks[i] ?? attacks[0], db: dbs ? dbs[i] ?? dbs[0] : undefined }))
+      // the pump's shape (duck.ts): a hold at the bottom and the release curve, one per target
+      const holds = perTarget(v.duckhold).map((x) => duckHoldSeconds(x, input.cps)), curves = perTarget(v.duckcurve).map(duckCurveOf)
+      targets.forEach((tg, i) => ducks.push({ orbit: tg, mode, t: e.t, depth: depths[i] ?? depths[0], onset: onsets[i] ?? onsets[0], attack: attacks[i] ?? attacks[0], db: dbs ? dbs[i] ?? dbs[0] : undefined,
+        hold: holds[i] ?? holds[0] ?? 0, curve: curves[i] ?? curves[0] ?? 'exp' }))
     }
 
     /** build one event's voice; returns when it ends and the node(s) to disconnect afterwards */
@@ -940,6 +946,19 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           if (!stretched.has(k)) {
             const ch = Array.from({ length: buf.numberOfChannels }, (_, c) => buf!.getChannelData(c))
             const ys = wsola(ch, buf.sampleRate, sf), nb = ctx.createBuffer(ys.length, ys[0].length, buf.sampleRate)
+            ys.forEach((y, c) => nb.getChannelData(c).set(y))
+            stretched.set(k, nb)
+          }
+          buf = stretched.get(k)!
+        }
+        // a pitch shift that keeps the formants (TD-PSOLA, psola.ts), semitones, one buffer per sound, stretch and shift
+        const fsh = v.formantshift !== undefined ? num(v.formantshift, 0) : 0
+        if (Number.isFinite(fsh) && Math.abs(fsh) > 1e-6) {
+          const k = `${e.sample}|${sf}|fs${fsh}`
+          if (!stretched.has(k)) {
+            const src = buf
+            const ch = Array.from({ length: src.numberOfChannels }, (_, c) => src.getChannelData(c))
+            const ys = formantShift(ch, src.sampleRate, fsh), nb = ctx.createBuffer(ys.length, ys[0].length, src.sampleRate)
             ys.forEach((y, c) => nb.getChannelData(c).set(y))
             stretched.set(k, nb)
           }
@@ -1551,7 +1570,10 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
             send.connect(line.inp)
             outs.push(send)
           }
-          for (const d of line.delays) d.delayTime.setValueAtTime(Number(v.delaytime ?? cal.delaytime), t0)
+          // delaysync (a note value at the tempo) wins over delaytime when it is set
+          const synced = v.delaysync !== undefined ? delaySyncSeconds(v.delaysync, input.cps) : NaN
+          const dtime = Number.isFinite(synced) ? Math.min(9.99, synced) : Number(v.delaytime ?? cal.delaytime)
+          for (const d of line.delays) d.delayTime.setValueAtTime(dtime, t0)
           for (const fb of line.fbs) fb.gain.setValueAtTime(Math.min(0.995, Number(v.delayfeedback ?? cal.delayfeedback)), t0)
           for (const f of line.filters) {
             const x = f.type === 'lowpass' ? v.delaylp : v.delayhp
@@ -1612,6 +1634,26 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       // a clipper on the master (or, for wet / dry, on this bus) runs its input early: so does the duck
       const shift = masterLat + (mode === 'wet' || mode === 'dry' ? busLat(Number(k.split('|')[0])) : 0)
       p.setValueAtTime(1, 0)
+      const floor = (d: (typeof ds)[number]) => d.db !== undefined && Number.isFinite(d.db) ? Math.max(0.001, 10 ** (-Math.abs(d.db) / 20)) : Math.max(0.01, 1 - Math.sqrt(Math.min(1, Math.max(0, d.depth))))
+      if (ds.some((d) => d.hold > 0 || d.curve !== 'exp')) {
+        // a shaped pump (duckhold / duckcurve): the whole gain of this target computed here (duck.ts) and played as
+        // one value curve per duck, each ending where the next duck starts, sampled every half millisecond
+        let lastS = -1
+        const shapes = ds.map((d) => {
+          const t = Math.max(0, d.t + cal.duckDelay - shift, lastS + 1e-4)
+          lastS = t
+          return { t, low: floor(d), onset: Math.max(cal.duckonsetMin, d.onset), hold: Math.max(0, d.hold), attack: Math.max(0.001, d.attack), curve: d.curve }
+        })
+        for (const sg of duckSegments(shapes)) {
+          const len = sg.end - sg.t - 1e-6
+          if (!(len > 0)) continue
+          const n = Math.max(2, Math.ceil(len / 0.0005) + 1)
+          const c = new Float32Array(n)
+          for (let i = 0; i < n; i++) c[i] = sg.at(sg.t + ((sg.end - sg.t) * i) / (n - 1))
+          p.setValueCurveAtTime(c, sg.t, len)
+        }
+        continue
+      }
       // piecewise curve, evaluated so overlapping ducks continue from the current value
       const cur = { t: 0, v: 1, segs: [] as [number, number, number, number][] } // [t0, v0, t1, v1] exponential segments
       const valueAt = (t: number) => {

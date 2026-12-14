@@ -71,6 +71,9 @@ const CONTROLS: Record<string, string[]> = {
   autosub: [], autosuboct: [], autosuborbit: [], autosublpf: [], autosubrel: [], stretch: [],
   // trailer orchestra: the section stacker (src/node/section.ts) and recorded IRs for the reverb
   section: [], secspread: [], sectime: [], secpan: [], roomir: [],
+  // tropical kit: the pump's shape, a tempo-synced delay, a formant-preserving pitch shift for samples, and the
+  // velocity layers of the sampled racks
+  duckhold: [], duckcurve: [], delaysync: [], formantshift: ['fshift'], vlayers: [],
 }
 
 /** Controls whose "a:b:c" values spread over several names. */
@@ -83,7 +86,7 @@ const COMPOSITE: Record<string, string[]> = {
 /** Controls whose array arguments are a single value (not a sequence). The duck controls are among them: an
  *  "a:b" value names one setting per target and reaches the engine whole, as a list: `duck("2:3")` ducks buses 2
  *  and 3, and `duckdepth("0.8:0.4")` gives each its own depth. */
-const LIST_VALUED = new Set(['partials', 'phases', 'formantseq', 'duckorbit', 'duckdepth', 'duckattack', 'duckonset', 'duckdb', 'wtframes', 'wtwaves'])
+const LIST_VALUED = new Set(['partials', 'phases', 'formantseq', 'duckorbit', 'duckdepth', 'duckattack', 'duckonset', 'duckdb', 'duckhold', 'duckcurve', 'wtframes', 'wtwaves'])
 
 function controlValue(name: string, v: any): Record<string, any> {
   if (Array.isArray(v) && !LIST_VALUED.has(name)) {
@@ -100,8 +103,15 @@ function controlValue(name: string, v: any): Record<string, any> {
   return { [name]: v }
 }
 
+/** Controls that take a note value written as one fraction ("3/16" a dotted eighth). The notation reads "/" as a
+ *  slow-down, so such a string, alone, reaches the engine whole (the transpiler leaves it a string too); inside a
+ *  pattern the note forms (8, "8d", "8t") are the ones to use. */
+const FRACTION_VALUED = new Set(['delaysync'])
+const ONE_FRACTION = /^\s*\d*\.?\d+\s*\/\s*\d*\.?\d+\s*[tTdD.]?\s*$/
+
 function argPattern(name: string, arg: any): Pattern {
   if (Array.isArray(arg) && LIST_VALUED.has(name)) return pure(arg)
+  if (typeof arg === 'string' && FRACTION_VALUED.has(name) && ONE_FRACTION.test(arg)) return pure(arg.trim())
   return reify(arg)
 }
 
