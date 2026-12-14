@@ -1953,6 +1953,188 @@
      -30.64
     ]
    ]
+  },
+  "conga": {
+   "groups": 1,
+   "layers": 3,
+   "rr": 4,
+   "refLayer": 2,
+   "layerDb": [
+    [
+     -30.24,
+     -21.14,
+     -18.0
+    ]
+   ]
+  },
+  "conga_mute": {
+   "groups": 1,
+   "layers": 2,
+   "rr": 4,
+   "refLayer": 1,
+   "layerDb": [
+    [
+     -24.43,
+     -18.0
+    ]
+   ]
+  },
+  "tumba": {
+   "groups": 1,
+   "layers": 4,
+   "rr": 4,
+   "refLayer": 3,
+   "layerDb": [
+    [
+     -46.64,
+     -30.34,
+     -25.45,
+     -18.0
+    ]
+   ]
+  },
+  "bongo_hi": {
+   "groups": 1,
+   "layers": 3,
+   "rr": 4,
+   "refLayer": 2,
+   "layerDb": [
+    [
+     -39.68,
+     -27.65,
+     -18.06
+    ]
+   ]
+  },
+  "bongo_lo": {
+   "groups": 1,
+   "layers": 3,
+   "rr": 4,
+   "refLayer": 2,
+   "layerDb": [
+    [
+     -40.95,
+     -27.61,
+     -18.0
+    ]
+   ]
+  },
+  "agogo": {
+   "groups": 1,
+   "layers": 3,
+   "rr": 4,
+   "refLayer": 2,
+   "layerDb": [
+    [
+     -36.52,
+     -26.44,
+     -18.0
+    ]
+   ]
+  },
+  "agogo_lo": {
+   "groups": 1,
+   "layers": 2,
+   "rr": 4,
+   "refLayer": 1,
+   "layerDb": [
+    [
+     -31.15,
+     -18.0
+    ]
+   ]
+  },
+  "claves": {
+   "groups": 1,
+   "layers": 3,
+   "rr": 4,
+   "refLayer": 2,
+   "layerDb": [
+    [
+     -38.84,
+     -27.39,
+     -19.24
+    ]
+   ]
+  },
+  "cowbell": {
+   "groups": 1,
+   "layers": 3,
+   "rr": 4,
+   "refLayer": 2,
+   "layerDb": [
+    [
+     -44.68,
+     -29.31,
+     -18.0
+    ]
+   ]
+  },
+  "guiro": {
+   "groups": 2,
+   "layers": 1,
+   "rr": 4,
+   "refLayer": 0,
+   "layerDb": [
+    [
+     -21.79
+    ],
+    [
+     -29.53
+    ]
+   ]
+  },
+  "triangle": {
+   "groups": 2,
+   "layers": 2,
+   "rr": 4,
+   "refLayer": 1,
+   "layerDb": [
+    [
+     -33.56,
+     -18.0
+    ],
+    [
+     -32.38,
+     -32.38
+    ]
+   ]
+  },
+  "cajon": {
+   "groups": 3,
+   "layers": 3,
+   "rr": 2,
+   "refLayer": 2,
+   "layerDb": [
+    [
+     -33.32,
+     -25.68,
+     -18.0
+    ],
+    [
+     -35.17,
+     -23.14,
+     -17.67
+    ],
+    [
+     -27.63,
+     -18.81,
+     -15.39
+    ]
+   ]
+  },
+  "woodblock": {
+   "groups": 1,
+   "layers": 3,
+   "rr": 3,
+   "refLayer": 2,
+   "layerDb": [
+    [
+     -39.22,
+     -32.26,
+     -18.0
+    ]
+   ]
   }
  }
 }

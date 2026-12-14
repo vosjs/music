@@ -178,3 +178,54 @@ describe.skipIf(!SOUNDS)('vlayers: the velocity layers of the racks', () => {
     }
   })
 })
+
+describe.skipIf(!SOUNDS)('the tropical kit sounds', () => {
+  afterAll(async () => { await closeBrowser(); printRows('tropical: sounds') })
+  const play = async (code: string, secs: number) => {
+    const piece = evaluate(code)
+    return renderEvents(piece.events(secs), { seconds: secs, cps: piece.cps, sounds: 'cc0' })
+  }
+
+  test('every new sound plays under the cc0 set, each note or hit audible', async () => {
+    const hits = ['conga', 'conga_mute', 'tumba', 'bongo_hi', 'bongo_lo', 'agogo', 'agogo_lo', 'claves', 'cowbell', 'guiro', 'triangle', 'cajon', 'woodblock', 'shaker_small',
+      'vox_house', 'vox_house_e', 'vox_house_fsm', 'vox_house_abm', 'vox_house_fm', 'vox_house_em', 'vox_house_cm', 'vox_house_es', 'vox_house_perc']
+    const pitched = ['kalimba', 'ukulele', 'sax_tenor', 'sax_tenor_stac', 'sax_tenor_vib', 'recorder_alto', 'recorder_alto_vib', 'recorder_alto_stac', 'ocarina', 'ocarina_stac', 'epiano_fm']
+    const NOTE: Record<string, string> = { sax_tenor: 'f3', sax_tenor_stac: 'f3', sax_tenor_vib: 'f3', recorder_alto: 'a4', recorder_alto_vib: 'a4', recorder_alto_stac: 'a4', ocarina: 'c5', ocarina_stac: 'c6' }
+    const parts = [...hits.map((s, i) => `$: s("${s}").velocity(0.9).gain(0.8).late(${i})`),
+      ...pitched.map((s, i) => `$: note("${NOTE[s] ?? 'c4'}").s("${s}").clip(1).release(0.1).gain(0.8).late(${hits.length + i})`)]
+    const all = [...hits, ...pitched]
+    const r = await play(`setcpm(60)\n${parts.join('\n')}`, all.length + 1)
+    row('sounds', 'missing under cc0', r.missing.join(', ') || 'none', 'none', r.missing.length === 0)
+    const quiet = all.filter((_, i) => lvl(r.audio, i, i + 0.5) < -45)
+    row('sounds', 'sounds under -45 dB', quiet.join(', ') || 'none', 'none', quiet.length === 0)
+    const notCc0 = r.played.filter((p) => p.license !== 'CC0 1.0').map((p) => p.file)
+    row('sounds', 'played files not CC0', notCc0.join(', ') || 'none', 'none', notCc0.length === 0)
+    const uke = r.played.find((p) => p.file.startsWith('library/ukulele/')), vox = r.played.find((p) => p.file.startsWith('library/vox_house/'))
+    row('sounds', 'credit of a ukulele file', uke?.credit.slice(0, 50) ?? 'none', 'its own file credit (Sadiquecat, Freesound)', !!uke && /Sadiquecat/.test(uke.credit) && /freesound\.org/.test(uke.credit))
+    row('sounds', 'credit of a vocal file', vox?.credit.slice(0, 50) ?? 'none', 'its own file credit (Producer Space)', !!vox && /Producer Space/.test(vox.credit) && /archive\.org/.test(vox.credit))
+  })
+
+  test('tambourine keeps n 0-6; the added shakes play from n 7', async () => {
+    const r = await play('setcpm(60)\n$: s("tambourine*4").n("0 3 6 7").gain(0.5)', 1)
+    const files = r.played.map((p) => p.file).sort()
+    const want = ['library/tambourine/0_Hit_v1_rr1.wav', 'library/tambourine/3_Roll_v2_rr1.wav', 'library/tambourine/6_Shake_rr2.wav', 'library/tambourine/7_Shake_vd_rr1.wav']
+    row('sounds', 'tambourine n 0 3 6 7', files.join(', '), want.join(', '), want.every((f) => files.includes(f)))
+  })
+
+  test('velocity picks the layer of a hand drum and the takes rotate; n picks a group', async () => {
+    const r = await play('setcpm(60)\n$: s("conga*4").velocity("0.1 0.5 0.95 0.95").gain(0.8)', 1)
+    const f = r.played.map((p) => p.file).sort()
+    row('sounds', 'conga at velocity 0.1 0.5 0.95 0.95', f.join(', '), 'one file of each layer, two takes of the loud one', f.length === 4 && f.some((x) => /\/0[0-3]\.wav$/.test(x)) && f.some((x) => /\/0[4-7]\.wav$/.test(x)) && f.filter((x) => /\/(08|09|10|11)\.wav$/.test(x)).length === 2)
+    const g = (await play('setcpm(60)\n$: s("guiro guiro").n(4).rr(1).gain(0.8)', 1)).played.map((p) => p.file).sort()
+    row('sounds', 'guiro n 4 twice with rr(1)', g.join(', '), 'two takes of the slower scrape (n 4-7)', g.length === 2 && g.every((x) => /\/0[4-7]\.wav$/.test(x)))
+  })
+
+  test('the pitched sounds play in tune: kalimba, ukulele, sax, recorder, ocarina and FM piano', async () => {
+    const cases: [string, string, number][] = [['kalimba', 'a4', 69], ['ukulele', 'e4', 64], ['ukulele', 'b5', 83], ['sax_tenor', 'f3', 53], ['recorder_alto', 'g5', 79], ['ocarina', 'd5', 74], ['epiano_fm', 'a3', 57]]
+    for (const [s, n, midi] of cases) {
+      const a = await render(`setcpm(60)\n$: note("${n}").s("${s}").gain(0.8).clip(1)`, 1.5)
+      const hz = f0(a, 0.1, 0.9), got = 69 + 12 * Math.log2(hz / 440)
+      row('sounds', `${s} ${n}: pitch`, `${f1(hz)} Hz (${f1((got - midi) * 100, 0)} cents)`, 'within 35 cents', Math.abs(got - midi) * 100 < 35)
+    }
+  })
+})
