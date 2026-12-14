@@ -204,7 +204,7 @@ export const ROTARY = {
 }
 /** vocoder: bands, their range (Hz), follower times (s), the sibilance band (Hz), output gain (fitted so a saw chord
  *  vocoded by a spoken phrase comes out near the chord's own level) */
-export const VOCODER = { bands: 20, lo: 110, hi: 7600, attack: 0.003, release: 0.035, sib: 0.25, sibHz: 5500, gain: 3.2 }
+export const VOCODER = { bands: 20, lo: 110, hi: 7600, attack: 0.003, release: 0.035, sib: 0.25, sibHz: 5500, gain: 10 }
 
 export const FUNK_WORKLETS = `
 // RBJ cookbook biquad (direct form II transposed), coefficients normalised by a0
@@ -361,7 +361,7 @@ class Rotary extends AudioWorkletProcessor {
 registerProcessor('vos-rotary', Rotary)
 
 // Channel vocoder. Input 0 the carrier (its channels kept), input 1 the modulator (summed to mono). The modulator is
-// levelled by a slow peak follower (10 ms up, 1 s down), split into log-spaced bands (two band-pass sections each),
+// levelled by a peak follower (instant attack, so a modulator that starts loud is never boosted; 1 s release), split into log-spaced bands (two band-pass sections each),
 // and each band's level (rectified, one-pole attack / release) scales the same band of the carrier. Sibilance: the
 // modulator above sibHz (two high-pass sections) is added straight through, x sib. mix: dry (1 - mix) + vocoded mix.
 class Vocoder extends AudioWorkletProcessor {
@@ -387,7 +387,7 @@ class Vocoder extends AudioWorkletProcessor {
     this.acc = new Float64Array(this.ch)
     this.env = new Float64Array(N)
     this.ka = Math.exp(-1 / (V.attack * sr)); this.kr = Math.exp(-1 / (V.release * sr))
-    this.pk = 0; this.pka = Math.exp(-1 / (0.01 * sr)); this.pkr = Math.exp(-1 / (1 * sr))
+    this.pk = 0; this.pkr = Math.exp(-1 / (1 * sr))
     this.sh = [biquad('hp', V.sibHz, Math.SQRT1_2, sr), biquad('hp', V.sibHz, Math.SQRT1_2, sr)]
   }
   process(inputs, outputs, P) {
@@ -398,7 +398,7 @@ class Vocoder extends AudioWorkletProcessor {
       let m = 0
       if (okm) { for (let c = 0; c < mod.length; c++) m += mod[c][i]; m /= mod.length }
       const a = Math.abs(m)
-      this.pk = a > this.pk ? this.pka * this.pk + (1 - this.pka) * a : this.pkr * this.pk + (1 - this.pkr) * a
+      this.pk = a > this.pk ? a : this.pkr * this.pk + (1 - this.pkr) * a
       const mn = m / Math.max(this.pk, 1e-3)
       const mix = pv(P.mix, i), sib = pv(P.sib, i) * bq(this.sh[1], bq(this.sh[0], mn)) * 0.5
       const acc = this.acc

@@ -22,7 +22,7 @@ const said = (d: number) => (d === -Infinity ? 'bit-identical' : `differ by ${f1
 const render = (code: string, seconds: number) => renderCode(code, seconds, { voicing: BASE_VOICING })
 const lvl = (a: Stereo, t0: number, t1: number) => db(rms(mono(a), S(t0), S(t1)) * Math.SQRT2)
 /** the loudest 100 ms window over [t0, t1) (dB) */
-const top = (a: Stereo, t0: number, t1: number) => { let m = -200; for (let t = t0; t + 0.1 <= t1; t += 0.02) m = Math.max(m, lvl(a, t, t + 0.1)); return m }
+const top = (a: Stereo, t0: number, t1: number, w = 0.1) => { let m = -200; for (let t = t0; t + w <= t1; t += Math.min(0.02, w)) m = Math.max(m, lvl(a, t, t + w)); return m }
 /** the median pitch (Hz) of the voiced frames over [t0, t1) */
 function f0(a: Stereo, t0: number, t1: number): number {
   const m = mono(a).slice(S(t0), S(t1))
@@ -191,6 +191,16 @@ describe.skipIf(!SOUNDS)('the vocoder', () => {
     row('vocoder', 'correlation of the 20 ms level curves, vocoded chord vs the phrase', f1(r, 2), 'over 0.7', r > 0.7)
     const d = top(voc, 0, 1.4) - top(dry, 0, 1.4)
     row('vocoder', 'loudest 100 ms, vocoded re the dry chord', `${f1(d)} dB`, '±6 dB', Math.abs(d) < 6)
+  })
+
+  test('a modulator that starts at full level is not boosted at its onset: no burst over the dry chord', async () => {
+    // (the trimmed shouts start at their loudest; the modulator's levelling must not divide by a level still rising)
+    const dry = await render(CHORD, 2)
+    for (const m of ['vox_funk:39', 'vox_funk:6']) {
+      const voc = await render(CHORD + `.vocoder("${m}")`, 2)
+      const d = top(voc, 0, 0.05, 0.005) - top(dry, 0, 1.4)
+      row('vocoder', `${m}: loudest 5 ms of the first 50 ms re the dry chord`, `${f1(d)} dB`, 'under +6 dB', d < 6)
+    }
   })
 
   test('on a bus: a voice part on another bus modulates the chord bus; the modulator bus can be silent', async () => {
