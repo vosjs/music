@@ -5,7 +5,7 @@
 // piece without it.
 //
 // Needs a browser and the sounds directory ($VOS_MUSIC_SOUNDS); without the sounds the file is skipped.
-import { afterAll, describe, test } from 'vitest'
+import { afterAll, describe, expect, test } from 'vitest'
 import type { Stereo } from '../src/master/loudness.ts'
 import { db, mono, rms } from '../src/node/measure.ts'
 import { renderDiff } from '../src/node/index.ts'
@@ -246,5 +246,20 @@ describe.skipIf(!SOUNDS)('the tropical kit sounds', () => {
       const hz = f0(a, 0.1, 0.9), got = 69 + 12 * Math.log2(hz / 440)
       row('sounds', `${s} ${n}: pitch`, `${f1(hz)} Hz (${f1((got - midi) * 100, 0)} cents)`, 'within 35 cents', Math.abs(got - midi) * 100 < 35)
     }
+  })
+})
+
+describe.skipIf(!SOUNDS)('vocal bank selection', () => {
+  afterAll(closeBrowser)
+
+  test('a repeated wrapped index warns once and plays the same audio as the local index', async () => {
+    const take = (n: number) => {
+      const piece = evaluate(`setcpm(30)\n$: s("vox_house_fsm*2").n(${n})`)
+      return renderEvents(piece.events(2), { seconds: 2, cps: piece.cps, sounds: 'cc0' })
+    }
+    const wrapped = await take(35), local = await take(17)
+    expect(wrapped.sampleWarnings).toEqual(['vox_house_fsm: n=35 wraps to 17 of 18 files (fsm_uh_huh_1.wav)'])
+    expect(local.sampleWarnings).toEqual([])
+    expect(same(wrapped.audio, local.audio)).toBe(-Infinity)
   })
 })

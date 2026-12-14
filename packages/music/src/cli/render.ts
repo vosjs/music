@@ -135,6 +135,7 @@ renders that differ.`,
       }, null, 2) + '\n')
       console.log(`${dir}: ${st.stems.length} stems by ${by} (${st.stems.map((s) => `${s.name} ${Number.isFinite(s.peakDb) ? (s.peakDb + gainDb).toFixed(1) + ' dBFS' : 'silent'}`).join(', ')}), written at ${gainDb.toFixed(1)} dB; their sum is ${st.residualDb.toFixed(1)} dB from the mix before the limiter; ${st.ms} ms for every render`)
     }
+    for (const warning of r.sampleWarnings ?? []) console.warn('sample index:', warning)
     if (r.missing.length) console.log(`missing sounds (silent): ${r.missing.join(', ')}`)
     if (r.failedUrls.length) console.log(`failed urls: ${r.failedUrls.length}`)
     return r.missing.length || r.failedUrls.length ? 1 : 0

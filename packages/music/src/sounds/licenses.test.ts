@@ -90,3 +90,12 @@ test('a sound whose files are missing is unknown, not silent under another name'
   const none = new SampleMap(() => false).init()
   expect(none.resolve({ s: 'timpani' })).toBeNull()
 })
+
+test('file selection reports wraps without changing the sound (house vocal bank)', () => {
+  const voice = (n: number) => map.resolve({ s: 'vox_house_fsm', n })!
+  expect(voice(35).url).toMatch(/fsm_uh_huh_1.wav$/)
+  expect(voice(35).wrappedIndex).toEqual({ requested: 35, index: 17, size: 18 })
+  expect(voice(15).url).toMatch(/fsm_yeah_1.wav$/)
+  expect(voice(15).wrappedIndex).toBeUndefined()
+  expect(voice(-3).url).toBe(voice(15).url)
+})

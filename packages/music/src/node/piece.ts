@@ -82,6 +82,8 @@ export interface RenderPieceResult {
   /** true peak before the end of the master chain, dBTP */
   truePeakIn: number
   missing: string[]
+  /** Distinct out-of-range sample selections, for review without changing playback. */
+  sampleWarnings?: string[]
   failedUrls: string[]
   /** what made this render, to keep beside the audio */
   provenance: Provenance
@@ -138,7 +140,7 @@ export function finishPiece(code: string, r: RenderEventsResult, p: { events: Pa
   const m = p.mix?.master ?? {}
   const master = finishMaster(r.audio, r.sampleRate, { lufs: m.lufs, ceiling: m.ceiling, maxgr: m.maxgr, release: m.limitrelease })
   const provenance: Provenance = { ...provenanceOf(code, r, p.seed, p.seconds, p.excerpt), master }
-  return { audio: r.audio, sampleRate: r.sampleRate, events, cps: p.cps, master, truePeakIn, missing: r.missing, failedUrls: r.failedUrls, provenance, evaluateMs: p.evaluateMs, renderMs: r.renderMs }
+  return { audio: r.audio, sampleRate: r.sampleRate, events, cps: p.cps, master, truePeakIn, missing: r.missing, sampleWarnings: r.sampleWarnings, failedUrls: r.failedUrls, provenance, evaluateMs: p.evaluateMs, renderMs: r.renderMs }
 }
 
 /** what a render of the engine was made from: everything in a Provenance but the master */

@@ -53,6 +53,8 @@ export interface Origin {
 
 /** One playable sample: a file plus how to pitch it. */
 export interface SampleRef extends Origin {
+  /** An explicit file index wrapped around the bank. Playback still uses modulo indexing. */
+  wrappedIndex?: { requested: number; index: number; size: number }
   /** URL path under the sounds base (SOUNDS_PATH + the file's path inside the sounds directory) */
   url: string
   /** MIDI note the file sounds at when played at rate 1 (pitched sounds); undefined = unpitched (root 36) */
@@ -424,8 +426,10 @@ export class SampleMap {
     const sub = !v.bank ? this.subs[key] : undefined
     if (Array.isArray(bank)) {
       const n = Math.floor(Number(v.n ?? 0))
-      const f = bank[((n % bank.length) + bank.length) % bank.length]
-      return { ...origin, ...(sub?.credits?.[f] ? { credit: sub.credits[f] } : {}), url: base + f, trim, soundfont: sub?.sustain }
+      const index = ((n % bank.length) + bank.length) % bank.length
+      const f = bank[index]
+      const wrap = n === index ? {} : { wrappedIndex: { requested: n, index, size: bank.length } }
+      return { ...origin, ...wrap, ...(sub?.credits?.[f] ? { credit: sub.credits[f] } : {}), url: base + f, trim, soundfont: sub?.sustain }
     }
     // pitched map: the closest recorded note
     const midi = noteToMidi(v.note ?? (v.n !== undefined ? Number(v.n) + 60 : 60))
