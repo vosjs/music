@@ -28,7 +28,7 @@ command in; an absolute path always works.
 ```bash
 npx vos-music sounds fetch ~/vos-music-sounds                    # once: downloads the sound files, about 1.1 GB
 export VOS_MUSIC_SOUNDS=~/vos-music-sounds
-npx vos-music render /abs/piece.js 45 /abs/piece.wav --set cc0 --stems groups   # render; stops at a sound that is not CC0
+npx vos-music render /abs/piece.js 45 /abs/piece.wav --set cc0 --stems groups   # render; stops at a sound that is not CC0 (or Unlicense)
 npx vos-music render /abs/piece.js /abs/bars.wav --bars 9..12 --times 4 --set cc0  # some bars of the piece, looped
 npx vos-music check /abs/piece.js 45 --genre groove --set cc0    # the gate: render, clarity, note checks, arrangement
 npx vos-music notes-check /abs/piece.js 45                       # the note checks alone

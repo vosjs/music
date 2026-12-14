@@ -5,7 +5,7 @@ import instrumentsJson from '../../sounds/instruments.json' with { type: 'json' 
 import racksJson from '../../sounds/racks.json' with { type: 'json' }
 import soundsJson from '../../sounds/sounds.json' with { type: 'json' }
 import { namedFiles, soundFile, soundFileCount, SOUNDS_VERSION } from './files.ts'
-import { inSet, LICENSES, SampleMap, type License } from './samples.ts'
+import { inSet, isPublicDomain, LICENSES, SampleMap, type License } from './samples.ts'
 
 const known = (l: unknown) => LICENSES.includes(l as License)
 
@@ -55,8 +55,12 @@ test('an alias carries the licence of what it plays: gm_epiano1 is the credited 
   expect(inSet('cc-by', ref!.license)).toBe(true)
 })
 
-test('the cc0 set holds CC0 and nothing else', () => {
-  expect(LICENSES.filter((l) => inSet('cc0', l))).toEqual(['CC0 1.0'])
+test('the cc0 set holds CC0 and the Unlicense (both public domain) and nothing else', () => {
+  expect(LICENSES.filter((l) => inSet('cc0', l))).toEqual(['CC0 1.0', 'Unlicense'])
+  expect(inSet('cc0', 'CC BY 4.0')).toBe(false)
+  expect(inSet('cc0', 'CC BY 3.0')).toBe(false)
+  expect(inSet('cc0', 'unknown')).toBe(false)
+  expect(LICENSES.filter(isPublicDomain)).toEqual(['CC0 1.0', 'Unlicense'])
   expect(LICENSES.every((l) => inSet('cc-by', l))).toBe(true)
   // held to no set, everything plays
   expect(LICENSES.every((l) => inSet(undefined, l))).toBe(true)

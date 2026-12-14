@@ -29,7 +29,7 @@ a picture of the piece is drawn from.
           own. No facts or events file is written for an excerpt: they are the piece's, from a whole render.
 --times   plays the bars that many times end to end (a loop to listen to or to measure): the same audio
           again, so what rings past the last bar is cut at each seam.
---set     holds the render to a sound set: cc0 (a render that can be released as CC0) or cc-by (adds the
+--set     holds the render to a sound set: cc0 (CC0 or Unlicense sounds: a render that can be released as CC0) or cc-by (adds the
           sounds that need a credit). A sound outside the set stops it.
 --sounds  the sounds directory. Default: $VOS_MUSIC_SOUNDS.
 --pinned  renders in the Chromium build this version of Playwright pins (install it once with

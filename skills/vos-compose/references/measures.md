@@ -37,7 +37,7 @@ The exact layout of what `check` prints may change. Read what is printed. Do not
 - The licences of the sounds played, and the credits a credited sound requires.
 - **Missing sounds**: a name with no file. A missing sound is silent in the wav and the command fails. Fix the
   name. It is never acceptable in a delivered piece.
-- With `--set cc0` the render stops at a sound that is not CC0 and names it. A piece for a CC0 release is always
+- With `--set cc0` the render stops at a sound that is not CC0 or Unlicense (public domain) and names it. A piece for a CC0 release is always
   rendered this way. Replace the sound (see `sounds.md`), do not drop the flag.
 - With `--stems groups` it also writes drums, bass and everything else as separate files (`parts`: one per `$:`,
   `orbits`: one per bus), for level and balance checks. The stems add up to the mix as it stood before the limiter.

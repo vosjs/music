@@ -22,17 +22,23 @@ import type { Pack } from './packs.ts'
 
 export { noteToMidi }
 
-/** the licences a sound in the manifests may carry */
-export const LICENSES = ['CC0 1.0', 'CC BY 4.0', 'CC BY 3.0'] as const
+/** the licences a sound in the manifests may carry. 'Unlicense' is the Unlicense (https://unlicense.org), a
+ *  public-domain dedication with a fallback licence that, like CC0, asks for nothing */
+export const LICENSES = ['CC0 1.0', 'Unlicense', 'CC BY 4.0', 'CC BY 3.0'] as const
 export type License = (typeof LICENSES)[number]
 /** a sound from outside the engine (a pack loaded with samples()): the engine does not know its terms */
 export const UNKNOWN = 'unknown'
 export type SoundLicense = License | typeof UNKNOWN
-/** A render may be held to a sound set, named by what its licences allow: `cc0` holds only CC0 sounds, so
- *  what is rendered with it can be released as CC0; `cc-by` adds the sounds that need a credit wherever they
- *  are heard. Held to none, a render plays whatever the piece names, packs from outside included. */
+/** the licences that dedicate a sound to the public domain and ask for nothing: CC0 and the Unlicense */
+export const PUBLIC_DOMAIN: readonly License[] = ['CC0 1.0', 'Unlicense']
+/** true when a sound's licence asks for nothing (no credit, no terms): CC0 1.0 or the Unlicense */
+export const isPublicDomain = (license: SoundLicense) => (PUBLIC_DOMAIN as readonly string[]).includes(license)
+/** A render may be held to a sound set, named by what its licences allow: `cc0` holds only sounds dedicated to
+ *  the public domain (CC0 1.0, or the Unlicense, which asks for as little), so what is rendered with it can be
+ *  released as CC0; `cc-by` adds the sounds that need a credit wherever they are heard. Held to none, a render
+ *  plays whatever the piece names, packs from outside included. */
 export type SoundSet = 'cc0' | 'cc-by'
-export const SET_LICENSES: Record<SoundSet, readonly SoundLicense[]> = { cc0: ['CC0 1.0'], 'cc-by': ['CC0 1.0', 'CC BY 4.0', 'CC BY 3.0'] }
+export const SET_LICENSES: Record<SoundSet, readonly SoundLicense[]> = { cc0: PUBLIC_DOMAIN, 'cc-by': ['CC0 1.0', 'Unlicense', 'CC BY 4.0', 'CC BY 3.0'] }
 export const SOUND_SETS = Object.keys(SET_LICENSES) as SoundSet[]
 export const inSet = (set: SoundSet | undefined, license: SoundLicense) => !set || SET_LICENSES[set].includes(license)
 
@@ -439,9 +445,11 @@ export class SampleMap {
       }
       const f = map[best]
       const db = lay.noteDb?.[best] ?? lay.layerDb
-      return { ...origin, url: base + f, root: noteToMidi(best), trim: (trim ?? 0) + db[lay.refLayer] - db[layer], soundfont: sub?.sustain, loop: sub?.loops?.[f] }
+      return { ...origin, ...(sub?.credits?.[f] ? { credit: sub.credits[f] } : {}), url: base + f, root: noteToMidi(best), trim: (trim ?? 0) + db[lay.refLayer] - db[layer], soundfont: sub?.sustain, loop: sub?.loops?.[f] }
     }
-    return { ...origin, url: base + bank[best], root: noteToMidi(best), trim, soundfont: sub?.sustain, loop: sub?.loops?.[best] ?? sub?.loops?.[bank[best]] }
+    // a sound that credits each file (a pack of one-shots) credits the one played
+    const cr = sub?.credits?.[bank[best]]
+    return { ...origin, ...(cr ? { credit: cr } : {}), url: base + bank[best], root: noteToMidi(best), trim, soundfont: sub?.sustain, loop: sub?.loops?.[best] ?? sub?.loops?.[bank[best]] }
   }
 
   /** how many takes (files) a sampled sound has in this set (round robin); 1 for pitched maps */

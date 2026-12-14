@@ -124,7 +124,7 @@ changes: a changed sound is a new set version at its own address.
   nothing. `--base <address>` checks a mirror the same way.
 - `--only <prefix>` narrows either to a folder (`drums/`).
 
-The sounds are CC0 or CC BY. `LICENSES.md` and `CREDITS.md`, fetched with them
+The sounds are CC0, the Unlicense (one steel pan) or CC BY. `LICENSES.md` and `CREDITS.md`, fetched with them
 and kept in `packages/music/sounds/` (they come with the package too), say
 where each came from and which need a credit; the manifests carry the same
 licence per sound, and a render writes down what it played.
@@ -209,7 +209,8 @@ hash, its licence and its credit or the pack it came from.
 
 When you need a guarantee, hold the render to a sound set with `--set`:
 
-- `--set cc0`: only CC0 sounds, so the result can be released as CC0.
+- `--set cc0`: only sounds dedicated to the public domain (CC0, or the Unlicense,
+  which asks for as little), so the result can be released as CC0.
 - `--set cc-by`: adds the engine's sounds that need a credit, and lists them.
 
 A held render stops, naming the sound, at anything outside the set, a pack

@@ -88,7 +88,7 @@ export interface PlayedSound {
   changed: boolean
 }
 export interface Sounds {
-  /** every file heard is CC0, nothing from outside the engine, nothing replaced */
+  /** every file heard is CC0 or Unlicense (public domain), nothing from outside the engine, nothing replaced */
   cc0: boolean
   /** the sound set the render was held to, if any */
   set: string | null

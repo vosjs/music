@@ -26,7 +26,7 @@ export const DEFAULT_IR = 'notredame'
 export interface VoiceEvent { t: number; dur: number; value: Record<string, any> }
 export interface RenderEventsOptions {
   seconds: number
-  /** Hold the render to a sound set: `cc0` (only CC0 sounds, so the render can be released as CC0) or
+  /** Hold the render to a sound set: `cc0` (only CC0 or Unlicense sounds, so the render can be released as CC0) or
    *  `cc-by` (adds the sounds that need a credit). A sound outside the set stops the render. Left out, the
    *  render plays whatever the piece names and records what it played: what a sound may be used for is its
    *  user's to know. */
