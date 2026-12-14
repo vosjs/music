@@ -339,7 +339,8 @@ The Qvantor hits in `impact`, one row per file (each a render's credit for that 
 
 ### Tropical kit
 
-Hand percussion, a kalimba, winds, an FM electric piano, a ukulele and house vocals, added 2026-12-13. Licences
+Hand percussion, a kalimba, a steel pan, winds, an FM electric piano, a ukulele and house vocals, added 2026-12-13. All
+CC0 1.0 but the steel pan, which is under the Unlicense (see its own table below). Licences
 checked on each primary page that day: Virtuosity Drums' LICENSE file (https://github.com/sfzinstruments/virtuosity_drums:
 "CC0 1.0 Universal"), VCSL's README (https://github.com/sgossner/VCSL: Creative Commons 0, "no royalties, no credit"),
 each Freesound sound page's licence link (creativecommons.org/publicdomain/zero/1.0, "Creative Commons 0"; the files are
@@ -382,6 +383,7 @@ files at the same `n`: the Virtuosity Drums shakes are appended as n 7-16. Not u
 | `ocarina` | library/ocarina/ (19) | VCSL Ocarina, Typical, sustained, with the Ocarina, Small above its range: 19 notes A4-B6, 1 velocity layer, loops baked | https://raw.githubusercontent.com/sgossner/VCSL/master/Aerophones/Edge-blown%20Aerophones/Ocarina%2C%20Typical/Sustains/Sus/StdOcarina_Sus_A3.wav (+18 more, same folder/collection) | CC0 1.0 | 2026-12-13 |
 | `ocarina_stac` | library/ocarina_stac/ (13) | VCSL Ocarina, Small, staccato: 13 notes A5-C7, 1 velocity layer | https://raw.githubusercontent.com/sgossner/VCSL/master/Aerophones/Edge-blown%20Aerophones/Ocarina%2C%20Small/Staccato/ocarina_A4_staccato0.wav (+12 more, same folder/collection) | CC0 1.0 | 2026-12-13 |
 | `epiano_fm` | library/epiano_fm/ (57) | VCSL Yamaha TX81Z "FM Piano" patch (a DX-style electric piano): 19 notes C1-C7, 3 velocity layers | https://raw.githubusercontent.com/sgossner/VCSL/master/Electrophones/TX81Z/FM%20Piano/FMPiano_C1_vl1.wav (+56 more, same folder/collection) | CC0 1.0 | 2026-12-13 |
+| `steelpan` | library/steelpan/ (143) | jlearman.SteelDrum (sfzinstruments): a hand-made Trinidad tenor steel pan in C, mid-side stereo; layers 1, 3 and 5 of its 5, each take retuned to the nearest semitone: 24 notes C4-B5, 3 velocity layers x 2 round robins | https://github.com/sfzinstruments/jlearman.SteelDrum (one row per file below) | Unlicense | 2026-12-13 |
 | `ukulele` | library/ukulele/ (43) | Sadiquecat "Ukulele One Shots" (Freesound pack 40584): soprano ukulele in re-entrant GCEA, single plucked notes, ZoomH5 XY stereo; 27 notes C4-D6, 2 round robins (16 notes from a second string), each retuned to the nearest semitone | https://freesound.org/people/Sadiquecat/packs/40584/ (one row per file below) | CC0 1.0 | 2026-12-13 |
 | `tambourine` n 7-16 | library/tambourine/ (10) | Virtuosity Drums (Versilian Studios; its percussion from VSCO 2 Pro) tambourine shakes, close mic, appended to the VCSL tambourine; levelled to its two shakes | https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/master/Samples/perc/close/tambourine/Tamb1_Shake_rr1_Close.wav (+9 more, same folder/collection) | CC0 1.0 | 2026-12-13 |
 | `vox_house` | library/vox_house/ (110) | house vocals (all 110): sung phrases and chops from "Soulful House Vocals" in six keys (n 0-83), Spanish tags from "Spanish Dance Vocals" (n 84-97), vocal percussion from "Vocal Percussion FX" (n 98-109) | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Soulful%20House%20Vocals/SHV%20-%20E%20Major%20-%20128%20BPM%20-%20On%20the%20Beach.wav (+109 more, see "House vocals" below) | CC0 1.0 | 2026-12-13 |
@@ -393,6 +395,159 @@ files at the same `n`: the Virtuosity Drums shakes are appended as n 7-16. Not u
 | `vox_house_cm` | library/vox_house/ (8) | house vocals, sung phrases and chops in C minor at 126 BPM ("Soulful House Vocals"; n 76-83 of `vox_house`) | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Soulful%20House%20Vocals/SHV%20-%20C%20minor%20-%20126%20BPM%20-%20Never%20Thought%20Id%20Be%20With%20You.wav (+7 more, see "House vocals" below) | CC0 1.0 | 2026-12-13 |
 | `vox_house_es` | library/vox_house/ (14) | house vocals, Spanish dance tags, spoken and half-sung ("Spanish Dance Vocals"; n 84-97 of `vox_house`) | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Spanish%20Dance%20Vocals/SDV%20-%20Amor.wav (+13 more, see "House vocals" below) | CC0 1.0 | 2026-12-13 |
 | `vox_house_perc` | library/vox_house/ (12) | house vocals, vocal percussion: kicks, snares, hats, shakers, a click, a pop, a cuica and a tom ("Vocal Percussion FX"; n 98-109 of `vox_house`) | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Kick%202.wav (+11 more, see "House vocals" below) | CC0 1.0 | 2026-12-13 |
+
+The steel pan, one row per file (each a render's credit for that file). jlearman.SteelDrum (https://github.com/sfzinstruments/jlearman.SteelDrum),
+a hand-made Trinidad tenor pan in C sampled C4-B5 in mid-side stereo, 5 velocity layers with 2 to 6 takes each; layers 1, 3
+and 5 are used, 2 takes each (`_v0` soft, `_v1` middle, `_v2` loud; `_rr0`, `_rr1`). Its LICENSE file reads the Unlicense
+("This is free and unencumbered software released into the public domain", checked 2026-12-13), a public-domain dedication
+that asks for no credit, so the `cc0` set holds it. Each take was resampled to 48 kHz, trimmed, retuned to the nearest semitone
+(within 30 cents; the pan's own tuning) and levelled as the other sounds:
+
+| File | Layer | Source file | License | Checked |
+|---|---|---|---|---|
+| library/steelpan/A4_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_069__A4_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/A4_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_069__A4_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/A4_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_069__A4_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/A4_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_069__A4_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/A4_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_069__A4_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/A4_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_069__A4_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/A5_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_081__A5_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/A5_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_081__A5_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/A5_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_081__A5_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/A5_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_081__A5_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/A5_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_081__A5_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/A5_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_081__A5_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/As4_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_070_Bb4_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/As4_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_070_Bb4_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/As4_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_070_Bb4_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/As4_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_070_Bb4_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/As4_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_070_Bb4_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/As4_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_070_Bb4_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/As5_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_082_Bb5_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/As5_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_082_Bb5_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/As5_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_082_Bb5_3.flac | Unlicense | 2026-12-13 |
+| library/steelpan/As5_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_082_Bb5_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/As5_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_082_Bb5_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/B4_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_071__B4_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/B4_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_071__B4_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/B4_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_071__B4_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/B4_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_071__B4_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/B4_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_071__B4_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/B4_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_071__B4_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/B5_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_083__B5_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/B5_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_083__B5_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/B5_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_083__B5_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/B5_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_083__B5_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/B5_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_083__B5_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/B5_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_083__B5_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/C4_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_060__C4_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/C4_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_060__C4_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/C4_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_060__C4_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/C4_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_060__C4_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/C4_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_060__C4_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/C4_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_060__C4_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/C5_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_072__C5_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/C5_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_072__C5_1-3.flac | Unlicense | 2026-12-13 |
+| library/steelpan/C5_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_072__C5_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/C5_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_072__C5_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/C5_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_072__C5_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/C5_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_072__C5_4-3.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Cs4_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_061_Db4_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Cs4_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_061_Db4_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Cs4_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_061_Db4_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Cs4_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_061_Db4_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Cs4_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_061_Db4_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Cs4_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_061_Db4_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Cs5_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_073_Db5_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Cs5_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_073_Db5_1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Cs5_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_073_Db5_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Cs5_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_073_Db5_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Cs5_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_073_Db5_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Cs5_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_073_Db5_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/D4_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_062__D4_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/D4_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_062__D4_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/D4_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_062__D4_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/D4_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_062__D4_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/D4_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_062__D4_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/D4_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_062__D4_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/D5_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_074__D5_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/D5_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_074__D5_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/D5_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_074__D5_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/D5_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_074__D5_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/D5_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_074__D5_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/D5_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_074__D5_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Ds4_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_063_Eb4_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Ds4_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_063_Eb4_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Ds4_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_063_Eb4_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Ds4_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_063_Eb4_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Ds4_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_063_Eb4_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Ds4_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_063_Eb4_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Ds5_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_075_Eb5_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Ds5_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_075_Eb5_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Ds5_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_075_Eb5_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Ds5_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_075_Eb5_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Ds5_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_075_Eb5_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Ds5_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_075_Eb5_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/E4_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_064__E4_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/E4_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_064__E4_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/E4_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_064__E4_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/E4_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_064__E4_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/E4_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_064__E4_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/E4_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_064__E4_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/E5_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_076__E5_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/E5_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_076__E5_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/E5_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_076__E5_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/E5_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_076__E5_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/E5_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_076__E5_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/E5_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_076__E5_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/F4_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_065__F4_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/F4_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_065__F4_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/F4_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_065__F4_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/F4_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_065__F4_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/F4_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_065__F4_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/F4_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_065__F4_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/F5_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_077__F5_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/F5_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_077__F5_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/F5_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_077__F5_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/F5_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_077__F5_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/F5_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_077__F5_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/F5_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_077__F5_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Fs4_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_066_Gb4_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Fs4_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_066_Gb4_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Fs4_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_066_Gb4_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Fs4_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_066_Gb4_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Fs4_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_066_Gb4_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Fs4_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_066_Gb4_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Fs5_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_078_Gb5_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Fs5_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_078_Gb5_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Fs5_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_078_Gb5_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Fs5_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_078_Gb5_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Fs5_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_078_Gb5_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Fs5_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_078_Gb5_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/G4_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_067__G4_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/G4_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_067__G4_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/G4_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_067__G4_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/G4_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_067__G4_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/G4_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_067__G4_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/G4_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_067__G4_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/G5_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_079__G5_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/G5_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_079__G5_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/G5_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_079__G5_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/G5_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_079__G5_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/G5_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_079__G5_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/G5_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_079__G5_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Gs4_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_068_Ab4_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Gs4_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_068_Ab4_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Gs4_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_068_Ab4_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Gs4_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/jsdb_068_Ab4_3-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Gs4_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_068_Ab4_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Gs4_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_068_Ab4_4-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Gs5_v0_rr0.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_080_Ab5_1-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Gs5_v0_rr1.wav | soft (sfz layer 1) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_080_Ab5_1-2.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Gs5_v1_rr0.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_080_Ab5_3-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Gs5_v1_rr1.wav | middle (sfz layer 3) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_080_Ab5_3.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Gs5_v2_rr0.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_080_Ab5_4-1.flac | Unlicense | 2026-12-13 |
+| library/steelpan/Gs5_v2_rr1.wav | loud (sfz layer 5) | https://raw.githubusercontent.com/sfzinstruments/jlearman.SteelDrum/main/flac/SteelDrum_080_Ab5_4-2.flac | Unlicense | 2026-12-13 |
 
 The ukulele, one row per file (each a render's credit for that file). Sadiquecat's "Ukulele One Shots" (Freesound pack
 40584): a soprano ukulele in re-entrant GCEA, every string fret 0-17, ZoomH5 in XY. One take per semitone from the lowest

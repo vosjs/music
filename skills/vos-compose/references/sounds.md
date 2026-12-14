@@ -102,6 +102,7 @@ Names in brackets are aliases that play the same sound.
 | | `strings_trem`, `violins_trem`, `violas_trem`, `celli_trem`, `basses_trem` | bowed tremolo, 2 layers, held notes loop, the same ranges. Tension under a build |
 | | `harp_concert` (`gm_orchestral_harp`) | concert harp, D2 to D6. Very quiet: about 14 dB under the grand at equal `gain` |
 | mallets | `marimba` | F2 to C7, 3 velocity layers. Wide stereo recording, see section 5 |
+| | `steelpan` | tenor steel pan in C, C4 to B5, 3 velocity layers x 2 takes, rings about 2 s. The Unlicense (public domain, in the cc0 set). The calypso and tropical lead: an octave doubling or a roll (fast repeated 32nds at falling velocity) on long notes |
 | | `kalimba` | thumb piano, G#2 to C#7, one layer; rings 1 to 4 s. Each tine retuned to the semitone. The tropical hook sound, best C4 to C6 |
 | | `vibraphone`, `gm_vibraphone` | F3 to E6. Hard mallets with 2 layers, and a soft-mallet set |
 | | `xylophone` | G4 to C8, 2 layers |
@@ -145,7 +146,8 @@ Names in brackets are aliases that play the same sound.
 
 ## 3. Licences: what cannot be in a CC0 release
 
-Every sound above is CC0. Eight names need a credit (Creative Commons Attribution) wherever the audio is heard, so a
+Every sound above is CC0, except `steelpan`, which is under the Unlicense: a public-domain dedication that, like
+CC0, asks for no credit, so the cc0 set holds it and a CC0 release may play it. Eight names need a credit (Creative Commons Attribution) wherever the audio is heard, so a
 piece that plays one of them cannot be released as CC0.
 
 | name | what it is | write this in a CC0 piece |
@@ -184,8 +186,9 @@ render plays whatever the piece names. Every render writes a provenance file bes
 }
 ```
 
-Keep that file with the audio. A release is CC0 when the licences list holds nothing but CC0 (or is empty:
-synthesis alone) and the credits and packs lists are empty.
+Keep that file with the audio. A release is CC0 when the licences list holds nothing but CC0 and the Unlicense
+(or is empty: synthesis alone) and the credits and packs lists are empty. Each played file is listed with its own
+licence, so a steel pan file says "Unlicense".
 
 ## 4. What the blind tests said about sources
 
@@ -228,7 +231,7 @@ glockenspiel 30 dB too quiet to hear was found this way.
 - **A tropical house palette.** Four-on-the-floor `kit_kick` (or a machine kick) with a clap on 2 and 4; a hand
   percussion layer that moves in 16ths: `shaker_small` (even `n` on the beat, odd off it), `conga` and `bongo_hi`
   answering each other with velocity accents, `tambourine` `n` 7 to 16 on the offbeats, a `woodblock` or `claves`
-  figure every bar or two. The hook on `kalimba`, `marimba` or `recorder_alto` (the pan-flute sound), often doubled an
+  figure every bar or two. The hook on `steelpan`, `kalimba`, `marimba` or `recorder_alto` (the pan-flute sound), often doubled an
   octave up. Chords on `grand` or `epiano_fm` with `.vlayers(1)`, pumped by the kick with a held duck
   (`duckhold(0.2).duckcurve("log")`, engine-controls section 4). `ukulele` or `guitar_clean` for an offbeat riff. A
   `vox_house` chop moved into key with `formantshift`, its throws on `delaysync("8d")`. Keep it dry and bright: a

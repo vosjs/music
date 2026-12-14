@@ -45,6 +45,16 @@ test('a name answers with the licence of the sound that plays it', () => {
   expect(licenseOf({ s: 'rhodes', note: 'c4' })).toBe('CC BY 4.0')
   expect(licenseOf({ s: 'salamander', note: 'c4' })).toBe('CC BY 3.0')
   expect(licenseOf({ s: 'choir_aah', note: 'c4' })).toBe('CC BY 4.0')
+  expect(licenseOf({ s: 'steelpan', note: 'c5' })).toBe('Unlicense')
+})
+
+test('the steel pan is the only Unlicense sound, and every one of its files carries its own credit', () => {
+  const rows = Object.entries((soundsJson as any).sounds as Record<string, any>)
+  expect(rows.filter(([, r]) => r.license === 'Unlicense').map(([n]) => n)).toEqual(['steelpan'])
+  const sp = (soundsJson as any).sounds.steelpan
+  const files = new Set<string>(sp.layered.files.flat().flatMap((t: Record<string, string>) => Object.values(t)))
+  for (const f of files) expect(sp.credits[f], f).toMatch(/Unlicense/)
+  expect(inSet('cc0', map.resolve({ s: 'steelpan', note: 'c5' })!.license)).toBe(true)
 })
 
 test('an alias carries the licence of what it plays: gm_epiano1 is the credited electric piano', () => {

@@ -1,6 +1,6 @@
 // The tropical kit, rendered: the pump's shape (duckhold, duckcurve), the tempo-synced delay (delaysync), the
 // formant-preserving pitch shift for samples (formantshift), the velocity layers of the sampled racks (vlayers),
-// and the new percussion, mallet, wind, key and vocal sounds held to the cc0 set. Each probe holds what it
+// and the new percussion, mallet, steel pan (the Unlicense), wind, key and vocal sounds held to the cc0 set. Each probe holds what it
 // measures to its target (test/helpers/rows.ts). A control at its neutral setting renders bit-identically to the
 // piece without it.
 //
@@ -201,7 +201,7 @@ describe.skipIf(!SOUNDS)('the tropical kit sounds', () => {
     const notCc0 = r.played.filter((p) => p.license !== 'CC0 1.0').map((p) => p.file)
     row('sounds', 'played files not CC0', notCc0.join(', ') || 'none', 'none', notCc0.length === 0)
     const uke = r.played.find((p) => p.file.startsWith('library/ukulele/')), vox = r.played.find((p) => p.file.startsWith('library/vox_house/'))
-    row('sounds', 'credit of a ukulele file', uke?.credit.slice(0, 50) ?? 'none', 'its own file credit (Sadiquecat, Freesound)', !!uke && /Sadiquecat/.test(uke.credit) && /freesound\.org/.test(uke.credit))
+    row('sounds', 'credit of a ukulele file', uke?.credit.slice(0, 50) ?? 'none', 'its own file credit (Sadiquecat, its Freesound page)', !!uke && /Sadiquecat/.test(uke.credit) && /freesound\.org\/people\/Sadiquecat\/sounds\/\d+/.test(uke.credit))
     row('sounds', 'credit of a vocal file', vox?.credit.slice(0, 50) ?? 'none', 'its own file credit (Producer Space)', !!vox && /Producer Space/.test(vox.credit) && /archive\.org/.test(vox.credit))
   })
 
@@ -218,6 +218,25 @@ describe.skipIf(!SOUNDS)('the tropical kit sounds', () => {
     row('sounds', 'conga at velocity 0.1 0.5 0.95 0.95', f.join(', '), 'one file of each layer, two takes of the loud one', f.length === 4 && f.some((x) => /\/0[0-3]\.wav$/.test(x)) && f.some((x) => /\/0[4-7]\.wav$/.test(x)) && f.filter((x) => /\/(08|09|10|11)\.wav$/.test(x)).length === 2)
     const g = (await play('setcpm(60)\n$: s("guiro guiro").n(4).rr(1).gain(0.8)', 1)).played.map((p) => p.file).sort()
     row('sounds', 'guiro n 4 twice with rr(1)', g.join(', '), 'two takes of the slower scrape (n 4-7)', g.length === 2 && g.every((x) => /\/0[4-7]\.wav$/.test(x)))
+  })
+
+  test('the steel pan (the Unlicense) plays under the cc0 set: in tune, velocity picks its layers, each file credited', async () => {
+    const r = await play('setcpm(60)\n$: note("c5 c5 c5 c5").s("steelpan").velocity("0.15 0.5 0.95 0.95").clip(1).gain(0.8)', 1.5)
+    row('steelpan', 'missing under cc0', r.missing.join(', ') || 'none', 'none', r.missing.length === 0)
+    const f = r.played.map((p) => p.file).sort()
+    row('steelpan', 'files at velocity 0.15 0.5 0.95 0.95', f.join(', '), 'C5 v0, v1 and both takes of v2', ['C5_v0_rr', 'C5_v1_rr'].every((k) => f.some((x) => x.includes(k))) && f.filter((x) => x.includes('C5_v2_rr')).length === 2)
+    const lic = [...new Set(r.played.map((p) => p.license))]
+    row('steelpan', 'licences of the played files', lic.join(', '), 'Unlicense', lic.length === 1 && lic[0] === 'Unlicense')
+    const cr = r.played[0]?.credit ?? ''
+    row('steelpan', 'credit of a played file', cr.slice(0, 50), 'its own file, the Unlicense, the repository', /Unlicense/.test(cr) && /jlearman\.SteelDrum/.test(cr) && cr.includes('.flac'))
+    const piece = evaluate('setcpm(60)\n$: note("c5").s("steelpan").gain(0.8)')
+    const prov = (await renderEvents(piece.events(1), { seconds: 1, cps: piece.cps, sounds: 'cc-by' })).played
+    row('steelpan', 'the cc-by set holds it too', prov.map((p) => p.license).join(', '), 'Unlicense', prov.length === 1 && prov[0].license === 'Unlicense')
+    for (const [n, midi] of [['c4', 60], ['a4', 69], ['g5', 79]] as const) {
+      const a = await render(`setcpm(60)\n$: note("${n}").s("steelpan").gain(0.8).clip(1)`, 1.5)
+      const hz = f0(a, 0.05, 0.8), got = 69 + 12 * Math.log2(hz / 440)
+      row('steelpan', `steelpan ${n}: pitch`, `${f1(hz)} Hz (${f1((got - midi) * 100, 0)} cents)`, 'within 35 cents', Math.abs(got - midi) * 100 < 35)
+    }
   })
 
   test('the pitched sounds play in tune: kalimba, ukulele, sax, recorder, ocarina and FM piano', async () => {
