@@ -112,11 +112,12 @@ export function Checks({ groups }: { groups: CheckGroup[] }) {
 }
 
 export function SoundsPanel({ sounds }: { sounds: Sounds }) {
-  const credit = sounds.played.filter((s) => s.license !== 'CC0 1.0')
+  const free = (l: string) => l === 'CC0 1.0' || l === 'Unlicense'
+  const credit = sounds.played.filter((s) => !free(s.license))
   const line = sounds.synthOnly && !sounds.missing.length
     ? 'CC0 throughout: this take plays only the engine\'s own synths, and no sound file at all.'
     : sounds.cc0
-      ? `CC0 throughout: every one of the ${count(sounds.played.length, 'sound', 'sounds')} this take played is CC0.`
+      ? `CC0 throughout: every one of the ${count(sounds.played.length, 'sound', 'sounds')} this take played is CC0 or in the public domain (the Unlicense).`
       : `Not CC0 throughout: ${[
           credit.length ? `${count(credit.length, 'sound carries', 'sounds carry')} another licence` : '',
           sounds.packs.length ? `${count(sounds.packs.length, 'pack comes', 'packs come')} from outside the engine` : '',
@@ -134,7 +135,7 @@ export function SoundsPanel({ sounds }: { sounds: Sounds }) {
           <li key={s.sound}>
             <span className="s">{s.sound}</span>
             <span className="l">{s.license === 'unknown' ? 'licence not known' : s.license}{s.files > 1 ? `  ${s.files} files` : ''}</span>
-            {(s.license !== 'CC0 1.0' || s.changed) && <span className="c">{s.changed ? 'Not the file the engine lists under this name. ' : ''}{s.license !== 'CC0 1.0' ? s.credit : ''}</span>}
+            {(!free(s.license) || s.changed) && <span className="c">{s.changed ? 'Not the file the engine lists under this name. ' : ''}{!free(s.license) ? s.credit : ''}</span>}
           </li>
         ))}
       </ul>

@@ -39,5 +39,5 @@ The whole guide is the
 [repository's README](https://github.com/vosjs/music#readme): the commands,
 the sounds and their licences, stems, and holding a render to a sound set.
 
-The code is MIT. Each sound has its own licence, CC0 or CC BY, listed in
+The code is MIT. Each sound has its own licence, CC0, the Unlicense or CC BY, listed in
 `sounds/LICENSES.md` and `sounds/CREDITS.md` in this package.

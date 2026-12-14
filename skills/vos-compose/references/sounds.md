@@ -55,6 +55,9 @@ These are sound names of their own, with no `bank`: `kit_kick`, `kit_snare`, `ki
 
 - Each has 4 velocity layers and 3 takes. Velocity picks the layer, as on the machines.
 - An explicit `n` on a kit sound names the file itself and overrides the velocity layer. Leave `n` out.
+- The hand percussion of section 2 (`conga`, `bongo_hi`, `agogo`, `cowbell`, `claves`, `woodblock`, `triangle`,
+  `cajon`, `guiro`) works the same way: velocity picks the layer, the takes rotate, and an `n` picks the file. On
+  `guiro`, `triangle` and `cajon` an `n` picks the stroke; add `.rr(1)` and its takes rotate too.
 - `kit_tom` is the exception: `n` 0 to 3 is the high tom, 4 to 7 the mid tom, 8 to 11 the floor tom. With no `n` it
   plays the high tom.
 
@@ -72,22 +75,24 @@ Names in brackets are aliases that play the same sound.
 
 | family | name | what it is, range, use |
 |---|---|---|
-| keys | `grand` (`piano`, `gm_piano`) | concert grand, A#1 to C7. One velocity layer: use `veltone` for soft notes |
-| | `grand_pedal` | the same grand with the sustain pedal down. For every pedalled part |
+| keys | `grand` (`piano`, `gm_piano`) | concert grand, A#1 to C7. One velocity layer unless the part sets `.vlayers(1)` (then 3, picked by velocity); else use `veltone` for soft notes |
+| | `grand_pedal` | the same grand with the sustain pedal down. For every pedalled part. `.vlayers(1)` as on `grand` |
 | | `felt_piano`, `felt_piano_up` | quiet worn grand, soft pedal, mechanical noise kept, A1 to C#7. Pedal down, and pedal up (shorter, drier) |
 | | `piano_pedal` | pedal noises: `n` 0 to 2 down, 3 to 6 up |
 | | `organ_drawbar` (`gm_drawbar_organ`) | drawbar organ, C2 to C7. Measured: a strong partial one octave under the written note |
 | | `organ_perc` (`gm_percussive_organ`) | organ with a percussion click, C2 to C7. Comping stabs |
 | | `gm_clavinet` | FM clavinet patch, C3 to C7 |
-| bass | `bass_finger` (`gm_electric_bass_finger`) | fingered electric bass, E1 to C4, sounds at written pitch |
-| | `bass_upright` (`gm_acoustic_bass`, `gm_contrabass`) | upright bass, plucked, F#1 to A3 |
-| guitar | `guitar_clean` (`gm_electric_guitar_clean`) | clean electric, direct, E2 to C6 |
+| | `epiano_fm` | FM electric piano (a TX81Z patch in the DX tine-piano style), C1 to C7, 3 velocity layers, mono. Bright bell attack at high velocity, round at low: the tropical and 80s-pop keys |
+| bass | `bass_finger` (`gm_electric_bass_finger`) | fingered electric bass, E1 to C4, sounds at written pitch. `.vlayers(1)`: 3 layers x 2 takes |
+| | `bass_upright` (`gm_acoustic_bass`, `gm_contrabass`) | upright bass, plucked, F#1 to A3. `.vlayers(1)`: 3 layers x 2 takes |
+| guitar | `guitar_clean` (`gm_electric_guitar_clean`) | clean electric, direct, E2 to C6. `.vlayers(1)`: 3 layers x 2 takes |
 | | `guitar_jazz`, `guitar_jazz_soft` | archtop on the pickup, E2 to C6; the soft one is the thumb layer |
 | | `guitar_hammer` | hammer-ons, no pick attack, E2 to E5. Place one after a picked note |
 | | `guitar_stac` | picked and damped, E2 to E5 |
 | | `guitar_mute` | dead single strings: `n` = 2 x string + take (12 files) |
 | | `guitar_chuck` | muted strums across all strings: `n` = 3 x kind + take (4 kinds) |
 | | `guitar_noise` | body taps `n` 0 to 7, finger-off-string noises 8 to 13 |
+| | `ukulele` | soprano ukulele, re-entrant GCEA, single plucked notes, C4 to D6, 2 takes that rotate. Chords with `strum` (about 0.012 s) and `strumdir`; let notes ring with `clip(1)` |
 | | `guitar_strum_9`, `guitar_strum_m7`, `guitar_strum_m9`, `guitar_strum_maj7` | whole chord down-strums; `note` is the root, A2 to A3. Played short they are muted chops |
 | strings | `strings_ensemble` (`gm_string_ensemble_1`, `gm_string_ensemble_2`) | section, celli low and violins high, G2 to D6, own vibrato. A note lasts about 6.5 s |
 | | `strings_sus` | sections sustained with vibrato, celli to B3 and violins from C4, C2 to D6. Velocity picks soft or loud (the loud layer is the one `strings_ensemble` lacks); held notes loop |
@@ -97,11 +102,16 @@ Names in brackets are aliases that play the same sound.
 | | `strings_trem`, `violins_trem`, `violas_trem`, `celli_trem`, `basses_trem` | bowed tremolo, 2 layers, held notes loop, the same ranges. Tension under a build |
 | | `harp_concert` (`gm_orchestral_harp`) | concert harp, D2 to D6. Very quiet: about 14 dB under the grand at equal `gain` |
 | mallets | `marimba` | F2 to C7, 3 velocity layers. Wide stereo recording, see section 5 |
+| | `steelpan` | tenor steel pan in C, C4 to B5, 3 velocity layers x 2 takes, rings about 2 s. The Unlicense (public domain, in the cc0 set). The calypso and tropical lead: an octave doubling or a roll (fast repeated 32nds at falling velocity) on long notes |
+| | `kalimba` | thumb piano, G#2 to C#7, one layer; rings 1 to 4 s. Each tine retuned to the semitone. The tropical hook sound, best C4 to C6 |
 | | `vibraphone`, `gm_vibraphone` | F3 to E6. Hard mallets with 2 layers, and a soft-mallet set |
 | | `xylophone` | G4 to C8, 2 layers |
 | | `glockenspiel`, `glock_bright` (`gm_glockenspiel`) | G5 to C8. Use for a few accents, an octave down if it pierces |
 | winds | `flute`, `flute_nv`, `flute_stac` | C4 to C7. Sustained with vibrato, sustained without (2 layers), tongued short notes (A4 up) |
 | | `sax_alto` (`gm_alto_sax`) | sustained alto, C#3 to G#5 |
+| | `sax_tenor`, `sax_tenor_stac`, `sax_tenor_vib` | tenor sax, G#2 to E6: sustained without vibrato (2 layers, held notes loop), staccato (2 layers), sustained with vibrato (A#2 to D6, held notes loop) |
+| | `recorder_alto`, `recorder_alto_vib`, `recorder_alto_stac` | alto recorder, F4 to E6: sustained, sustained with vibrato (held notes loop), staccato (F#4 up). Breathy and pure: the pan-flute line of tropical house |
+| | `ocarina`, `ocarina_stac` | ocarina, A4 to B6, held notes loop; staccato on a small ocarina, A5 to C7 |
 | brass | `gm_french_horn`, `gm_muted_trumpet` | sustained horn C2 to F5; harmon-muted trumpet A#3 to A5 |
 | | `horn_stac` | staccato horn, A1 to F5, 3 layers x 2 takes |
 | | `trumpet` | sustained straight trumpet, F3 to C6, 2 layers, held notes loop |
@@ -115,8 +125,12 @@ Names in brackets are aliases that play the same sound.
 | | `cymbal_roll` | `n` 0 to 5 suspended cymbal rolls (2 cymbals, soft to loud, 10 to 14 s), 6 to 12 crescendos of 1.5 to 7.5 s that peak at their end, 13 to 16 bowed cymbal |
 | | `bassdrum_cresc` | concert bass drum rolls swelling into a hit: `n` 0 short, 1 longer |
 | | `taiko_ens`, `gm_taiko_drum` | ensemble hits (`n` 0 to 2 big, 3 to 5 medium, 6 to 7 rim, 8 to 10 big, 11 to 13 medium, 14 and 15 high); a concert bass drum |
-| | `gong`, `tambourine`, `realclaps` | gongs (`n` 0 to 6, then 7 to 14 one gong from pp to fff, 15 a roll); 7 hits, rolls and shakes; 4 group claps |
+| | `gong`, `tambourine`, `realclaps` | gongs (`n` 0 to 6, then 7 to 14 one gong from pp to fff, 15 a roll); tambourine `n` 0 to 6 hits, rolls and shakes, 7 to 16 ten more shakes (close, drier); 4 group claps |
 | | `shaker`, `cabasa` | shaker: even `n` down stroke, odd up. Cabasa: velocity picks 1 of 2 layers |
+| | `conga`, `conga_mute`, `tumba` | conga open tone (3 velocity layers x 4 takes), muted slap (2 x 4), tumba, the low conga (4 x 4). Close and dry |
+| | `bongo_hi`, `bongo_lo` | bongos, high and low drum, 3 layers x 4 takes |
+| | `agogo`, `agogo_lo`, `cowbell`, `claves`, `woodblock` | agogo high bell (3 x 4) and low bell (2 x 4), cowbell (3 x 4), claves (3 x 4), woodblock (3 layers x 3 takes) |
+| | `guiro`, `triangle`, `shaker_small`, `cajon` | guiro `n` 0 to 3 a fast scrape, 4 to 7 a slower one; triangle `n` 0 to 7 open (2 layers x 4), 8 to 15 muted; small shaker `n` 0 to 3 high strokes, 4 to 7 low (even `n` down, odd up), 8 to 11 double strokes, 12 and 13 slaps, 14 and 15 rolls; cajon, 3 strokes x 3 layers x 2 takes (`n` 0 to 5 the high slap, 6 to 11 and 12 to 17 two bass tones) |
 | | `body_perc` | pairs by `n`: hand clap 0, finger clap 2, snap 4, pinky snap 6, chest 8, belly 10, heel 12, stomp 14, cheek 16, head 18 |
 | transitions | `impact` | `n` 0 boom, 1 metal, 2 trailer hit, 3 sub drop; 4 to 11 layered orchestral hits with a hall tail (boom, crash, anvil, gong, punch, slam, low hit, downer); 12 to 29 synthesized booms, hits, a sub drop and explosions (per-file credits in `sounds/LICENSES.md`, all CC0) |
 | | `riser` | `n` 0 to 2 cymbal swells (4 s, 7.5 s, a roll), 3 and 4 noise risers (4 s, 8 s), 5 both layered |
@@ -126,12 +140,14 @@ Names in brackets are aliases that play the same sound.
 | textures | `vinyl`, `vinyl_crackle`, `tape_hiss`, `room_tone` | noise beds. Heard as murk, see section 4 |
 | voices, pads | `vox_aah`, `vox_chop` | one male voice on "ah", D2 to A#3: sustained, and 0.3 s stabs |
 | | `vox_cc0`, `vox_cc0_f`, `vox_cc0_m`, `vox_cc0_breath` | 53 dry vocal one-shots by `n`: female sung ad-libs ("ah", "yeah", "hey", "woo", n 0 to 24), male shouts and tags ("hey", "let's go", "here comes the drop", n 25 to 45), breaths and vocal hits (n 46 to 52); `vox_cc0_f`, `vox_cc0_m` and `vox_cc0_breath` hold each group from n 0. Pitch and length per file: `sounds/LICENSES.md` |
+| | `vox_house` and its banks | 110 dry house vocals by `n` (per-file key, pitch and length in `sounds/LICENSES.md`). Sung phrases and chops in a stated key and tempo: `vox_house_e` (E major, 128 BPM, 20), `vox_house_fsm` (F# minor, 122, 18), `vox_house_abm` (Ab minor, 124, 16), `vox_house_fm` (F minor, 124, 12), `vox_house_em` (E minor, 125, 10), `vox_house_cm` (C minor, 126, 8); `vox_house_es` 14 Spanish tags; `vox_house_perc` 12 vocal percussion hits. Each bank starts at `n` 0. For example, the A4 “yeah” is `vox_house` 35 or `vox_house_fsm` 15. Index 35 in the latter wraps to 17 (“uh-huh”). Check the filename in the render provenance before tuning a vocal. Move a phrase into the piece's key with `formantshift` |
 | | `gm_choir_aahs`, `gm_synth_choir`, `gm_pad_warm` | a synthetic choir, a synth voice, a two-saw pad. Heard as fake, see section 4 |
 | rooms | `ir_karlskirche`, `ir_notredame`, `ir_standrews` | recorded church impulse responses for `roomtype("ir")` with `roomir`: a large baroque church (tail about 6 s), a stereo church (about 3.5 s), a cathedral (about 1.5 s). Not played as notes |
 
 ## 3. Licences: what cannot be in a CC0 release
 
-Every sound above is CC0. Eight names need a credit (Creative Commons Attribution) wherever the audio is heard, so a
+Every sound above is CC0, except `steelpan`, which is under the Unlicense: a public-domain dedication that, like
+CC0, asks for no credit, so the cc0 set holds it and a CC0 release may play it. Eight names need a credit (Creative Commons Attribution) wherever the audio is heard, so a
 piece that plays one of them cannot be released as CC0.
 
 | name | what it is | write this in a CC0 piece |
@@ -170,8 +186,9 @@ render plays whatever the piece names. Every render writes a provenance file bes
 }
 ```
 
-Keep that file with the audio. A release is CC0 when the licences list holds nothing but CC0 (or is empty:
-synthesis alone) and the credits and packs lists are empty.
+Keep that file with the audio. A release is CC0 when the licences list holds nothing but CC0 and the Unlicense
+(or is empty: synthesis alone) and the credits and packs lists are empty. Each played file is listed with its own
+licence, so a steel pan file says "Unlicense".
 
 ## 4. What the blind tests said about sources
 
@@ -211,6 +228,14 @@ glockenspiel 30 dB too quiet to hear was found this way.
 - **Strings.** Tie a voice that keeps its note across a chord change: bowing every bar again made a swell per bar
   that read as pumping. Tune the section about 6 cents flat of the piano. Leave a short filtered hall on them: dry
   section strings sound like samples.
+- **A tropical house palette.** Four-on-the-floor `kit_kick` (or a machine kick) with a clap on 2 and 4; a hand
+  percussion layer that moves in 16ths: `shaker_small` (even `n` on the beat, odd off it), `conga` and `bongo_hi`
+  answering each other with velocity accents, `tambourine` `n` 7 to 16 on the offbeats, a `woodblock` or `claves`
+  figure every bar or two. The hook on `steelpan`, `kalimba`, `marimba` or `recorder_alto` (the pan-flute sound), often doubled an
+  octave up. Chords on `grand` or `epiano_fm` with `.vlayers(1)`, pumped by the kick with a held duck
+  (`duckhold(0.2).duckcurve("log")`, engine-controls section 4). `ukulele` or `guitar_clean` for an offbeat riff. A
+  `vox_house` chop moved into key with `formantshift`, its throws on `delaysync("8d")`. Keep it dry and bright: a
+  short room, the reverb on the hook and the vocal only.
 - **A trailer orchestra.** Build it in layers that each own a register and a rhythm:
   - the engine is a spiccato ostinato: `strings_spic` (or `celli_spic` with `basses_spic` an octave under) in 16ths,
     accents on velocity (the top layer is a harder bow), `clip(1)` so every note keeps its full length;

@@ -28,7 +28,7 @@ from it, show it, and compose from the brief.
 | `genre` | the genre in plain words. Two words joined by a slash are fine |
 | `mood` | two to four mood words |
 | `cues` | named moments in seconds that the video needs marked, such as a scene change or a reveal: `{ "payoff": 31, "cut": 12.5 }`. Start a section on each. Usually empty |
-| `set` | `cc0` when the piece is for a CC0 release, so it may play CC0 sounds alone. Leave it out, or write `cc-by`, when credited sounds are allowed |
+| `set` | `cc0` when the piece is for a CC0 release, so it may play CC0 (and Unlicense) sounds alone. Leave it out, or write `cc-by`, when credited sounds are allowed |
 
 A brief written from a film has more in it. `vos music make <take>` (the vos CLI) reads the film and writes
 `BRIEF.md` and `brief.json` beside where the piece will go. `brief.json` holds the fields above, with `duration`

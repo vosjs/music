@@ -29,7 +29,7 @@ a picture of the piece is drawn from.
           own. No facts or events file is written for an excerpt: they are the piece's, from a whole render.
 --times   plays the bars that many times end to end (a loop to listen to or to measure): the same audio
           again, so what rings past the last bar is cut at each seam.
---set     holds the render to a sound set: cc0 (a render that can be released as CC0) or cc-by (adds the
+--set     holds the render to a sound set: cc0 (CC0 or Unlicense sounds: a render that can be released as CC0) or cc-by (adds the
           sounds that need a credit). A sound outside the set stops it.
 --sounds  the sounds directory. Default: $VOS_MUSIC_SOUNDS.
 --pinned  renders in the Chromium build this version of Playwright pins (install it once with
@@ -135,6 +135,7 @@ renders that differ.`,
       }, null, 2) + '\n')
       console.log(`${dir}: ${st.stems.length} stems by ${by} (${st.stems.map((s) => `${s.name} ${Number.isFinite(s.peakDb) ? (s.peakDb + gainDb).toFixed(1) + ' dBFS' : 'silent'}`).join(', ')}), written at ${gainDb.toFixed(1)} dB; their sum is ${st.residualDb.toFixed(1)} dB from the mix before the limiter; ${st.ms} ms for every render`)
     }
+    for (const warning of r.sampleWarnings ?? []) console.warn('sample index:', warning)
     if (r.missing.length) console.log(`missing sounds (silent): ${r.missing.join(', ')}`)
     if (r.failedUrls.length) console.log(`failed urls: ${r.failedUrls.length}`)
     return r.missing.length || r.failedUrls.length ? 1 : 0

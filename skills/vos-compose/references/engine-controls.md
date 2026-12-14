@@ -266,6 +266,7 @@ played, and held to the sound set.
 |---|---|---|---|
 | `delay` | send level into the delay | 0 to 1 | 0 |
 | `delaytime` (`dt`) | delay time. At 120 BPM a dotted 8th is 0.375 and a 16th is 0.125 | s | 0.25 |
+| `delaysync` | delay time as a note value at the tempo; wins over `delaytime`. `"1/4"` a beat, `"3/16"` or `"8d"` a dotted 8th, `"8t"` a triplet 8th, 16 a 16th. A fraction is read whole only as the whole argument: inside a pattern write `"<8d 8t 16>"` | note value | off |
 | `delayfeedback` (`dfb`) | how much of each repeat feeds the next | 0 to 0.995 | 0.5 |
 | `dline` | delay line number. Each line on an orbit keeps its own time and feedback | any id | 0 |
 | `delaylp` | low-pass inside the loop: each repeat is darker | Hz, try 2000 to 4000 | off |
@@ -284,11 +285,16 @@ played, and held to the sound set.
 | `duckmode` | all: the whole orbit. wet: its reverb and delay returns. dry: its dry signal. low: only the band below `duckfreq` | a word | all |
 | `duckdb` | depth as dB of reduction instead of `duckdepth`, one per target: `"30:3"` | dB, sub 20 to 40, mid bass 2 to 4 | none |
 | `duckfreq` | crossover for `duckmode("low")` (24 dB per octave), fixed per target bus by the first note that ducks it | Hz | 150 |
+| `duckhold` | how long the gain stays at the bottom before it comes back, one per target. A number is a share of a beat: 0.25 holds a 16th. `"30ms"` is milliseconds | beats, try 0.15 to 0.3; or `"Nms"` | 0 |
+| `duckcurve` | the curve the gain comes back along over `duckattack`, one per target. exp: straight in dB (the law without this control). lin: straight in gain, most of the way back early. log: stays low, then snaps back at the end | exp, lin, log | exp |
 
 - Several sources work together: a kick part and a snare part may both duck the same buses. Lists (`"2:3"`) give
   every target its own depth and release (before 2026-12-12 only the first item of a list arrived).
 - A kick that clears another part's tail on every hit, the dry signal staying put:
   `.duck(3).duckmode("wet").duckdepth(0.8).duckattack(0.25)` on the kick part.
+- The house pump: every part but the drums on one bus, ducked about 10 dB by the kick, held for about a quarter beat
+  and back by mid-beat: `.duck(3).duckdb(10).duckonset(0.006).duckhold(0.2).duckattack(0.12).duckcurve("log")` on
+  the kick part. With `duckhold(0)` and `duckcurve("exp")` a piece renders exactly as it did without them.
 - `dry` per note scales that note's dry signal: `.dry(0)` leaves the sends alone.
 - To fade one note's send, ramp it: `.room(ramp(0.6, 0))`. To cut a whole return at a bar, automate the bus `wet`.
 
@@ -329,11 +335,15 @@ $: note("<[d3,f3,a3] [c3,e3,g3]>").s("horn_stac").orbit(4).room(0.4).roomtype("i
 | `secspread` | how far the copies are apart in pitch, either side of the note (centred, so the section stays in tune) | cents, try 4 to 12 | 8 |
 | `sectime` | how late the copies come after the first, which is on time | ms, try 8 to 30 | 15 |
 | `secpan` | how much of the stereo field the copies spread over, around the note's own pan | 0 to 1 | 0.5 |
+| `vlayers` | 1: velocity picks the recorded layer of `grand`, `grand_pedal`, `guitar_clean`, `bass_finger` and `bass_upright` (3 layers each; guitar and basses also rotate 2 takes). Each layer is levelled to the middle one, so the layer changes the tone and `gain` x `velocity` still sets the level. Without it these sounds play their middle layer at every velocity | 0 or 1 | 0 |
 
 - Mono groups are per orbit and sound. For legato the notes must touch: use `.legato(1)` or a little more.
   A mono note that does not touch the one before takes over its voice with a 6 ms crossfade.
 - Layered sounds: every drum machine bank, the kit sounds such as `kit_snare`, and layered instruments such as
   `marimba` and `flute_stac`. The layers split the velocity range evenly. `gain` never picks a layer.
+- With `vlayers(1)` the racks split at their own points: the grand at 0.33 and 0.67, `guitar_clean` at 0.63 and
+  0.97, `bass_finger` at 0.71 and 0.97, `bass_upright` at 0.5 and 0.88. A pumped piano stab reads as played when
+  the accents reach the top layer: `.velocity("0.95 0.55 0.75 0.5").vlayers(1)`.
 - On layered sounds the takes rotate unless the note sets `.rr(0)`, or a kit sound sets `n` (then `n` is the file).
 - `section` on a sampled sound with takes gives each copy the next take, so `horn_stac` with `.section(2)` plays
   both recordings of the note; a sound with one take plays it pitched and timed apart. On a synth each copy is a
@@ -845,6 +855,7 @@ Band-limited at every pitch; every frame at the same rms, so the position change
 | name | what it does | unit and useful range | default |
 |---|---|---|---|
 | `stretch` | plays a sample or `bounce()` this many times longer without changing its pitch (`speed` still varispeeds on top) | 0.25 to 8 | 1 |
+| `formantshift` (`fshift`) | moves a sample's pitch by this many semitones and keeps its formants and its length (pitch-synchronous overlap-add), so a raised vocal does not turn into a chipmunk. `note` and `speed` still varispeed on top. Clean up to about 5 semitones either way; breaths and consonants pass unchanged | semitones, -12 to 12 | 0 |
 
 ```js
 setcpm(150 / 4)

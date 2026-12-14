@@ -10,7 +10,7 @@ import pkg from '../../package.json' with { type: 'json' }
 import { truePeakDb, type Stereo } from '../master/loudness.ts'
 import { finishMaster, type MasterReport } from '../master/master.ts'
 import { evaluate, type PatternEvent } from '../pattern/index.ts'
-import { UNKNOWN, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
+import { isPublicDomain, UNKNOWN, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
 import type { MixInput } from '../voice/engine.ts'
 import { renderEvents, type PlayedFile, type RenderEventsResult } from './render.ts'
 
@@ -82,6 +82,8 @@ export interface RenderPieceResult {
   /** true peak before the end of the master chain, dBTP */
   truePeakIn: number
   missing: string[]
+  /** Distinct out-of-range sample selections, for review without changing playback. */
+  sampleWarnings?: string[]
   failedUrls: string[]
   /** what made this render, to keep beside the audio */
   provenance: Provenance
@@ -108,7 +110,7 @@ export interface Provenance {
   /** the licences of every sound file heard, sorted. Synthesized sources are the engine's own and add none.
    *  'unknown' is a sound from a pack: its terms are its user's to know. */
   licenses: SoundLicense[]
-  /** the credits owed: one line per engine sound that is not CC0 */
+  /** the credits owed: one line per engine sound whose licence asks for one (not CC0, not the Unlicense) */
   credits: { sound: string; license: SoundLicense; credit: string }[]
   /** the packs from outside the engine that were heard */
   packs: string[]
@@ -138,13 +140,13 @@ export function finishPiece(code: string, r: RenderEventsResult, p: { events: Pa
   const m = p.mix?.master ?? {}
   const master = finishMaster(r.audio, r.sampleRate, { lufs: m.lufs, ceiling: m.ceiling, maxgr: m.maxgr, release: m.limitrelease })
   const provenance: Provenance = { ...provenanceOf(code, r, p.seed, p.seconds, p.excerpt), master }
-  return { audio: r.audio, sampleRate: r.sampleRate, events, cps: p.cps, master, truePeakIn, missing: r.missing, failedUrls: r.failedUrls, provenance, evaluateMs: p.evaluateMs, renderMs: r.renderMs }
+  return { audio: r.audio, sampleRate: r.sampleRate, events, cps: p.cps, master, truePeakIn, missing: r.missing, sampleWarnings: r.sampleWarnings, failedUrls: r.failedUrls, provenance, evaluateMs: p.evaluateMs, renderMs: r.renderMs }
 }
 
 /** what a render of the engine was made from: everything in a Provenance but the master */
 export function provenanceOf(code: string, r: RenderEventsResult, seed: number, seconds: number, excerpt?: Excerpt): Omit<Provenance, 'master'> {
   const credits = new Map<string, { sound: string; license: SoundLicense; credit: string }>()
-  for (const f of r.played) if (f.license !== 'CC0 1.0' && f.license !== UNKNOWN) credits.set(f.sound, { sound: f.sound, license: f.license, credit: f.credit })
+  for (const f of r.played) if (!isPublicDomain(f.license) && f.license !== UNKNOWN) credits.set(f.sound, { sound: f.sound, license: f.license, credit: f.credit })
   return {
     engine: { name: pkg.name, version: pkg.version },
     browser: r.browser,

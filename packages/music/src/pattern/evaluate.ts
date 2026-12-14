@@ -41,6 +41,10 @@ export type PackRequest = { from: string } | { map: Record<string, unknown>; bas
 
 type Edit = { start: number; end: number; text: string }
 
+/** controls whose argument may be one fraction, read whole ("3/16" is a dotted eighth, not 3 slowed by 16) */
+const WHOLE_FRACTION = new Set(['delaysync'])
+const ONE_FRACTION = /^\s*\d*\.?\d+\s*\/\s*\d*\.?\d+\s*[tTdD.]?\s*$/
+
 /** Rewrites the source; exported for tests. */
 export function transpile(code: string): string {
   return rewrite(code, false).code
@@ -65,9 +69,16 @@ function rewrite(code: string, tag: boolean): { code: string; statements: PartIn
     return undefined
   }
   // `plain`: inside samples(...), where a string is an address or a file name and never a pattern
+  // `whole`: the argument of a note-value control written as one fraction, `.delaysync("3/16")`: the notation would
+  // read "/" as a slow-down, so the string stays a string
+  const whole = new Set<any>()
   const visit = (node: any, parent: any, key: string, plain = false) => {
     if (!node || typeof node.type !== 'string') return
     if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'samples') plain = true
+    if (node.type === 'CallExpression' && node.arguments.length === 1 && node.arguments[0].type === 'Literal' && typeof node.arguments[0].value === 'string') {
+      const name = node.callee.type === 'Identifier' ? node.callee.name : node.callee.type === 'MemberExpression' && !node.callee.computed ? node.callee.property.name : ''
+      if (WHOLE_FRACTION.has(name) && ONE_FRACTION.test(node.arguments[0].value)) whole.add(node.arguments[0])
+    }
     if (node.type === 'LabeledStatement' && (node.label.name === '$' || node.label.name === '_$') && node.body.type === 'ExpressionStatement') {
       const fn = node.label.name === '$' ? '__part' : '__mute'
       edits.push({ start: node.start, end: node.body.expression.start, text: `${fn}(` })
@@ -82,7 +93,7 @@ function rewrite(code: string, tag: boolean): { code: string; statements: PartIn
     if (node.type === 'Literal' && typeof node.value === 'string' && node.raw?.startsWith('"')) {
       const isKey = parent?.type === 'Property' && key === 'key' && !parent.computed
       const isImport = parent?.type === 'ImportDeclaration' || parent?.type === 'ExportNamedDeclaration'
-      if (!isKey && !isImport && !plain) edits.push({ start: node.start, end: node.end, text: `__mini(${node.raw})` })
+      if (!isKey && !isImport && !plain && !whole.has(node)) edits.push({ start: node.start, end: node.end, text: `__mini(${node.raw})` })
     }
     if (node.type === 'TemplateLiteral' && node.expressions.length === 0 && parent?.type !== 'TaggedTemplateExpression' && !plain) {
       edits.push({ start: node.start, end: node.end, text: `__mini(${JSON.stringify(node.quasis[0].value.cooked)})` })

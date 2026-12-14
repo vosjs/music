@@ -139,7 +139,8 @@ function soundsOf(r: RenderStemsResult, set: string | null): Sounds {
     by.set(f.sound, row)
   }
   const played = [...by.values()].sort((a, b) => (a.sound < b.sound ? -1 : 1))
-  const cc0 = played.every((s) => s.license === 'CC0 1.0' && !s.changed) && !prov.packs.length
+  // CC0 1.0 and the Unlicense dedicate a sound to the public domain: both may be in a CC0 release (the engine's cc0 set)
+  const cc0 = played.every((s) => (s.license === 'CC0 1.0' || s.license === 'Unlicense') && !s.changed) && !prov.packs.length
   return { cc0, set, played, packs: prov.packs, missing: r.piece.missing, synthOnly: !played.length }
 }
 

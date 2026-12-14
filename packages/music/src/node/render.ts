@@ -8,7 +8,7 @@ import type { Browser } from 'playwright'
 import type { Stereo } from '../master/loudness.ts'
 import { soundFile, SOUNDS_VERSION } from '../sounds/files.ts'
 import type { PackRequest } from '../sounds/packs.ts'
-import { filesIn, inSet, PACKS_PATH, pickLayer, SampleMap, SOUNDS_PATH, UNKNOWN, velocityLayer, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
+import { filesIn, inSet, PACKS_PATH, pickLayer, SampleMap, SOUNDS_PATH, UNKNOWN, velocityLayer, velocityLayerAt, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
 import { loadPacks, readPackFile } from './packs.ts'
 import type { BounceInput, CAL, MixInput, PlayEvent } from '../voice/engine.ts'
 import { SYNTHS } from '../voice/engine.ts'
@@ -26,7 +26,7 @@ export const DEFAULT_IR = 'notredame'
 export interface VoiceEvent { t: number; dur: number; value: Record<string, any> }
 export interface RenderEventsOptions {
   seconds: number
-  /** Hold the render to a sound set: `cc0` (only CC0 sounds, so the render can be released as CC0) or
+  /** Hold the render to a sound set: `cc0` (only CC0 or Unlicense sounds, so the render can be released as CC0) or
    *  `cc-by` (adds the sounds that need a credit). A sound outside the set stops the render. Left out, the
    *  render plays whatever the piece names and records what it played: what a sound may be used for is its
    *  user's to know. */
@@ -64,6 +64,8 @@ export interface RenderEventsResult {
   renderMs: number
   /** sounds no file answers to (those events were silent) */
   missing: string[]
+  /** Distinct out-of-range sample selections, for review without changing playback. */
+  sampleWarnings?: string[]
   /** sound files the page could not fetch or decode */
   failedUrls: string[]
   /** every sound file this render played, sorted by path */
@@ -129,6 +131,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
   const refused = new Map<string, { name: string; sound: string; license: SoundLicense }>()
   const urlIndex = new Map<string, number>()
   const missing = new Set<string>()
+  const sampleWarnings = new Set<string>()
   const play: PlayEvent[] = []
   // round robin (`rr`): successive hits of the same sound rotate through its takes (rr 1: in order,
   // rr 2: random, never the same take twice in a row); a sound with one take gets small per-hit
@@ -230,7 +233,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     const pl = lay ? null : map.pitchedLayers(v)
     let pick: { layer: number; take: number } | undefined
     if (pl) {
-      const layer = velocityLayer(v.velocity, pl.layers)
+      const layer = pl.hivel ? velocityLayerAt(v.velocity, pl.hivel) : velocityLayer(v.velocity, pl.layers)
       const rrMode = v.rr !== undefined ? Number(v.rr) : 1
       let take = 0
       if (rrMode > 0 && pl.rr > 1) {
@@ -246,6 +249,11 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     const name = v.bank ? `${v.bank}_${s}` : s
     if (!ref) { missing.add(name); continue }
     if (!inSet(opts.sounds, ref.license)) { (used?.refused ?? refused).set(name, { name, sound: ref.sound, license: ref.license }); continue }
+    // A layer or round robin may deliberately rotate past the end of a bank.
+    if (ref.wrappedIndex && !lay && !(rr > 0) && !muted(i)) {
+      const { requested, index, size } = ref.wrappedIndex
+      sampleWarnings.add(`${name}: n=${requested} wraps to ${index} of ${size} files (${ref.url.split('/').pop()})`)
+    }
     const url = ref.url
     refs.set(url, { sound: ref.sound, license: ref.license, credit: ref.credit })
     if (!urlIndex.has(url)) { urlIndex.set(url, urls.length); urls.push(url) }
@@ -335,7 +343,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
       }
     }
     dbg('read back')
-    return { audio, sampleRate: sr, renderMs: info.renderMs, missing: [...missing], failedUrls: info.failed, played, sounds: { set: opts.sounds ?? null, version: SOUNDS_VERSION }, browser: browser.version() }
+    return { audio, sampleRate: sr, renderMs: info.renderMs, missing: [...missing], sampleWarnings: [...sampleWarnings], failedUrls: info.failed, played, sounds: { set: opts.sounds ?? null, version: SOUNDS_VERSION }, browser: browser.version() }
   } catch (e) {
     throw new Error(`voice render failed: ${(e as Error).message}${errors.length ? `\npage errors:\n${errors.join('\n')}` : ''}`)
   } finally {
