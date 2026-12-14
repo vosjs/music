@@ -76,7 +76,10 @@ const BUS = new Set(['comp', 'ratio', 'compattack', 'comprelease', 'attack', 're
   'ott', 'otttime', 'ottlow', 'ottmid', 'otthigh', 'ottup', 'ottdown', 'ottgain', 'ottxlow', 'ottxhigh', 'clipper', 'clipdb', 'clipceil', 'clipknee',
   'wshape', 'wsdrive', 'wsmix', 'wsbias', 'wsout', 'tattack', 'tsustain', 'phaserstages', 'phaserfb', 'comb', 'combnote', 'combhz', 'combfb',
   'combdetune', 'combdamp', 'flanger', 'flangerrate', 'flangersync', 'flangerdepth', 'flangerdelay', 'flangerfb', 'flangerphase', 'flangerspread',
-  'monobelow', 'widthabove'])
+  'monobelow', 'widthabove',
+  // the funk kit (src/voice/funk.ts)
+  'autowah', 'wah', 'wahq', 'wahlo', 'wahhi', 'wahattack', 'wahrelease', 'wahtype', 'wahsens', 'wahmix', 'rotary', 'rotaryspeed', 'rotaryramp',
+  'vocoder', 'vocbands', 'vocmix', 'vocsib'])
 const MASTER = new Set([...BUS, 'wow', 'wowrate', 'flutter', 'flutterrate', 'lufs', 'ceiling', 'maxgr', 'limitrelease'])
 function busParams(code: string, seconds: number): string[] {
   const a = evaluate(code).automation(seconds)

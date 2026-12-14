@@ -74,6 +74,13 @@ const CONTROLS: Record<string, string[]> = {
   // tropical kit: the pump's shape, a tempo-synced delay, a formant-preserving pitch shift for samples, and the
   // velocity layers of the sampled racks
   duckhold: [], duckcurve: [], delaysync: [], formantshift: ['fshift'], vlayers: [],
+  // funk kit: scoops, falls and doits on a note, the envelope filter and wah pedal, the rotary speaker, the vocoder
+  // and groove templates (src/voice/funk.ts)
+  scoop: [], scooptime: [], fall: [], falltime: [], doit: [], doittime: [],
+  autowah: [], wah: [], wahq: [], wahlo: [], wahhi: [], wahattack: [], wahrelease: [], wahtype: [], wahsens: [], wahmix: [],
+  rotary: [], rotaryspeed: [], rotaryramp: [],
+  vocoder: [], vocbands: [], vocmix: [], vocsib: [],
+  groove: [], groovevel: [], grooveamt: [], groovesteps: [], groovehuman: [],
 }
 
 /** Controls whose "a:b:c" values spread over several names. */
@@ -86,7 +93,7 @@ const COMPOSITE: Record<string, string[]> = {
 /** Controls whose array arguments are a single value (not a sequence). The duck controls are among them: an
  *  "a:b" value names one setting per target and reaches the engine whole, as a list: `duck("2:3")` ducks buses 2
  *  and 3, and `duckdepth("0.8:0.4")` gives each its own depth. */
-const LIST_VALUED = new Set(['partials', 'phases', 'formantseq', 'duckorbit', 'duckdepth', 'duckattack', 'duckonset', 'duckdb', 'duckhold', 'duckcurve', 'wtframes', 'wtwaves'])
+const LIST_VALUED = new Set(['partials', 'phases', 'formantseq', 'duckorbit', 'duckdepth', 'duckattack', 'duckonset', 'duckdb', 'duckhold', 'duckcurve', 'wtframes', 'wtwaves', 'groove', 'groovevel', 'vocoder'])
 
 function controlValue(name: string, v: any): Record<string, any> {
   if (Array.isArray(v) && !LIST_VALUED.has(name)) {
