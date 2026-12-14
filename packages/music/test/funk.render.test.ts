@@ -1,5 +1,6 @@
-// The funk kit's engine tools, rendered: scoops, falls and doits on a note; the envelope filter and wah pedal; the
-// rotary speaker; the vocoder; groove templates. Each probe holds what it measures to its target
+// The funk kit, rendered: scoops, falls and doits on a note; the envelope filter and wah pedal; the rotary speaker;
+// the vocoder; groove templates; the alto sax and the finger bass in full through vlayers; and the new saxophone,
+// brass, organ, vocal, drum, bass, guitar and break sounds held to the cc0 set. Each probe holds what it measures to its target
 // (test/helpers/rows.ts). Each control at its neutral setting renders bit-identically to the piece without it, and a
 // render with it set renders the same twice.
 //
@@ -8,8 +9,9 @@ import { afterAll, describe, test } from 'vitest'
 import type { Stereo } from '../src/master/loudness.ts'
 import { db, mono, rms } from '../src/node/measure.ts'
 import { renderDiff } from '../src/node/index.ts'
+import { evaluate } from '../src/pattern/index.ts'
 import { pitchTrack } from '../src/voice/psola.ts'
-import { BASE_VOICING, closeBrowser, renderCode, SOUNDS } from './helpers/render.ts'
+import { BASE_VOICING, closeBrowser, renderCode, renderEvents, SOUNDS } from './helpers/render.ts'
 import { printRows, row } from './helpers/rows.ts'
 
 const SR = 48000
@@ -229,5 +231,110 @@ describe.skipIf(!SOUNDS)('groove templates', () => {
     const a = await render(HATS + '.groovevel([1, 0.5])', 1)
     const d = lvl(a, 0.125, 0.135) - lvl(a, 0, 0.01)
     row('groove', 'second click re first', `${f1(d, 2)} dB`, '-6.02 (±0.1)', Math.abs(d + 6.02) < 0.1)
+  })
+})
+
+describe.skipIf(!SOUNDS)('vlayers: the alto sax in full, the finger bass\'s whole recording', () => {
+  afterAll(async () => { await closeBrowser(); printRows('funk: vlayers') })
+  const files = async (code: string, secs: number) => {
+    const piece = evaluate(code)
+    const r = await renderEvents(piece.events(secs), { seconds: secs, cps: piece.cps, sounds: 'cc0' })
+    return r.played.map((p) => p.file)
+  }
+
+  test('sax_alto: without vlayers the rack plays as before; with it every semitone, velocity picks piano or forte, the takes rotate', async () => {
+    const off = await files('setcpm(60)\n$: note("d4 d4").s("sax_alto").velocity("0.3 0.9").gain(0.8)', 1)
+    row('vlayers', 'sax_alto d4 twice, none', off.join(', '), 'the rack\'s C#4 file only', off.length === 1 && off[0] === 'racks/sax.alto/Cs4_v1_r1.flac')
+    const on = (await files('setcpm(60)\n$: note("d4 d4 d4 d4").s("sax_alto").velocity("0.3 0.3 0.9 0.9").gain(0.8).vlayers(1)', 1)).sort()
+    const want = ['library/sax_alto/D4_f_rr0.wav', 'library/sax_alto/D4_f_rr1.wav', 'library/sax_alto/D4_p_rr0.wav', 'library/sax_alto/D4_p_rr1.wav']
+    row('vlayers', 'sax_alto d4 x4 at velocity 0.3 0.3 0.9 0.9, vlayers(1)', on.join(', '), want.join(', '), JSON.stringify(on) === JSON.stringify(want))
+  })
+
+  test('sax_alto: the forte layer sounds as loud as the rack note it replaces; the piano layer is levelled to it', async () => {
+    const P = (d: string) => `setcpm(30)\n$: note("c#4").s("sax_alto").gain(0.8).clip(1)${d}`
+    const rack = await render(P(''), 2), f = await render(P('.velocity(0.9).vlayers(1)'), 2), pp = await render(P('.velocity(0.4).vlayers(1)'), 2)
+    const df = lvl(f, 0.1, 1.5) - lvl(rack, 0.1, 1.5) - 20 * Math.log10(0.9), dp = lvl(pp, 0.1, 1.5) - lvl(rack, 0.1, 1.5) - 20 * Math.log10(0.4)
+    row('vlayers', 'sax_alto c#4 forte (vlayers) re the rack note, velocity taken out', `${f1(df)} dB`, 'within 1 dB', Math.abs(df) <= 1)
+    row('vlayers', 'sax_alto c#4 piano layer re the rack note, velocity taken out', `${f1(dp)} dB`, 'within 3 dB', Math.abs(dp) <= 3)
+  })
+
+  test('bass_finger: vlayers(1) as before (3 layers x 2 takes); vlayers(2) the whole recording (4 layers x 4 takes)', async () => {
+    const one = await files('setcpm(60)\n$: note("a1 a1").s("bass_finger").velocity(0.8).gain(0.8).vlayers(1)', 1)
+    row('vlayers', 'bass_finger a1 x2, vlayers(1)', one.join(', '), 'the rack\'s two takes', one.length === 2 && one.every((f) => f.startsWith('racks/bass.finger/A1_v2_r')))
+    const vel = (await files('setcpm(60)\n$: note("a1 a1 a1 a1").s("bass_finger").velocity("0.3 0.6 0.9 1").gain(0.8).vlayers(2)', 1)).sort()
+    row('vlayers', 'bass_finger a1 at velocity 0.3 0.6 0.9 1, vlayers(2)', vel.join(', '), 'layers v1 v2 v3 v4', [1, 2, 3, 4].every((l) => vel.some((f) => f.startsWith(`library/bass_finger/A1_v${l}_rr`))))
+    const takes = new Set(await files('setcpm(60)\n$: note("a1*4").s("bass_finger").velocity(0.8).gain(0.8).vlayers(2)', 1))
+    row('vlayers', 'bass_finger a1 x4 at one velocity, vlayers(2)', [...takes].join(', '), 'four takes', takes.size === 4)
+    const d = same(await render('setcpm(60)\n$: note("a1 c2").s("sax_alto").vlayers(2)', 1), await render('setcpm(60)\n$: note("a1 c2").s("sax_alto").vlayers(1)', 1))
+    row('vlayers', 'sax_alto (no whole-recording set): vlayers(2) vs vlayers(1)', said(d), 'bit-identical', d === -Infinity)
+  })
+})
+
+describe.skipIf(!SOUNDS)('the funk kit sounds', () => {
+  afterAll(async () => { await closeBrowser(); printRows('funk: sounds') })
+  const play = async (code: string, secs: number) => {
+    const piece = evaluate(code)
+    return renderEvents(piece.events(secs), { seconds: secs, cps: piece.cps, sounds: 'cc0' })
+  }
+
+  test('every new sound plays under the cc0 set, each note or hit audible, each credited', async () => {
+    const hits = ['snare_vd', 'snare_vd_rim', 'snare_vd_rimshot', 'snare_vd_flam', 'snare_vd_buzz', 'snare_vd_drag', 'hat_vd', 'hat_vd_half', 'hat_vd_34', 'hat_vd_open',
+      'bass_scrape', 'guitar_scratch', 'break_funk', 'break_funk_cut', 'vox_funk', 'brass_fall_pop']
+    const pitched = ['trumpet_stac', 'trombone_buzz', 'brass_fall_section', 'sax_bari_stac', 'sax_bari_sub', 'sax_bari_growl', 'organ_rock', 'bass_finger_stac', 'bass_stac', 'bass_ghost', 'guitar_mute_strat']
+    const NOTE: Record<string, string> = { trumpet_stac: 'a4', trombone_buzz: 'a2', brass_fall_section: 'a2', sax_bari_stac: 'c3', sax_bari_sub: 'a2', sax_bari_growl: 'a2', organ_rock: 'c4', bass_finger_stac: 'a1', bass_stac: 'a1', bass_ghost: 'a1', guitar_mute_strat: 'c4' }
+    const parts = [...hits.map((s, i) => `$: s("${s}").velocity(0.9).gain(0.8).late(${i})`),
+      ...pitched.map((s, i) => `$: note("${NOTE[s]}").s("${s}").velocity(0.9).clip(1).release(0.1).gain(0.8).late(${hits.length + i})`)]
+    const all = [...hits, ...pitched]
+    const r = await play(`setcpm(60)\n${parts.join('\n')}`, all.length + 1)
+    row('sounds', 'missing under cc0', r.missing.join(', ') || 'none', 'none', r.missing.length === 0)
+    const quiet = all.filter((_, i) => lvl(r.audio, i, i + 0.5) < -45)
+    row('sounds', 'sounds under -45 dB', quiet.join(', ') || 'none', 'none', quiet.length === 0)
+    const notCc0 = r.played.filter((p) => p.license !== 'CC0 1.0').map((p) => p.file)
+    row('sounds', 'played files not CC0', notCc0.join(', ') || 'none', 'none', notCc0.length === 0)
+    const by = (dir: string) => r.played.find((p) => p.file.startsWith(dir))?.credit ?? ''
+    row('sounds', 'credit of a shout', by('library/vox_funk/').slice(0, 50), 'its own file (Producer Space, archive.org)', /Producer Space/.test(by('library/vox_funk/')) && /archive\.org/.test(by('library/vox_funk/')))
+    row('sounds', 'credit of a pop horn fall', by('library/brass_fall_pop/').slice(0, 50), 'its own Freesound page', /freesound\.org\/people\/flakdemier\/sounds\/\d+/.test(by('library/brass_fall_pop/')))
+    row('sounds', 'credit of a muted Strat note', by('library/guitar_mute_strat/').slice(0, 50), 'its own Freesound page', /freesound\.org\/people\/guitarmaster\/sounds\/\d+/.test(by('library/guitar_mute_strat/')))
+  })
+
+  test('velocity reaches the ghost notes: the snare\'s softest layer at a low velocity, its hardest at full; each hat opening its own files', async () => {
+    const r = await play('setcpm(60)\n$: s("snare_vd*4").velocity("0.05 0.05 0.99 0.99").gain(0.8)', 1)
+    const f = r.played.map((p) => p.file).sort()
+    row('sounds', 'snare_vd at velocity 0.05 0.05 0.99 0.99', f.join(', '), 'two takes of the softest layer (n 0-2), two of the hardest (n 24-26)', f.filter((x) => /\/0[0-2]\.wav$/.test(x)).length === 2 && f.filter((x) => /\/2[4-6]\.wav$/.test(x)).length === 2)
+    for (const [s, lo] of [['hat_vd', 0], ['hat_vd_half', 12], ['hat_vd_34', 24], ['hat_vd_open', 36]] as const) {
+      const h = (await play(`setcpm(60)\n$: s("${s}*2").velocity("0.1 0.95").gain(0.8)`, 1)).played.map((p) => Number(p.file.match(/(\d+)\.wav$/)![1]))
+      row('sounds', `${s} at velocity 0.1 0.95`, h.join(', '), `n ${lo}-${lo + 2} and ${lo + 9}-${lo + 11}`, h.length === 2 && h.some((n) => n >= lo && n <= lo + 2) && h.some((n) => n >= lo + 9 && n <= lo + 11))
+    }
+    // the ghost note keeps the soft hit's sound at the level gain x velocity asks (the layer is levelled to the top)
+    const a = await render('setcpm(60)\n$: s("snare_vd ~ snare_vd ~").velocity("0.99 ~ 0.2 ~").gain(0.8)', 1)
+    const d = top(a, 0.5, 0.75) - top(a, 0, 0.25)
+    row('sounds', 'snare_vd ghost (velocity 0.2) re full hit', `${f1(d)} dB`, '-14 (±3): 20 log10(0.2 / 0.99)', Math.abs(d + 13.9) < 3)
+  })
+
+  test('the pitched sounds play in tune', async () => {
+    const cases: [string, string, number][] = [['trumpet_stac', 'a4', 69], ['trumpet_stac', 'c6', 84], ['sax_bari_stac', 'c3', 48], ['sax_bari_sub', 'a2', 45],
+      ['organ_rock', 'a3', 57], ['bass_finger_stac', 'a2', 45], ['bass_stac', 'a2', 45], ['guitar_mute_strat', 'c4', 60], ['brass_fall_section', 'a3', 57]]
+    for (const [s, n, midi] of cases) {
+      const a = await render(`setcpm(60)\n$: note("${n}").s("${s}").gain(0.8).clip(1)`, 1.5)
+      // (the section fall scoops into its note: read it once it has arrived; the organ's 16' drawbar sounds an octave
+      // under the note, as on organ_drawbar, and may be what the pitch track hears)
+      const hz = f0(a, s === 'brass_fall_section' ? 0.05 : 0.02, s === 'brass_fall_section' ? 0.12 : 0.25), got = 69 + 12 * Math.log2(hz / 440)
+      const off = s === 'organ_rock' && Math.abs(got + 12 - midi) < Math.abs(got - midi) ? got + 12 - midi : got - midi
+      row('sounds', `${s} ${n}: pitch`, `${f1(hz)} Hz (${f1(off * 100, 0)} cents${off !== got - midi ? ', the 16\' octave' : ''})`, 'within 35 cents', Math.abs(off) * 100 < 35)
+    }
+  })
+
+  test('the break slices line up with the break: break_funk_cut n 0-31 in order is break_funk n 0 at 100 BPM', async () => {
+    // (the break is two bars: one onset every two cycles; the slices start 4 ms before their 16ths, so they play that early)
+    const whole = await render('setcpm(25)\n$: s("break_funk").n(0).gain(0.8).slow(2)', 4.8)
+    const cut = await render('setcpm(25)\n$: s("break_funk_cut*16").n("<[0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15] [16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31]>").gain(0.8).early(0.004 * 25 / 60)', 4.8)
+    const lw = lvl(whole, 0.05, 4.7), lc = lvl(cut, 0.05, 4.7)
+    const env = (a: Stereo) => Array.from({ length: 150 }, (_, i) => Math.max(-60, lvl(a, 0.05 + i * 0.03, 0.08 + i * 0.03)))
+    const ew = env(whole), ec = env(cut)
+    const mx = ew.reduce((p, q) => p + q, 0) / ew.length, my = ec.reduce((p, q) => p + q, 0) / ec.length
+    let n = 0, dx = 0, dy = 0
+    ew.forEach((_, i) => { n += (ew[i] - mx) * (ec[i] - my); dx += (ew[i] - mx) ** 2; dy += (ec[i] - my) ** 2 })
+    const r = n / Math.sqrt(dx * dy)
+    row('sounds', 'break re-sequenced from its slices: level / 30 ms envelope correlation', `${f1(lc - lw)} dB / ${f1(r, 2)}`, 'within 0.5 dB / over 0.9 (each slice fades in 1 ms and out 2 ms)', Math.abs(lc - lw) < 0.5 && r > 0.9)
   })
 })

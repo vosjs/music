@@ -88,11 +88,16 @@ const STUDIO_PITCHED: Record<string, string> = {
 }
 /** the racks whose velocity layers `vlayers(1)` opens (name in STUDIO_PITCHED): velocity picks the layer at the
  *  rack's own split points, takes rotate inside it, and the layer is levelled to the middle one on its note (the one
- *  these names play without vlayers), so the layer changes the timbre and gain x velocity still sets the level */
-export const RACK_LAYER_NAMES = ['grand', 'grand_pedal', 'guitar_clean', 'bass_finger', 'bass_upright'] as const
+ *  these names play without vlayers), so the layer changes the timbre and gain x velocity still sets the level.
+ *  A rack may hold a fuller set for vlayers than it plays by default (racks.json `vlayers` / `vnoteDb`: sax_alto's
+ *  every semitone in two layers), and a whole recording for `vlayers(2)` (`vlayers2` / `vnoteDb2`: bass_finger's
+ *  four layers x four takes); vlayers(2) on a rack without one plays its vlayers(1) set */
+export const RACK_LAYER_NAMES = ['grand', 'grand_pedal', 'guitar_clean', 'bass_finger', 'bass_upright', 'sax_alto'] as const
 /** a rack's velocity layers as a pitched layered sound: files[layer][take] = {note: file}; `hivel` the top velocity
  *  of each layer; noteDb[note][layer] the loudest-100 ms level (dB) of the layer's first take on that note */
 export interface RackLayers { layers: number; rr: number; refLayer: number; layerDb: number[]; noteDb?: Record<string, number[]>; hivel: number[]; files: Record<string, string>[][] }
+/** the key of a rack's vlayers(2) set in the racks table */
+const FULL_SET = '@2'
 const KIT_LANES: Record<string, string> = { kick: 'bd', snare: 'sd', clap: 'cp', hat: 'hh', ohat: 'oh', perc: 'rim', shaker: 'sh', tom: 'lt', crash: 'cr' }
 
 const originOf = (i: any): Origin => {
@@ -113,13 +118,16 @@ function libraryBanks(): { banks: Record<string, Bank>; origins: Record<string, 
     if (i.layers) banks[name] = { ...i.layers[Math.floor(i.layers.length / 2)].rr[0] }
     else if (i.samples) banks[name] = { ...i.samples }
     if (banks[name]) origins[name] = originOf(i)
-    if (i.layers && i.layers.length > 1 && (RACK_LAYER_NAMES as readonly string[]).includes(name)) {
-      const L = i.layers as { hivel: number; rr: Record<string, string>[] }[]
-      const rr = Math.min(...L.map((l) => l.rr.length))
-      const noteDb = i.noteDb as Record<string, number[]> | undefined
-      const notes = noteDb ? Object.keys(noteDb) : []
-      const layerDb = L.map((_, li) => (notes.length ? notes.reduce((a, k) => a + noteDb![k][li], 0) / notes.length : 0))
-      rackLayers[name] = { layers: L.length, rr, refLayer: Math.floor(L.length / 2), layerDb, noteDb, hivel: L.map((l) => l.hivel), files: L.map((l) => l.rr.slice(0, rr)) }
+    if ((RACK_LAYER_NAMES as readonly string[]).includes(name)) {
+      const set = (L: { hivel: number; rr: Record<string, string>[] }[], noteDb: Record<string, number[]> | undefined): RackLayers => {
+        const rr = Math.min(...L.map((l) => l.rr.length))
+        const notes = noteDb ? Object.keys(noteDb) : []
+        const layerDb = L.map((_, li) => (notes.length ? notes.reduce((a, k) => a + noteDb![k][li], 0) / notes.length : 0))
+        return { layers: L.length, rr, refLayer: Math.floor(L.length / 2), layerDb, noteDb, hivel: L.map((l) => l.hivel), files: L.map((l) => l.rr.slice(0, rr)) }
+      }
+      if (i.vlayers) rackLayers[name] = set(i.vlayers, i.vnoteDb)
+      else if (i.layers && i.layers.length > 1) rackLayers[name] = set(i.layers, i.noteDb)
+      if (i.vlayers2) rackLayers[`${name}${FULL_SET}`] = set(i.vlayers2, i.vnoteDb2)
     }
   }
   for (const i of insts) {
@@ -407,8 +415,14 @@ export class SampleMap {
     const key = this.keyFor(String(v.s), v.bank)
     const L = key ? this.subs[key]?.layered : undefined
     if (L) return { key: key!, layers: L.layers, rr: L.rr, refLayer: L.refLayer, layerDb: L.layerDb }
-    const R = key && rackLayersOn(v) ? this.racks[key] : undefined
+    const R = key ? this.rackFor(key, v) : undefined
     return R ? { key: key!, layers: R.layers, rr: R.rr, refLayer: R.refLayer, layerDb: R.layerDb, hivel: R.hivel } : null
+  }
+
+  /** the rack layers vlayers opens for this event: vlayers(2) the whole recording where the rack has one */
+  private rackFor(key: string, v: Record<string, any>): RackLayers | undefined {
+    if (!rackLayersOn(v)) return undefined
+    return (Number(v.vlayers) >= 2 ? this.racks[`${key}${FULL_SET}`] : undefined) ?? this.racks[key]
   }
 
   /** resolve one event's sample; null = unknown / no source in this set. `pick`: the velocity layer and take of
@@ -438,12 +452,13 @@ export class SampleMap {
       const d = Math.abs(noteToMidi(k) - midi)
       if (d < bd) { bd = d; best = k }
     }
-    const lay = pick && (sub?.layered ?? (!v.bank && rackLayersOn(v) ? this.racks[key] : undefined))
+    const lay = pick && (sub?.layered ?? (!v.bank ? this.rackFor(key, v) : undefined))
     if (lay) {
       const layer = Math.min(lay.layers - 1, pick.layer)
       const map = lay.files[layer][pick.take % lay.rr]
-      // (a rack layer may hold other notes than the middle one: the closest of its own)
-      if (!map[best]) {
+      // (a rack layer may hold other notes than the middle one, and a rack's vlayers set more notes than it plays by
+      // default: the closest of its own)
+      if (!map[best] || Object.keys(map).length !== Object.keys(bank).length) {
         let bd2 = Infinity
         for (const k of Object.keys(map)) { const d = Math.abs(noteToMidi(k) - midi); if (d < bd2) { bd2 = d; best = k } }
       }
