@@ -60,6 +60,14 @@ These are sound names of their own, with no `bank`: `kit_kick`, `kit_snare`, `ki
   `guiro`, `triangle` and `cajon` an `n` picks the stroke; add `.rr(1)` and its takes rotate too.
 - `kit_tom` is the exception: `n` 0 to 3 is the high tom, 4 to 7 the mid tom, 8 to 11 the floor tom. With no `n` it
   plays the high tom.
+- **A second snare and hi-hat for ghost notes.** `snare_vd` is a snare with 9 velocity layers x 3 takes: the
+  softest is a ghost note about 34 dB under the hardest, so a ghost written at `velocity(0.15)` sounds like a ghost
+  note and not like a quiet backbeat. Its strokes: `snare_vd_rim` (cross-stick), `snare_vd_rimshot`,
+  `snare_vd_flam` (the grace stroke is in the file, the main stroke 20 to 40 ms in), `snare_vd_buzz` (a pressed
+  stroke), `snare_vd_drag` (two grace strokes, the main stroke 62 ms in: start it with `.early()` by that much). The
+  hi-hat opens in four steps, each its own sound with 4 layers x 3 takes: `hat_vd` (closed), `hat_vd_half`,
+  `hat_vd_34` (three-quarter open) and `hat_vd_open`. Give them one `cut` group so an open hat is choked by the next
+  closed one.
 
 ```js
 setcpm(92 / 4)
@@ -81,9 +89,12 @@ Names in brackets are aliases that play the same sound.
 | | `piano_pedal` | pedal noises: `n` 0 to 2 down, 3 to 6 up |
 | | `organ_drawbar` (`gm_drawbar_organ`) | drawbar organ, C2 to C7. Measured: a strong partial one octave under the written note |
 | | `organ_perc` (`gm_percussive_organ`) | organ with a percussion click, C2 to C7. Comping stabs |
+| | `organ_rock` | drawbar organ with its rotary speaker running fast, recorded in (about 6 Hz, left and right), C2 to C7, held notes loop. For a rotary that changes speed use `organ_drawbar` with `rotary` (engine-controls section 14) |
 | | `gm_clavinet` | FM clavinet patch, C3 to C7 |
 | | `epiano_fm` | FM electric piano (a TX81Z patch in the DX tine-piano style), C1 to C7, 3 velocity layers, mono. Bright bell attack at high velocity, round at low: the tropical and 80s-pop keys |
-| bass | `bass_finger` (`gm_electric_bass_finger`) | fingered electric bass, E1 to C4, sounds at written pitch. `.vlayers(1)`: 3 layers x 2 takes |
+| bass | `bass_finger` (`gm_electric_bass_finger`) | fingered electric bass, E1 to C4, sounds at written pitch. `.vlayers(1)`: 3 layers x 2 takes; `.vlayers(2)`: the whole recording, 4 layers x 4 takes |
+| | `bass_finger_stac`, `bass_stac`, `bass_ghost` | the same bass's staccato notes (E1 to C4, 3 takes); a second, darker bass's staccato notes (E1 to G3, 3 takes) and its ghost notes (dead, fret-hand muted; 2 layers x 3 takes, at their recorded level under `bass_stac`). The funk bass line: sustained or staccato notes with ghosts between them |
+| | `bass_scrape` | 4 pick scrapes along the wound strings by `n`. A fill into a section |
 | | `bass_upright` (`gm_acoustic_bass`, `gm_contrabass`) | upright bass, plucked, F#1 to A3. `.vlayers(1)`: 3 layers x 2 takes |
 | guitar | `guitar_clean` (`gm_electric_guitar_clean`) | clean electric, direct, E2 to C6. `.vlayers(1)`: 3 layers x 2 takes |
 | | `guitar_jazz`, `guitar_jazz_soft` | archtop on the pickup, E2 to C6; the soft one is the thumb layer |
@@ -91,6 +102,8 @@ Names in brackets are aliases that play the same sound.
 | | `guitar_stac` | picked and damped, E2 to E5 |
 | | `guitar_mute` | dead single strings: `n` = 2 x string + take (12 files) |
 | | `guitar_chuck` | muted strums across all strings: `n` = 3 x kind + take (4 kinds) |
+| | `guitar_scratch` | muted 16th-note scratch strokes on a ninth-chord grip: even `n` down strokes, odd `n` up, 4 takes each, so `n("0 1 2 3 4 5 6 7")` alternates through them. The funk rhythm guitar, unpitched |
+| | `guitar_mute_strat` | fret-hand-muted single notes on a clean single-coil guitar, G3 to A4, one take per semitone. The muted single-note riff |
 | | `guitar_noise` | body taps `n` 0 to 7, finger-off-string noises 8 to 13 |
 | | `ukulele` | soprano ukulele, re-entrant GCEA, single plucked notes, C4 to D6, 2 takes that rotate. Chords with `strum` (about 0.012 s) and `strumdir`; let notes ring with `clip(1)` |
 | | `guitar_strum_9`, `guitar_strum_m7`, `guitar_strum_m9`, `guitar_strum_maj7` | whole chord down-strums; `note` is the root, A2 to A3. Played short they are muted chops |
@@ -108,16 +121,18 @@ Names in brackets are aliases that play the same sound.
 | | `xylophone` | G4 to C8, 2 layers |
 | | `glockenspiel`, `glock_bright` (`gm_glockenspiel`) | G5 to C8. Use for a few accents, an octave down if it pierces |
 | winds | `flute`, `flute_nv`, `flute_stac` | C4 to C7. Sustained with vibrato, sustained without (2 layers), tongued short notes (A4 up) |
-| | `sax_alto` (`gm_alto_sax`) | sustained alto, C#3 to G#5 |
+| | `sax_alto` (`gm_alto_sax`) | sustained alto, C#3 to G#5. Without `vlayers` it plays the same 12 recordings as before; `.vlayers(1)` plays the whole recording: every semitone, piano and forte layers x 2 takes |
+| | `sax_bari_stac`, `sax_bari_sub`, `sax_bari_growl` | baritone sax: staccato C#2 to G#4 (2 layers x 2 takes); subtone (breathy, soft, sustained) D#2 to E3; growled notes G#2 to B3 (the growl's pitch wavers by nature). The bottom of a horn section, and the honk under a riff |
 | | `sax_tenor`, `sax_tenor_stac`, `sax_tenor_vib` | tenor sax, G#2 to E6: sustained without vibrato (2 layers, held notes loop), staccato (2 layers), sustained with vibrato (A#2 to D6, held notes loop) |
 | | `recorder_alto`, `recorder_alto_vib`, `recorder_alto_stac` | alto recorder, F4 to E6: sustained, sustained with vibrato (held notes loop), staccato (F#4 up). Breathy and pure: the pan-flute line of tropical house |
 | | `ocarina`, `ocarina_stac` | ocarina, A4 to B6, held notes loop; staccato on a small ocarina, A5 to C7 |
 | brass | `gm_french_horn`, `gm_muted_trumpet` | sustained horn C2 to F5; harmon-muted trumpet A#3 to A5 |
 | | `horn_stac` | staccato horn, A1 to F5, 3 layers x 2 takes |
-| | `trumpet` | sustained straight trumpet, F3 to C6, 2 layers, held notes loop |
-| | `trombone`, `trombone_short` | tenor trombone sustained, A#1 to F4, 3 layers, held notes loop; short notes F2 to F4, 3 layers x 4 takes |
+| | `trumpet`, `trumpet_stac` | sustained straight trumpet, F3 to C6, 2 layers, held notes loop; staccato F3 to C6, 3 layers x 2 takes |
+| | `trombone`, `trombone_short`, `trombone_buzz` | tenor trombone sustained, A#1 to F4, 3 layers, held notes loop; short notes F2 to F4, 3 layers x 4 takes; buzzed (growled) notes F2 to C4, 2 layers |
 | | `tuba`, `tuba_stac` | tuba sustained, F1 to D4, 3 layers, held notes loop; staccato A#1 to D4, 2 layers x 4 takes |
 | | `brass_fall` | a trombone note dropping away, G2 to B3, 2 takes. The end of a phrase |
+| | `brass_fall_section`, `brass_fall_pop` | a section fall: trombone with a trumpet an octave up falling together, G2 to B3; three recorded pop horn section falls by `n` (0 a unison on A, 1 an E major chord, 2 an F# minor 7 chord). Any held note can fall with `fall` (engine-controls section 14) |
 | | `brass_stab` | staccato trombone and trumpet stacked, roots A#2 to F4 |
 | | `braam` | one low brass hit on C2, 5.7 s, pitched with `note` |
 | percussion | `timpani` | 24 hits by `n`: 4 drums x 3 velocities x 2 takes |
@@ -136,11 +151,13 @@ Names in brackets are aliases that play the same sound.
 | | `riser` | `n` 0 to 2 cymbal swells (4 s, 7.5 s, a roll), 3 and 4 noise risers (4 s, 8 s), 5 both layered |
 | | `reverse_cymbal`, `whoosh` | 4 reversed cymbals of 2.5 to 5 s, each ending on its attack; 5 whooshes |
 | breaks, bits | `amencutup`, `breaks165` | a 4-bar break at 136 BPM in 32 slices; a 1-bar break at 165 BPM |
+| | `break_funk`, `break_funk_cut` | four 2-bar funk breaks on a real kit at 100 BPM (4.8 s), by `n`: 0 straight 16ths with ghost notes, 1 swung 16ths, 2 a snare fill with a flam into the downbeat, 3 laid back with a cross-stick. `break_funk_cut` holds the 16th slices of 0 (`n` 0 to 31) and 1 (32 to 63), each from 4 ms before its 16th. Change the tempo with `stretch` or `speed` |
 | | `click`, `bleep`, `glitch`, `glitch2`, `noise2`, `speakspell` | short electronic one-shots by `n` |
 | textures | `vinyl`, `vinyl_crackle`, `tape_hiss`, `room_tone` | noise beds. Heard as murk, see section 4 |
 | voices, pads | `vox_aah`, `vox_chop` | one male voice on "ah", D2 to A#3: sustained, and 0.3 s stabs |
 | | `vox_cc0`, `vox_cc0_f`, `vox_cc0_m`, `vox_cc0_breath` | 53 dry vocal one-shots by `n`: female sung ad-libs ("ah", "yeah", "hey", "woo", n 0 to 24), male shouts and tags ("hey", "let's go", "here comes the drop", n 25 to 45), breaths and vocal hits (n 46 to 52); `vox_cc0_f`, `vox_cc0_m` and `vox_cc0_breath` hold each group from n 0. Pitch and length per file: `sounds/LICENSES.md` |
 | | `vox_house` and its banks | 110 dry house vocals by `n` (per-file key, pitch and length in `sounds/LICENSES.md`). Sung phrases and chops in a stated key and tempo: `vox_house_e` (E major, 128 BPM, 20), `vox_house_fsm` (F# minor, 122, 18), `vox_house_abm` (Ab minor, 124, 16), `vox_house_fm` (F minor, 124, 12), `vox_house_em` (E minor, 125, 10), `vox_house_cm` (C minor, 126, 8); `vox_house_es` 14 Spanish tags; `vox_house_perc` 12 vocal percussion hits. Each bank starts at `n` 0. For example, the A4 “yeah” is `vox_house` 35 or `vox_house_fsm` 15. Index 35 in the latter wraps to 17 (“uh-huh”). Check the filename in the render provenance before tuning a vocal. Move a phrase into the piece's key with `formantshift` |
+| | `vox_funk` | 43 dry shouts and grunts by `n`: "ho", "oww", "hit it", "check it", "uh", "come on", "alright", "hey", "huh" and more (each file in `sounds/LICENSES.md`, "Funk shouts"). One at the top of a section or on a break, not every bar |
 | | `gm_choir_aahs`, `gm_synth_choir`, `gm_pad_warm` | a synthetic choir, a synth voice, a two-saw pad. Heard as fake, see section 4 |
 | rooms | `ir_karlskirche`, `ir_notredame`, `ir_standrews` | recorded church impulse responses for `roomtype("ir")` with `roomir`: a large baroque church (tail about 6 s), a stereo church (about 3.5 s), a cathedral (about 1.5 s). Not played as notes |
 
@@ -236,6 +253,16 @@ glockenspiel 30 dB too quiet to hear was found this way.
   (`duckhold(0.2).duckcurve("log")`, engine-controls section 4). `ukulele` or `guitar_clean` for an offbeat riff. A
   `vox_house` chop moved into key with `formantshift`, its throws on `delaysync("8d")`. Keep it dry and bright: a
   short room, the reverb on the hook and the vocal only.
+- **An electro-funk palette.** A swung 16th groove (`groove("mpc16:58")` on the drum, bass and guitar parts,
+  engine-controls section 14) on a real kit: `kit_kick`, the `snare_vd` backbeat with ghost notes at velocity 0.1
+  to 0.25 around it and a `snare_vd_flam` or a `break_funk_cut` fill at the turnaround, `hat_vd` 16ths opening to
+  `hat_vd_half` or `hat_vd_open` on an upbeat, all in one `cut` group. A finger bass (`bass_finger` with
+  `.vlayers(2)`, `bass_stac`) with `bass_ghost` notes between the accents. A `guitar_scratch` 16th part with an
+  `autowah` on it, or `guitar_mute_strat` single notes. Horn stabs on `trumpet_stac` and `sax_bari_stac` that end a
+  phrase with `brass_fall_section` or a `fall`; a `sax_alto` hook with `.vlayers(1)`, a `scoop` into its long
+  notes and a `fall` off the last. `organ_drawbar` comping through `rotary`, the speed switched at a section.
+  Synth chords played through `vocoder` with a voice part as the modulator. One `vox_funk` shout at the top of a
+  section. Keep it dry and in the pocket: the swing and the ghost notes make the groove, not the reverb.
 - **A trailer orchestra.** Build it in layers that each own a register and a rhythm:
   - the engine is a spiccato ostinato: `strings_spic` (or `celli_spic` with `basses_spic` an octave under) in 16ths,
     accents on velocity (the top layer is a harder bow), `clip(1)` so every note keeps its full length;
