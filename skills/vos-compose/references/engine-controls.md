@@ -161,6 +161,8 @@ mix(2, { lpf: "<8000 8000 2000 400>", gain: saw.range(0.5, 1).slow(16), wet: "<1
 mix(3, { sat: 0.5, sattype: "tube", satsub: 120, stutter: [[3.5, 0.125, 4, 0.5, 12]], tapestop: [7, 1, 2] })
 ```
 
+On individual voices, `.hpf(130).hpslope(24).lpf(3200).lpslope(12)` sets independent biquad slopes in dB/octave. Omitted slopes follow `ftype`. Band-pass and registered filter models retain their own topology.
+
 ## 3. Master
 
 `master({...})` runs the same chain, with the same keys, on the sum of all buses. Repeated calls merge. It adds:

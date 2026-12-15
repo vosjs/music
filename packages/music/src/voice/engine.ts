@@ -197,7 +197,10 @@ const oscModel = (v: Record<string, any>, s: string) => OSC_MODELS.find((m) => m
 export function buildFilterStage(ctx: BaseAudioContext, spec: FilterStageSpec): FilterStage {
   const model = FILTER_MODELS.get(spec.ftype)
   if (model) return model.build(ctx, spec)
-  const n = spec.type !== 'bandpass' && (spec.ftype === '24db' || spec.ftype === '2') ? 2 : 1
+  // Independent biquad slopes override the shared ftype for just that edge.
+  const slope = spec.type === 'highpass' ? spec.v.hpslope : spec.v.lpslope
+  const steep = slope == null ? spec.ftype === '24db' || spec.ftype === '2' : Number(slope) >= 24
+  const n = spec.type !== 'bandpass' && steep ? 2 : 1
   const fs: BiquadFilterNode[] = []
   for (let i = 0; i < n; i++) {
     const f = ctx.createBiquadFilter()
