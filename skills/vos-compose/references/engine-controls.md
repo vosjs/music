@@ -1,4 +1,4 @@
-# Engine controls: buses, automation, sends, performance, voice, filters, helpers, dubstep tools
+# Engine controls: buses, automation, sends, performance, voice, filters, helpers, dubstep tools, funk tools
 
 Look a name up here for its meaning, unit, range and default. Every name was read in the engine's code.
 Each section ends with a piece that evaluates by itself. Units unless a row says otherwise: s, Hz, dB, 0 to 1.
@@ -47,9 +47,9 @@ $: note("a4 ~ e4 ~").s("sine").gain(ramp(0, 0.5, 's')).bend(ramp(-2, 0, 'exp', 0
 `.orbit(n)` sends a part to bus n (default 1). `mix(orbit, {...})` sets that bus; `bus` is the same function.
 Repeated calls for one bus merge. A bus processes the sum of its parts plus their reverb and delay returns.
 
-Chain order: EQ (low shelf, peak, peak 2, high shelf, notch), high-pass, low-pass, band-pass, saturation, waveshaper,
-OTT, transient shaper, compressor, tremolo, auto-pan, phaser, comb, flanger, chorus, width and mono bass, monobelow /
-widthabove, tape stop and stutter, clipper, `gain`.
+Chain order: vocoder, EQ (low shelf, peak, peak 2, high shelf, notch), high-pass, low-pass, band-pass, wah,
+saturation, waveshaper, OTT, transient shaper, compressor, tremolo, auto-pan, phaser, comb, flanger, chorus, width and
+mono bass, monobelow / widthabove, rotary speaker, tape stop and stutter, clipper, `gain`.
 `wet` and `dry` scale the two paths before the chain. Ducking acts on the bus output, after `gain`.
 
 ### Compressor
@@ -112,6 +112,7 @@ the filters. The slopes are bus keys only.
 | `tattack`, `tsustain` | transient shaper, after OTT, before the compressor (section 12) | dB | 0 |
 | `wshape` and its partners | waveshaper menu (fold, diode, asym, ...), after `sat` (section 12) | see section 12 | off |
 | `comb`, `flanger`, `phaserstages`, `phaserfb` and partners | comb filter, flanger, multi-stage phaser, after the phaser stage (section 12) | see section 12 | off |
+| `autowah`, `wah`, `rotary`, `rotaryspeed`, `vocoder` and their partners | envelope filter / wah pedal, rotary speaker, vocoder (another bus the modulator) on the whole bus (section 14) | see section 14 | off |
 
 Edit lists are written in cycles: `mix(n, { tapestop: [at, len, curve] })` and
 `mix(n, { stutter: [at, len, count, gate, pitch, decay] })`. Each may also be an object with those keys, or a
@@ -335,14 +336,15 @@ $: note("<[d3,f3,a3] [c3,e3,g3]>").s("horn_stac").orbit(4).room(0.4).roomtype("i
 | `secspread` | how far the copies are apart in pitch, either side of the note (centred, so the section stays in tune) | cents, try 4 to 12 | 8 |
 | `sectime` | how late the copies come after the first, which is on time | ms, try 8 to 30 | 15 |
 | `secpan` | how much of the stereo field the copies spread over, around the note's own pan | 0 to 1 | 0.5 |
-| `vlayers` | 1: velocity picks the recorded layer of `grand`, `grand_pedal`, `guitar_clean`, `bass_finger` and `bass_upright` (3 layers each; guitar and basses also rotate 2 takes). Each layer is levelled to the middle one, so the layer changes the tone and `gain` x `velocity` still sets the level. Without it these sounds play their middle layer at every velocity | 0 or 1 | 0 |
+| `vlayers` | 1: velocity picks the recorded layer of `grand`, `grand_pedal`, `guitar_clean`, `bass_finger` and `bass_upright` (3 layers each; guitar and basses also rotate 2 takes), and `sax_alto` plays its whole recording (every semitone, piano and forte x 2 takes). 2: `bass_finger` plays its whole recording (4 layers x 4 takes); other sounds play as at 1. Each layer is levelled to a reference layer, so the layer changes the tone and `gain` x `velocity` still sets the level. Without it these sounds play one layer at every velocity, as before | 0, 1 or 2 | 0 |
 
 - Mono groups are per orbit and sound. For legato the notes must touch: use `.legato(1)` or a little more.
   A mono note that does not touch the one before takes over its voice with a 6 ms crossfade.
 - Layered sounds: every drum machine bank, the kit sounds such as `kit_snare`, and layered instruments such as
   `marimba` and `flute_stac`. The layers split the velocity range evenly. `gain` never picks a layer.
 - With `vlayers(1)` the racks split at their own points: the grand at 0.33 and 0.67, `guitar_clean` at 0.63 and
-  0.97, `bass_finger` at 0.71 and 0.97, `bass_upright` at 0.5 and 0.88. A pumped piano stab reads as played when
+  0.97, `bass_finger` at 0.71 and 0.97, `bass_upright` at 0.5 and 0.88, `sax_alto` at 0.5. With `vlayers(2)`
+  `bass_finger` splits at 0.47, 0.75 and 0.95. A pumped piano stab reads as played when
   the accents reach the top layer: `.velocity("0.95 0.55 0.75 0.5").vlayers(1)`.
 - On layered sounds the takes rotate unless the note sets `.rr(0)`, or a kit sound sets `n` (then `n` is the file).
 - `section` on a sampled sound with takes gives each copy the next take, so `horn_stac` with `.section(2)` plays
@@ -880,3 +882,102 @@ terms and no input ever runs empty, so neither can happen, and its worklets keep
   (exit 3, nothing written) if the two differ by more than -120 dBFS anywhere. Use it before releasing a track.
 - A render costs about 30 % more time than it did without this.
 - `VOICE_FLAT_SUM=1` in the environment renders the old way, to reproduce a difference.
+
+## 14. Funk tools: pitch moves, wah, rotary speaker, vocoder, groove
+
+Each is off until a part sets it; a piece that sets none renders as it did before, bit for bit. The neutral values
+(`scoop(0)`, `autowah(0)`, `wahmix(0)`, `rotary(0)`, `vocmix(0)`, `groove("0")`, `grooveamt(0)`) render as if the
+control were not there.
+
+### Scoop, fall and doit (per note)
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `scoop` | the note starts this far under its pitch and bends up into it; its level starts at 0.75 and rises with it. A horn or a singer's attack | semitones, try 1 to 3 | 0 |
+| `scooptime` | how long the scoop takes (a quadratic ease-out) | s, try 0.04 to 0.12 | 0.07 |
+| `fall` | at the note's written end the pitch drops this far, faster and faster, while the level fades out. On a one-shot sample (a staccato note) the fall starts early enough to finish inside the file. The note ends with its fall | semitones, try 3 to 12 | 0 |
+| `falltime` | how long the fall takes | s, try 0.15 to 0.5 | 0.3 |
+| `doit` | the same upwards: a rise off the end of the note | semitones, try 2 to 7 | 0 |
+| `doittime` | how long the doit takes | s | 0.2 |
+
+They work on samples (varispeed) and on synth voices, and add to `bend`, `penv` and `vib`. A fall wants room
+after the note: write the note shorter than its slot, or leave a rest after it.
+
+### Envelope filter and wah pedal (per note, on a bus)
+
+A resonant band-pass (or low-pass) whose centre sits between `wahlo` and `wahhi`. `wah` is the pedal position;
+`autowah` makes the centre follow the part's level (an envelope filter: each pick or stab opens it, the decay closes
+it). Both together: the follower moves from where the pedal stands. On a bus the follower hears the whole bus.
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `autowah` | envelope-filter depth: how far a loud attack moves the centre, as a share of the sweep. Negative closes it instead | -2 to 2, try 0.6 to 1.2 | off |
+| `wah` | pedal position: 0 heel (`wahlo`), 1 toe (`wahhi`). A pattern (`"0 1 0.5 1"`) or a ramp rocks it | 0 to 1 | 0 |
+| `wahq` | resonance | Q, try 3 to 8 | 5 (`lp`: 2.5) |
+| `wahlo`, `wahhi` | the sweep's range | Hz | 350, 2200 |
+| `wahattack`, `wahrelease` | the follower's times | s | 0.004, 0.12 |
+| `wahsens` | gain into the follower: more opens it further on quiet parts | dB | 0 |
+| `wahtype` | `bp` a wah (band-pass, the peak about as loud as the dry part), `lp` a resonant low-pass (the synth-bass envelope filter) | a word | bp |
+| `wahmix` | dry / filtered | 0 to 1 | 1 |
+
+### Rotary speaker (per note, on a bus)
+
+A treble horn and a bass drum turning behind a crossover at 800 Hz, each with its Doppler shift and level swing,
+heard from two mics (stereo out). The rotors speed up and slow down with their own inertia: the horn in about
+0.3 s, the drum in about 1.6 s, so a speed change is heard as a ramp. Put it on the organ's bus, so the speed change
+carries across notes; on a note each note runs its own speaker (the rotors still turn together).
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `rotary` | the speaker's mix: 0 dry, 1 only the speaker | 0 to 1 | off |
+| `rotaryspeed` | rotor speed: 0 or `slow` (chorale: horn about 0.8 Hz), 1 or `fast` (tremolo: about 6.6 Hz), in between. A pattern switches it (`"<0 0 1 0>"`) | 0 to 1 | 0 |
+| `rotaryramp` | multiplies the rotors' speed-up and slow-down times | above 0, try 0.5 to 2 | 1 |
+
+### Vocoder (per note, on a bus)
+
+A 20-band channel vocoder: the part is the carrier (a chord on a bright synth or an organ works best), the modulator
+gives its spectrum over time. On a note the modulator is a sample, played from the note's onset: `vocoder("vox_funk:3")`
+or `vocoder("vox_cc0_m:10")` (name and `n`). On a bus it is another bus's sum: `mix(2, { vocoder: 3 })` vocodes
+bus 2 by bus 3; set `mix(3, { gain: 0 })` to hear the modulator only through the vocoder.
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `vocoder` | the modulator: a sample as `"name:n"` (per note) or a bus number (on a bus) | name or number | off |
+| `vocbands` | how many bands, from 110 to 7600 Hz. Fewer is more robotic | 8 to 32 | 20 |
+| `vocmix` | dry carrier / vocoded | 0 to 1 | 1 |
+| `vocsib` | the modulator's own sibilance (above 5.5 kHz) added straight through, so consonants read | 0 to 1 | 0.25 |
+
+- A sample the sound set does not hold is left out with its note, as any sample would be; its licence and credit
+  go into the provenance like a played sample.
+
+### Groove templates (per part)
+
+A groove moves each note by the step it lands on (16 steps a cycle: the 16ths of a bar) and can scale its velocity.
+It acts on the part's events, so the sends, the sidechain and every effect follow the moved notes.
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `groove` | the timing table. `"mpc16:S"`: MPC-style 16th swing, every second 16th sits at S % of its eighth (`"mpc16"` alone is 58). `"mpc8:S"`: eighth swing (62 alone). Or a list of offsets per step as a share of a step, + late: `groove([0, 0.12, 0, 0.08])` or `"0:0.12:0:0.08"`; it repeats | S 50 to 75 | none |
+| `groovevel` | velocity factors per step, repeating: `groovevel([1, 0.6, 0.85, 0.6])` | factors, try 0.5 to 1 | none |
+| `grooveamt` | how much of the timing table to apply | 0 to 1.5 | 1 |
+| `groovesteps` | steps per cycle: 16 for 16ths, 8 for eighths, 12 or 24 for triplets | steps | 16 |
+| `groovehuman` | a further timing scatter per note, normally distributed, the same every render | ms SD, try 3 to 8 | 0 |
+
+- Put one groove on every part that should sit in the pocket together (drums, bass, guitar); leave pads and the
+  long notes of a hook off it. Swing 54 to 58 is a light push, 62 to 66 a hip-hop shuffle.
+- `groove` moves notes, not the grid: a note written on an off-16th that the template moves late stays late against
+  a part without the groove.
+
+```js
+setcpm(96 / 4)
+$: s("kit_kick ~ ~ kit_kick ~ ~ kit_kick ~ ~ ~ kit_kick ~ ~ ~ ~ ~").velocity(0.9).groove("mpc16:60").orbit(1)
+$: s("~ ~ ~ ~ snare_vd ~ ~ snare_vd ~ snare_vd ~ ~ snare_vd ~ ~ snare_vd").velocity("~ ~ ~ ~ 1 ~ ~ 0.15 ~ 0.2 ~ ~ 1 ~ ~ 0.18")
+  .groove("mpc16:60").groovehuman(4).orbit(1)
+$: s("hat_vd*16").velocity("[0.8 0.35 0.6 0.35]*4").groove("mpc16:60").groovevel([1, 0.8]).cut(1).gain(0.6).orbit(1)
+$: note("a1 ~ [~ a1] ~ c2 ~ [~ a1] g1").s("bass_finger").vlayers(2).velocity("0.9 ~ 0.6 ~ 0.8 ~ 0.6 0.7").groove("mpc16:60").orbit(2)
+$: s("guitar_scratch*16").n("0 1 2 3 4 5 6 7 0 1 2 3 4 5 6 7").velocity("[1 0.5 0.7 0.5]*4").autowah(1).wahq(6).groove("mpc16:60").gain(0.5).orbit(3)
+$: note("<[a3,c4,e4,g4] [d4,f4,a4,c5]>").s("organ_drawbar").clip(1).gain(0.35).orbit(4)
+mix(4, { rotary: 1, rotaryspeed: "<0 0 0 1>" })
+$: note("~ ~ ~ ~ e5 ~ ~ ~ ~ ~ ~ ~ g5 ~ e5 ~").s("sax_alto").vlayers(1).velocity(0.9).scoop(2).fall("0 0 0 0 0 0 0 0 0 0 0 0 0 0 7 0").gain(0.6).orbit(5)
+$: note("<[a3,c4,e4] ~>").struct("x ~ ~ ~").s("sawtooth").vocoder("vox_funk:3").gain(0.3).orbit(6)
+```

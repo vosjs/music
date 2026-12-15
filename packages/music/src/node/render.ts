@@ -12,6 +12,7 @@ import { filesIn, inSet, PACKS_PATH, pickLayer, SampleMap, SOUNDS_PATH, UNKNOWN,
 import { loadPacks, readPackFile } from './packs.ts'
 import type { BounceInput, CAL, MixInput, PlayEvent } from '../voice/engine.ts'
 import { SYNTHS } from '../voice/engine.ts'
+import { vocoderOn, vocoderSource } from '../voice/funk.ts'
 import { first, isLane } from '../voice/fx.ts'
 import { normalize as normValue, noteToMidi, type VoicingName } from '../voice/params.ts'
 import { sectionCopies } from './section.ts'
@@ -165,6 +166,20 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     else if (!muted) heard.add(ref.url)
     return urlIndex.get(ref.url)!
   }
+  /** the buffer index of the sample that modulates an event's vocoder (vocoder("name:n")), undefined when it names
+   *  none (or names a bus), or null when the sound is unknown or outside the sound set (the event is then left out) */
+  const vocFor = (v: Record<string, any>, muted: boolean, used?: Used): number | null | undefined => {
+    const src = vocoderSource(v.vocoder)
+    if (!src || !('s' in src) || !vocoderOn(v)) return undefined
+    const ref = map.resolve({ s: src.s, ...(src.n !== undefined ? { n: src.n } : {}) })
+    if (!ref) { missing.add(src.s); return null }
+    if (!inSet(opts.sounds, ref.license)) { (used?.refused ?? refused).set(src.s, { name: src.s, sound: ref.sound, license: ref.license }); return null }
+    refs.set(ref.url, { sound: ref.sound, license: ref.license, credit: ref.credit })
+    if (!urlIndex.has(ref.url)) { urlIndex.set(ref.url, urls.length); urls.push(ref.url) }
+    if (used) used.urls.add(ref.url)
+    else if (!muted) heard.add(ref.url)
+    return urlIndex.get(ref.url)!
+  }
   const resolveList = (events: VoiceEvent[], play: PlayEvent[], muted: (i: number) => boolean, used?: Used) => {
   for (const [i, ev] of events.entries()) {
   // the section stacker: a note with section(n) plays as n copies, one after another through everything below
@@ -180,6 +195,9 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     const ir = irFor(v, muted(i), used)
     if (ir === null) continue
     if (ir !== undefined) Object.assign(mute, { ir })
+    const voc = vocFor(v, muted(i), used)
+    if (voc === null) continue
+    if (voc !== undefined) Object.assign(mute, { voc })
     if (bounceRoot.has(s)) {
       if (used) used.bounces.add(s)
       else if (!muted(i)) bouncesHeard.add(s)

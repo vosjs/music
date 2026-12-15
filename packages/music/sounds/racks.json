@@ -633,7 +633,7 @@
    "roles": [
     "bass"
    ],
-   "description": "Sampled fingered Jazz bass (real electric bass), velocity layers and round-robins. The natural choice for groove, funk, pop and soul.",
+   "description": "Sampled fingered Jazz bass (real electric bass), velocity layers and round-robins. The natural choice for groove, funk, pop and soul. With vlayers(2), the whole recording: four velocity layers (pp, p, f, ff) x four round robins.",
    "trim": 2,
    "release": 0.12,
    "layers": [
@@ -776,6 +776,282 @@
      -22.11,
      -14.1,
      -10.5
+    ]
+   },
+   "vlayers2": [
+    {
+     "hivel": 0.472,
+     "rr": [
+      {
+       "E1": "library/bass_finger/E1_v1_rr0.wav",
+       "A1": "library/bass_finger/A1_v1_rr0.wav",
+       "C2": "library/bass_finger/C2_v1_rr0.wav",
+       "D#2": "library/bass_finger/Ds2_v1_rr0.wav",
+       "F#2": "library/bass_finger/Fs2_v1_rr0.wav",
+       "A2": "library/bass_finger/A2_v1_rr0.wav",
+       "D#3": "library/bass_finger/Ds3_v1_rr0.wav",
+       "F#3": "library/bass_finger/Fs3_v1_rr0.wav",
+       "A3": "library/bass_finger/A3_v1_rr0.wav",
+       "C4": "library/bass_finger/C4_v1_rr0.wav"
+      },
+      {
+       "E1": "library/bass_finger/E1_v1_rr1.wav",
+       "A1": "library/bass_finger/A1_v1_rr1.wav",
+       "C2": "library/bass_finger/C2_v1_rr1.wav",
+       "D#2": "library/bass_finger/Ds2_v1_rr1.wav",
+       "F#2": "library/bass_finger/Fs2_v1_rr1.wav",
+       "A2": "library/bass_finger/A2_v1_rr1.wav",
+       "D#3": "library/bass_finger/Ds3_v1_rr1.wav",
+       "F#3": "library/bass_finger/Fs3_v1_rr1.wav",
+       "A3": "library/bass_finger/A3_v1_rr1.wav",
+       "C4": "library/bass_finger/C4_v1_rr1.wav"
+      },
+      {
+       "E1": "library/bass_finger/E1_v1_rr2.wav",
+       "A1": "library/bass_finger/A1_v1_rr2.wav",
+       "C2": "library/bass_finger/C2_v1_rr2.wav",
+       "D#2": "library/bass_finger/Ds2_v1_rr2.wav",
+       "F#2": "library/bass_finger/Fs2_v1_rr2.wav",
+       "A2": "library/bass_finger/A2_v1_rr2.wav",
+       "D#3": "library/bass_finger/Ds3_v1_rr2.wav",
+       "F#3": "library/bass_finger/Fs3_v1_rr2.wav",
+       "A3": "library/bass_finger/A3_v1_rr2.wav",
+       "C4": "library/bass_finger/C4_v1_rr2.wav"
+      },
+      {
+       "E1": "library/bass_finger/E1_v1_rr3.wav",
+       "A1": "library/bass_finger/A1_v1_rr3.wav",
+       "C2": "library/bass_finger/C2_v1_rr3.wav",
+       "D#2": "library/bass_finger/Ds2_v1_rr3.wav",
+       "F#2": "library/bass_finger/Fs2_v1_rr3.wav",
+       "A2": "library/bass_finger/A2_v1_rr3.wav",
+       "D#3": "library/bass_finger/Ds3_v1_rr3.wav",
+       "F#3": "library/bass_finger/Fs3_v1_rr3.wav",
+       "A3": "library/bass_finger/A3_v1_rr3.wav",
+       "C4": "library/bass_finger/C4_v1_rr3.wav"
+      }
+     ]
+    },
+    {
+     "hivel": 0.748,
+     "rr": [
+      {
+       "E1": "library/bass_finger/E1_v2_rr0.wav",
+       "A1": "library/bass_finger/A1_v2_rr0.wav",
+       "C2": "library/bass_finger/C2_v2_rr0.wav",
+       "D#2": "library/bass_finger/Ds2_v2_rr0.wav",
+       "F#2": "library/bass_finger/Fs2_v2_rr0.wav",
+       "A2": "library/bass_finger/A2_v2_rr0.wav",
+       "D#3": "library/bass_finger/Ds3_v2_rr0.wav",
+       "F#3": "library/bass_finger/Fs3_v2_rr0.wav",
+       "A3": "library/bass_finger/A3_v2_rr0.wav",
+       "C4": "library/bass_finger/C4_v2_rr0.wav"
+      },
+      {
+       "E1": "library/bass_finger/E1_v2_rr1.wav",
+       "A1": "library/bass_finger/A1_v2_rr1.wav",
+       "C2": "library/bass_finger/C2_v2_rr1.wav",
+       "D#2": "library/bass_finger/Ds2_v2_rr1.wav",
+       "F#2": "library/bass_finger/Fs2_v2_rr1.wav",
+       "A2": "library/bass_finger/A2_v2_rr1.wav",
+       "D#3": "library/bass_finger/Ds3_v2_rr1.wav",
+       "F#3": "library/bass_finger/Fs3_v2_rr1.wav",
+       "A3": "library/bass_finger/A3_v2_rr1.wav",
+       "C4": "library/bass_finger/C4_v2_rr1.wav"
+      },
+      {
+       "E1": "library/bass_finger/E1_v2_rr2.wav",
+       "A1": "library/bass_finger/A1_v2_rr2.wav",
+       "C2": "library/bass_finger/C2_v2_rr2.wav",
+       "D#2": "library/bass_finger/Ds2_v2_rr2.wav",
+       "F#2": "library/bass_finger/Fs2_v2_rr2.wav",
+       "A2": "library/bass_finger/A2_v2_rr2.wav",
+       "D#3": "library/bass_finger/Ds3_v2_rr2.wav",
+       "F#3": "library/bass_finger/Fs3_v2_rr2.wav",
+       "A3": "library/bass_finger/A3_v2_rr2.wav",
+       "C4": "library/bass_finger/C4_v2_rr2.wav"
+      },
+      {
+       "E1": "library/bass_finger/E1_v2_rr3.wav",
+       "A1": "library/bass_finger/A1_v2_rr3.wav",
+       "C2": "library/bass_finger/C2_v2_rr3.wav",
+       "D#2": "library/bass_finger/Ds2_v2_rr3.wav",
+       "F#2": "library/bass_finger/Fs2_v2_rr3.wav",
+       "A2": "library/bass_finger/A2_v2_rr3.wav",
+       "D#3": "library/bass_finger/Ds3_v2_rr3.wav",
+       "F#3": "library/bass_finger/Fs3_v2_rr3.wav",
+       "A3": "library/bass_finger/A3_v2_rr3.wav",
+       "C4": "library/bass_finger/C4_v2_rr3.wav"
+      }
+     ]
+    },
+    {
+     "hivel": 0.945,
+     "rr": [
+      {
+       "E1": "library/bass_finger/E1_v3_rr0.wav",
+       "A1": "library/bass_finger/A1_v3_rr0.wav",
+       "C2": "library/bass_finger/C2_v3_rr0.wav",
+       "D#2": "library/bass_finger/Ds2_v3_rr0.wav",
+       "F#2": "library/bass_finger/Fs2_v3_rr0.wav",
+       "A2": "library/bass_finger/A2_v3_rr0.wav",
+       "D#3": "library/bass_finger/Ds3_v3_rr0.wav",
+       "F#3": "library/bass_finger/Fs3_v3_rr0.wav",
+       "A3": "library/bass_finger/A3_v3_rr0.wav",
+       "C4": "library/bass_finger/C4_v3_rr0.wav"
+      },
+      {
+       "E1": "library/bass_finger/E1_v3_rr1.wav",
+       "A1": "library/bass_finger/A1_v3_rr1.wav",
+       "C2": "library/bass_finger/C2_v3_rr1.wav",
+       "D#2": "library/bass_finger/Ds2_v3_rr1.wav",
+       "F#2": "library/bass_finger/Fs2_v3_rr1.wav",
+       "A2": "library/bass_finger/A2_v3_rr1.wav",
+       "D#3": "library/bass_finger/Ds3_v3_rr1.wav",
+       "F#3": "library/bass_finger/Fs3_v3_rr1.wav",
+       "A3": "library/bass_finger/A3_v3_rr1.wav",
+       "C4": "library/bass_finger/C4_v3_rr1.wav"
+      },
+      {
+       "E1": "library/bass_finger/E1_v3_rr2.wav",
+       "A1": "library/bass_finger/A1_v3_rr2.wav",
+       "C2": "library/bass_finger/C2_v3_rr2.wav",
+       "D#2": "library/bass_finger/Ds2_v3_rr2.wav",
+       "F#2": "library/bass_finger/Fs2_v3_rr2.wav",
+       "A2": "library/bass_finger/A2_v3_rr2.wav",
+       "D#3": "library/bass_finger/Ds3_v3_rr2.wav",
+       "F#3": "library/bass_finger/Fs3_v3_rr2.wav",
+       "A3": "library/bass_finger/A3_v3_rr2.wav",
+       "C4": "library/bass_finger/C4_v3_rr2.wav"
+      },
+      {
+       "E1": "library/bass_finger/E1_v3_rr3.wav",
+       "A1": "library/bass_finger/A1_v3_rr3.wav",
+       "C2": "library/bass_finger/C2_v3_rr3.wav",
+       "D#2": "library/bass_finger/Ds2_v3_rr3.wav",
+       "F#2": "library/bass_finger/Fs2_v3_rr3.wav",
+       "A2": "library/bass_finger/A2_v3_rr3.wav",
+       "D#3": "library/bass_finger/Ds3_v3_rr3.wav",
+       "F#3": "library/bass_finger/Fs3_v3_rr3.wav",
+       "A3": "library/bass_finger/A3_v3_rr3.wav",
+       "C4": "library/bass_finger/C4_v3_rr3.wav"
+      }
+     ]
+    },
+    {
+     "hivel": 1,
+     "rr": [
+      {
+       "E1": "library/bass_finger/E1_v4_rr0-tuned.wav",
+       "A1": "library/bass_finger/A1_v4_rr0.wav",
+       "C2": "library/bass_finger/C2_v4_rr0.wav",
+       "D#2": "library/bass_finger/Ds2_v4_rr0.wav",
+       "F#2": "library/bass_finger/Fs2_v4_rr0.wav",
+       "A2": "library/bass_finger/A2_v4_rr0.wav",
+       "D#3": "library/bass_finger/Ds3_v4_rr0.wav",
+       "F#3": "library/bass_finger/Fs3_v4_rr0.wav",
+       "A3": "library/bass_finger/A3_v4_rr0.wav",
+       "C4": "library/bass_finger/C4_v4_rr0.wav"
+      },
+      {
+       "E1": "library/bass_finger/E1_v4_rr1-tuned.wav",
+       "A1": "library/bass_finger/A1_v4_rr1.wav",
+       "C2": "library/bass_finger/C2_v4_rr1.wav",
+       "D#2": "library/bass_finger/Ds2_v4_rr1.wav",
+       "F#2": "library/bass_finger/Fs2_v4_rr1.wav",
+       "A2": "library/bass_finger/A2_v4_rr1.wav",
+       "D#3": "library/bass_finger/Ds3_v4_rr1.wav",
+       "F#3": "library/bass_finger/Fs3_v4_rr1.wav",
+       "A3": "library/bass_finger/A3_v4_rr1.wav",
+       "C4": "library/bass_finger/C4_v4_rr1.wav"
+      },
+      {
+       "E1": "library/bass_finger/E1_v4_rr2-tuned.wav",
+       "A1": "library/bass_finger/A1_v4_rr2.wav",
+       "C2": "library/bass_finger/C2_v4_rr2.wav",
+       "D#2": "library/bass_finger/Ds2_v4_rr2.wav",
+       "F#2": "library/bass_finger/Fs2_v4_rr2.wav",
+       "A2": "library/bass_finger/A2_v4_rr2.wav",
+       "D#3": "library/bass_finger/Ds3_v4_rr2.wav",
+       "F#3": "library/bass_finger/Fs3_v4_rr2.wav",
+       "A3": "library/bass_finger/A3_v4_rr2.wav",
+       "C4": "library/bass_finger/C4_v4_rr2.wav"
+      },
+      {
+       "E1": "library/bass_finger/E1_v4_rr3-tuned.wav",
+       "A1": "library/bass_finger/A1_v4_rr3.wav",
+       "C2": "library/bass_finger/C2_v4_rr3.wav",
+       "D#2": "library/bass_finger/Ds2_v4_rr3.wav",
+       "F#2": "library/bass_finger/Fs2_v4_rr3.wav",
+       "A2": "library/bass_finger/A2_v4_rr3.wav",
+       "D#3": "library/bass_finger/Ds3_v4_rr3.wav",
+       "F#3": "library/bass_finger/Fs3_v4_rr3.wav",
+       "A3": "library/bass_finger/A3_v4_rr3.wav",
+       "C4": "library/bass_finger/C4_v4_rr3.wav"
+      }
+     ]
+    }
+   ],
+   "vnoteDb2": {
+    "E1": [
+     -26.11,
+     -21.32,
+     -18.29,
+     -13.86
+    ],
+    "A1": [
+     -25.68,
+     -21.38,
+     -18.57,
+     -13.7
+    ],
+    "C2": [
+     -24.81,
+     -19.91,
+     -18.05,
+     -13.86
+    ],
+    "D#2": [
+     -25.56,
+     -19.32,
+     -15.77,
+     -12.74
+    ],
+    "F#2": [
+     -26.81,
+     -21.52,
+     -17.57,
+     -14.23
+    ],
+    "A2": [
+     -24.71,
+     -19.53,
+     -14.87,
+     -13.06
+    ],
+    "D#3": [
+     -25.75,
+     -20.3,
+     -16.52,
+     -13.43
+    ],
+    "F#3": [
+     -22.65,
+     -18.42,
+     -17.6,
+     -13.85
+    ],
+    "A3": [
+     -22.61,
+     -15.89,
+     -13.63,
+     -10.23
+    ],
+    "C4": [
+     -22.11,
+     -15.02,
+     -14.1,
+     -11.2
     ]
    }
   },
@@ -940,7 +1216,7 @@
    "roles": [
     "lead"
    ],
-   "description": "Sampled alto saxophone, sustained notes, soft and forte layers. A human lead voice for soul, jazz and lo-fi hooks (use sparingly).",
+   "description": "Sampled alto saxophone (Weresax, condenser mic), sustained notes. By default one forte take on every third semitone; with vlayers(1), every semitone C#3-G#5 in piano and forte layers with 2 round robins each. A human lead voice for soul, funk, jazz and lo-fi hooks.",
    "trim": -15,
    "release": 0.25,
    "attack": 0.01,
@@ -966,7 +1242,285 @@
     }
    ],
    "license": "CC0 1.0",
-   "credit": "Weresax by Karoryfer Samples, https://github.com/sfzinstruments/karoryfer.weresax"
+   "credit": "Weresax by Karoryfer Samples, https://github.com/sfzinstruments/karoryfer.weresax",
+   "vlayers": [
+    {
+     "hivel": 0.5,
+     "rr": [
+      {
+       "C#3": "library/sax_alto/Cs3_p_rr0.wav",
+       "D3": "library/sax_alto/D3_p_rr0.wav",
+       "D#3": "library/sax_alto/Ds3_p_rr0.wav",
+       "E3": "library/sax_alto/E3_p_rr0.wav",
+       "F3": "library/sax_alto/F3_p_rr0.wav",
+       "F#3": "library/sax_alto/Fs3_p_rr0.wav",
+       "G3": "library/sax_alto/G3_p_rr0.wav",
+       "G#3": "library/sax_alto/Gs3_p_rr0.wav",
+       "A3": "library/sax_alto/A3_p_rr0.wav",
+       "A#3": "library/sax_alto/As3_p_rr0.wav",
+       "B3": "library/sax_alto/B3_p_rr0.wav",
+       "C4": "library/sax_alto/C4_p_rr0.wav",
+       "C#4": "library/sax_alto/Cs4_p_rr0.wav",
+       "D4": "library/sax_alto/D4_p_rr0.wav",
+       "D#4": "library/sax_alto/Ds4_p_rr0.wav",
+       "E4": "library/sax_alto/E4_p_rr0.wav",
+       "F4": "library/sax_alto/F4_p_rr0.wav",
+       "F#4": "library/sax_alto/Fs4_p_rr0.wav",
+       "G4": "library/sax_alto/G4_p_rr0.wav",
+       "G#4": "library/sax_alto/Gs4_p_rr0.wav",
+       "A4": "library/sax_alto/A4_p_rr0.wav",
+       "A#4": "library/sax_alto/As4_p_rr0.wav",
+       "B4": "library/sax_alto/B4_p_rr0.wav",
+       "C5": "library/sax_alto/C5_p_rr0.wav",
+       "C#5": "library/sax_alto/Cs5_p_rr0.wav",
+       "D5": "library/sax_alto/D5_p_rr0.wav",
+       "D#5": "library/sax_alto/Ds5_p_rr0.wav",
+       "E5": "library/sax_alto/E5_p_rr0.wav",
+       "F5": "library/sax_alto/F5_p_rr0.wav",
+       "F#5": "library/sax_alto/Fs5_p_rr0.wav",
+       "G5": "library/sax_alto/G5_p_rr0.wav",
+       "G#5": "library/sax_alto/Gs5_p_rr0.wav"
+      },
+      {
+       "C#3": "library/sax_alto/Cs3_p_rr1.wav",
+       "D3": "library/sax_alto/D3_p_rr1.wav",
+       "D#3": "library/sax_alto/Ds3_p_rr1.wav",
+       "E3": "library/sax_alto/E3_p_rr1.wav",
+       "F3": "library/sax_alto/F3_p_rr1.wav",
+       "F#3": "library/sax_alto/Fs3_p_rr1.wav",
+       "G3": "library/sax_alto/G3_p_rr1.wav",
+       "G#3": "library/sax_alto/Gs3_p_rr1.wav",
+       "A3": "library/sax_alto/A3_p_rr1.wav",
+       "A#3": "library/sax_alto/As3_p_rr1.wav",
+       "B3": "library/sax_alto/B3_p_rr1.wav",
+       "C4": "library/sax_alto/C4_p_rr1.wav",
+       "C#4": "library/sax_alto/Cs4_p_rr1.wav",
+       "D4": "library/sax_alto/D4_p_rr1.wav",
+       "D#4": "library/sax_alto/Ds4_p_rr1.wav",
+       "E4": "library/sax_alto/E4_p_rr1.wav",
+       "F4": "library/sax_alto/F4_p_rr1.wav",
+       "F#4": "library/sax_alto/Fs4_p_rr1.wav",
+       "G4": "library/sax_alto/G4_p_rr1.wav",
+       "G#4": "library/sax_alto/Gs4_p_rr1.wav",
+       "A4": "library/sax_alto/A4_p_rr1.wav",
+       "A#4": "library/sax_alto/As4_p_rr1.wav",
+       "B4": "library/sax_alto/B4_p_rr1.wav",
+       "C5": "library/sax_alto/C5_p_rr1.wav",
+       "C#5": "library/sax_alto/Cs5_p_rr1.wav",
+       "D5": "library/sax_alto/D5_p_rr1.wav",
+       "D#5": "library/sax_alto/Ds5_p_rr1.wav",
+       "E5": "library/sax_alto/E5_p_rr1.wav",
+       "F5": "library/sax_alto/F5_p_rr1.wav",
+       "F#5": "library/sax_alto/Fs5_p_rr1.wav",
+       "G5": "library/sax_alto/G5_p_rr1.wav",
+       "G#5": "library/sax_alto/Gs5_p_rr1.wav"
+      }
+     ]
+    },
+    {
+     "hivel": 1,
+     "rr": [
+      {
+       "C#3": "library/sax_alto/Cs3_f_rr0.wav",
+       "D3": "library/sax_alto/D3_f_rr0.wav",
+       "D#3": "library/sax_alto/Ds3_f_rr0.wav",
+       "E3": "library/sax_alto/E3_f_rr0.wav",
+       "F3": "library/sax_alto/F3_f_rr0.wav",
+       "F#3": "library/sax_alto/Fs3_f_rr0.wav",
+       "G3": "library/sax_alto/G3_f_rr0.wav",
+       "G#3": "library/sax_alto/Gs3_f_rr0.wav",
+       "A3": "library/sax_alto/A3_f_rr0.wav",
+       "A#3": "library/sax_alto/As3_f_rr0.wav",
+       "B3": "library/sax_alto/B3_f_rr0.wav",
+       "C4": "library/sax_alto/C4_f_rr0.wav",
+       "C#4": "library/sax_alto/Cs4_f_rr0.wav",
+       "D4": "library/sax_alto/D4_f_rr0.wav",
+       "D#4": "library/sax_alto/Ds4_f_rr0.wav",
+       "E4": "library/sax_alto/E4_f_rr0.wav",
+       "F4": "library/sax_alto/F4_f_rr0.wav",
+       "F#4": "library/sax_alto/Fs4_f_rr0.wav",
+       "G4": "library/sax_alto/G4_f_rr0.wav",
+       "G#4": "library/sax_alto/Gs4_f_rr0.wav",
+       "A4": "library/sax_alto/A4_f_rr0.wav",
+       "A#4": "library/sax_alto/As4_f_rr0.wav",
+       "B4": "library/sax_alto/B4_f_rr0.wav",
+       "C5": "library/sax_alto/C5_f_rr0.wav",
+       "C#5": "library/sax_alto/Cs5_f_rr0.wav",
+       "D5": "library/sax_alto/D5_f_rr0.wav",
+       "D#5": "library/sax_alto/Ds5_f_rr0.wav",
+       "E5": "library/sax_alto/E5_f_rr0.wav",
+       "F5": "library/sax_alto/F5_f_rr0.wav",
+       "F#5": "library/sax_alto/Fs5_f_rr0.wav",
+       "G5": "library/sax_alto/G5_f_rr0.wav",
+       "G#5": "library/sax_alto/Gs5_f_rr0.wav"
+      },
+      {
+       "C#3": "library/sax_alto/Cs3_f_rr1.wav",
+       "D3": "library/sax_alto/D3_f_rr1.wav",
+       "D#3": "library/sax_alto/Ds3_f_rr1.wav",
+       "E3": "library/sax_alto/E3_f_rr1.wav",
+       "F3": "library/sax_alto/F3_f_rr1.wav",
+       "F#3": "library/sax_alto/Fs3_f_rr1.wav",
+       "G3": "library/sax_alto/G3_f_rr1.wav",
+       "G#3": "library/sax_alto/Gs3_f_rr1.wav",
+       "A3": "library/sax_alto/A3_f_rr1.wav",
+       "A#3": "library/sax_alto/As3_f_rr1.wav",
+       "B3": "library/sax_alto/B3_f_rr1.wav",
+       "C4": "library/sax_alto/C4_f_rr1.wav",
+       "C#4": "library/sax_alto/Cs4_f_rr1.wav",
+       "D4": "library/sax_alto/D4_f_rr1.wav",
+       "D#4": "library/sax_alto/Ds4_f_rr1.wav",
+       "E4": "library/sax_alto/E4_f_rr1.wav",
+       "F4": "library/sax_alto/F4_f_rr1.wav",
+       "F#4": "library/sax_alto/Fs4_f_rr1.wav",
+       "G4": "library/sax_alto/G4_f_rr1.wav",
+       "G#4": "library/sax_alto/Gs4_f_rr1.wav",
+       "A4": "library/sax_alto/A4_f_rr1.wav",
+       "A#4": "library/sax_alto/As4_f_rr1.wav",
+       "B4": "library/sax_alto/B4_f_rr1.wav",
+       "C5": "library/sax_alto/C5_f_rr1.wav",
+       "C#5": "library/sax_alto/Cs5_f_rr1.wav",
+       "D5": "library/sax_alto/D5_f_rr1.wav",
+       "D#5": "library/sax_alto/Ds5_f_rr1.wav",
+       "E5": "library/sax_alto/E5_f_rr1.wav",
+       "F5": "library/sax_alto/F5_f_rr1.wav",
+       "F#5": "library/sax_alto/Fs5_f_rr1.wav",
+       "G5": "library/sax_alto/G5_f_rr1.wav",
+       "G#5": "library/sax_alto/Gs5_f_rr1.wav"
+      }
+     ]
+    }
+   ],
+   "vnoteDb": {
+    "C#3": [
+     -17.26,
+     -12.07
+    ],
+    "D3": [
+     -13.78,
+     -11.66
+    ],
+    "D#3": [
+     -17.97,
+     -15.46
+    ],
+    "E3": [
+     -19.62,
+     -15.48
+    ],
+    "F3": [
+     -18.47,
+     -14.82
+    ],
+    "F#3": [
+     -19.5,
+     -16.04
+    ],
+    "G3": [
+     -19.41,
+     -15.23
+    ],
+    "G#3": [
+     -18.22,
+     -13.5
+    ],
+    "A3": [
+     -17.5,
+     -13.27
+    ],
+    "A#3": [
+     -17.64,
+     -14.77
+    ],
+    "B3": [
+     -17.25,
+     -13.75
+    ],
+    "C4": [
+     -17.17,
+     -13.92
+    ],
+    "C#4": [
+     -17.1,
+     -13.47
+    ],
+    "D4": [
+     -16.17,
+     -14.54
+    ],
+    "D#4": [
+     -14.4,
+     -13.66
+    ],
+    "E4": [
+     -13.92,
+     -12.04
+    ],
+    "F4": [
+     -16.34,
+     -13.35
+    ],
+    "F#4": [
+     -19.0,
+     -14.89
+    ],
+    "G4": [
+     -15.11,
+     -12.93
+    ],
+    "G#4": [
+     -15.9,
+     -12.17
+    ],
+    "A4": [
+     -13.18,
+     -10.35
+    ],
+    "A#4": [
+     -15.04,
+     -12.87
+    ],
+    "B4": [
+     -16.48,
+     -13.88
+    ],
+    "C5": [
+     -16.87,
+     -11.68
+    ],
+    "C#5": [
+     -16.99,
+     -13.21
+    ],
+    "D5": [
+     -14.06,
+     -11.05
+    ],
+    "D#5": [
+     -16.08,
+     -11.25
+    ],
+    "E5": [
+     -13.88,
+     -9.77
+    ],
+    "F5": [
+     -17.04,
+     -11.54
+    ],
+    "F#5": [
+     -17.75,
+     -12.07
+    ],
+    "G5": [
+     -15.73,
+     -9.89
+    ],
+    "G#5": [
+     -14.74,
+     -12.55
+    ]
+   }
   },
   {
    "id": "piano.salamander",
