@@ -1,5 +1,11 @@
 # @vosjs/music
 
+## 0.8.0
+
+### Minor Changes
+
+- 0a08320: Set the high-pass and low-pass biquad slopes independently on a voice with `.hpslope(24)` and `.lpslope(12)`. Each omitted slope follows `ftype`. Band-pass and registered filter models keep their existing behavior.
+
 ## 0.7.0
 
 ### Minor Changes
