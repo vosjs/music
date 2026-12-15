@@ -942,7 +942,7 @@
      "hivel": 1,
      "rr": [
       {
-       "E1": "library/bass_finger/E1_v4_rr0.wav",
+       "E1": "library/bass_finger/E1_v4_rr0-tuned.wav",
        "A1": "library/bass_finger/A1_v4_rr0.wav",
        "C2": "library/bass_finger/C2_v4_rr0.wav",
        "D#2": "library/bass_finger/Ds2_v4_rr0.wav",
@@ -954,7 +954,7 @@
        "C4": "library/bass_finger/C4_v4_rr0.wav"
       },
       {
-       "E1": "library/bass_finger/E1_v4_rr1.wav",
+       "E1": "library/bass_finger/E1_v4_rr1-tuned.wav",
        "A1": "library/bass_finger/A1_v4_rr1.wav",
        "C2": "library/bass_finger/C2_v4_rr1.wav",
        "D#2": "library/bass_finger/Ds2_v4_rr1.wav",
@@ -966,7 +966,7 @@
        "C4": "library/bass_finger/C4_v4_rr1.wav"
       },
       {
-       "E1": "library/bass_finger/E1_v4_rr2.wav",
+       "E1": "library/bass_finger/E1_v4_rr2-tuned.wav",
        "A1": "library/bass_finger/A1_v4_rr2.wav",
        "C2": "library/bass_finger/C2_v4_rr2.wav",
        "D#2": "library/bass_finger/Ds2_v4_rr2.wav",
@@ -978,7 +978,7 @@
        "C4": "library/bass_finger/C4_v4_rr2.wav"
       },
       {
-       "E1": "library/bass_finger/E1_v4_rr3.wav",
+       "E1": "library/bass_finger/E1_v4_rr3-tuned.wav",
        "A1": "library/bass_finger/A1_v4_rr3.wav",
        "C2": "library/bass_finger/C2_v4_rr3.wav",
        "D#2": "library/bass_finger/Ds2_v4_rr3.wav",
