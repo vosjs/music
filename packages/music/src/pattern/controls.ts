@@ -9,6 +9,7 @@ const CONTROLS: Record<string, string[]> = {
   s: ['sound'], n: [], note: [], gain: [], velocity: [], postgain: [], pan: [], orbit: [], bank: [],
   attack: ['att'], decay: ['dec'], sustain: ['sus'], release: ['rel'], hold: [],
   cutoff: ['lpf', 'ctf', 'lp'], resonance: ['lpq'], hcutoff: ['hpf', 'hp'], hresonance: ['hpq'],
+  lpslope: [], hpslope: [],
   bandf: ['bpf', 'bp'], bandq: ['bpq'],
   lpenv: ['lpe'], lpattack: ['lpa'], lpdecay: ['lpd'], lpsustain: ['lps'], lprelease: ['lpr'],
   hpenv: ['hpe'], hpattack: ['hpa'], hpdecay: ['hpd'], hpsustain: ['hps'], hprelease: ['hpr'],
