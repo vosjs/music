@@ -53,3 +53,19 @@ describe('soundingEvents', () => {
     expect(half.events.every((e) => e[0] < 24)).toBe(true)
   })
 })
+
+describe('sounding groove', () => {
+  const score = 'setcpm(30)\n$: s("hh*16").velocity(.8).groove("mpc16:58").groovevel([1,.5])'
+  test('reports audible onsets and dynamics and omits events pushed past the end', () => {
+    const events = soundingEvents(score, 1).events
+    expect(events[1][0]).toBeCloseTo(.145, 5)
+    expect(events[1][4]).toBeCloseTo(.4)
+    expect(soundingEvents(score, .135).events).toHaveLength(1)
+    expect(events[2][0]).toBe(.25)
+  })
+  test('seeded offsets are repeatable and follow the render seed', () => {
+    const code = score + '.groovehuman(4)'
+    expect(soundingEvents(code, 1)).toEqual(soundingEvents(code, 1, 1))
+    expect(soundingEvents(code, 1)).not.toEqual(soundingEvents(code, 1, 2))
+  })
+})

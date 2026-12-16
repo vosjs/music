@@ -3,6 +3,7 @@
 // visualiser that follows the playhead), and it comes from the events, so it is exact.
 //
 // `soundingEvents` RUNS the piece's code (it is JavaScript). Call it only with code you would run yourself.
+import { applyGroove } from '../voice/funk.ts'
 import { build, ROLE_ORDER } from './arrangement.ts'
 import { pieceEvents, type ArrRole } from './arrangement-load.ts'
 
@@ -17,7 +18,7 @@ export interface SoundingLayer {
 }
 
 /** One event: [start in seconds, length in seconds, index into `layers`, MIDI pitch or null, level].
- *  The level is the event's gain times its velocity as the piece wrote them: it compares events within a
+ *  The level is the event's gain times its velocity after groove scaling: it compares events within a
  *  piece and is not a loudness. */
 export type SoundingEvent = [number, number, number, number | null, number]
 
@@ -38,9 +39,13 @@ const r3 = (x: number) => Math.round(x * 1e3) / 1e3
 const r5 = (x: number) => Math.round(x * 1e5) / 1e5
 
 /** The sounding events of a piece over its first `seconds`. */
-export function soundingEvents(code: string, seconds: number): SoundingEvents {
+export function soundingEvents(code: string, seconds: number, seed = 1): SoundingEvents {
   const piece = pieceEvents(code, seconds)
   if (!(piece.cps > 0)) throw new Error('soundingEvents: the piece sets no tempo')
+  // Match the voice scheduler before grouping layered parts. Keep the score grid intact.
+  for (const part of piece.parts) {
+    part.events = applyGroove(part.events, piece.cps, seed).filter(e => e.t >= 0 && e.t < seconds)
+  }
   const { rows, roles } = build(piece)
   const order = (mp: number) => {
     const i = ROLE_ORDER.indexOf(roles.get(mp)!)
