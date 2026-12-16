@@ -1,5 +1,16 @@
 # @vosjs/music
 
+## 0.9.0
+
+### Minor Changes
+
+- e45a373: Add opt-in slurs for mono sample parts. Use `.mono(1).slur(0.03)` to crossfade touching notes into their own recordings and preserve per-note expression.
+- e45a373: Allow independent control over velocity shortening with velgate. Set velgate(0) to preserve the written duration and decay of soft notes while using veltone.
+
+### Patch Changes
+
+- e45a373: Report the timing and velocity after groove processing in render event exports, using the render seed for repeatable timing offsets.
+
 ## 0.8.0
 
 ### Minor Changes
