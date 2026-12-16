@@ -344,6 +344,8 @@ const LANE_OK = new Set(['gain', 'postgain', 'cutoff', 'hcutoff', 'bandf', 'reso
 type Ev = PlayEvent & {
   chain?: { t: number; midi: number; gain: number }[]
   chainEnd?: number
+  slurIn?: number
+  slurOut?: { after: number; fade: number }
   cutAt?: number
   /** vos voicing: round-robin voice index within the part (orbit + sound) */
   voice?: number
@@ -406,6 +408,18 @@ function prepare(evs: Ev[], vname: VoicingName = 'plain'): Ev[] {
     let head: Ev | null = null, end = -1
     for (const e of g) {
       if (head && e.t > head.t + 1e-9 && e.t <= end + 0.001) {
+        // A sampled slur keeps each recording and its own expression controls.
+        // Store relative times so latency compensation and bounces move both fades.
+        const slur = num(e.value.slur, 0)
+        if (slur > 0 && head.sample !== undefined && e.sample !== undefined && !head.chain) {
+          const after = e.t - head.t
+          const fade = Math.min(slur, 0.12, after / 2, e.dur / 2)
+          head.slurOut = { after, fade }
+          e.slurIn = fade
+          head = e
+          end = e.t + e.dur
+          continue
+        }
         head.chain ??= []
         head.chain.push({ t: e.t, midi: midiOf(e.value), gain: num(e.value.gain, NaN) * num(e.value.velocity, 1) })
         end = Math.max(end, e.t + e.dur)
@@ -926,8 +940,10 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       let env = ampEnvelope(v, isSample || !!model)
       const vel = Number(v.velocity ?? 1)
       const vt = num(v.veltone, 0)
-      // velocity -> tone: soft hits shorter (and darker, below)
-      const short = vt > 0 ? 1 - 0.6 * Math.min(1, vt) * Math.max(0, 1 - vel) : 1
+      // Keep veltone's original timing unless the player sets velocity-to-length separately.
+      // velgate(0) preserves written holds and decays while retaining the softer timbre.
+      const vg = num(v.velgate, vt)
+      const short = vg > 0 ? 1 - 0.6 * Math.min(1, vg) * Math.max(0, 1 - vel) : 1
       if (short < 1) env = [env[0], env[1] * short, env[2], Math.max(env[3], 0.03)]
 
       // pitch
@@ -945,6 +961,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         const ka = 1 + 2 * vc.attvel * Math.max(0, 1 - vel)
         if (k !== 1 || ka !== 1) env = [env[0] * k * ka, env[1] * k, env[2], env[3] * k]
       }
+      if (e.slurIn) env = [0, env[1], env[2], env[3]]
       const rel = env[3]
       // per-note LFO (dubstep tools): null unless one of its targets is set
       const lfo = makeLfo(v, t0, input.cps, opts.seed)
@@ -1011,7 +1028,9 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       // scoop / fall / doit (funk.ts): a fall or doit ends the note (its gate runs to the end of the move)
       const moves = pitchMoves(v, hold, e.dur, isSample && !e.soundfont && !clipSet && v.release === undefined)
       if (moves) hold = moves.hold
+      if (e.slurOut) hold = e.slurOut.after + e.slurOut.fade
       let stopAt = t0 + hold + (rcEnv ? RC_END * Math.max(rel, 1e-4) + 0.005 : rel) + 0.01
+      if (e.slurOut) stopAt = t0 + hold + 0.002
       if (moves?.ends) stopAt = Math.min(stopAt, t0 + moves.end + 0.01)
       if (e.cutAt !== undefined) stopAt = Math.min(stopAt, e.cutAt + 0.006)
       if (e.stealAt !== undefined) stopAt = Math.min(stopAt, e.stealAt + RC_XFADE + 0.002)
@@ -1356,6 +1375,16 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       setParam(g.gain, v.gain ?? cal.gain, t0, (y) => y * vel * lvlK)
       if (e.chain && !isLane(v.gain)) for (const c of e.chain) if (Number.isFinite(c.gain)) g.gain.setTargetAtTime(c.gain * lvlK, c.t, 0.004)
       link(g)
+      if (e.slurIn || e.slurOut) {
+        const xf = ctx.createGain()
+        const incoming = e.slurIn, outgoing = e.slurOut
+        curveOn(xf.gain, t0, stopAt - t0, (t) => {
+          const up = incoming ? Math.sin(Math.PI / 2 * Math.min(1, t / incoming)) : 1
+          const down = outgoing ? Math.cos(Math.PI / 2 * Math.min(1, Math.max(0, t - outgoing.after) / outgoing.fade)) : 1
+          return up * down
+        })
+        link(xf)
+      }
       // the level of a scoop (a dip that rises with the pitch) and of a fall / doit (fading out with the move)
       if (moves) {
         const mg = ctx.createGain()

@@ -33,7 +33,7 @@ const CONTROLS: Record<string, string[]> = {
   phaser: ['ph'], phaserdepth: ['phd', 'phasdp'], phasercenter: ['phc'], phasersweep: ['phs'],
   // this engine's own extensions
   chorus: [], chorusrate: [], chorusdepth: [], chorusdelay: [], autopan: [], autopandepth: [],
-  acurve: [], dcurve: [], rcurve: [], veltone: [], rr: [], glide: [], mono: [], bend: [],
+  acurve: [], dcurve: [], rcurve: [], veltone: [], velgate: [], rr: [], glide: [], mono: [], slur: [], bend: [],
   vibdelay: [], vibrise: [], drift: [], driftrate: [], strum: [], strumdir: [],
   lshelf: [], lshelfdb: [], hshelf: [], hshelfdb: [], peak: [], peakdb: [], peakq: [], peak2: [], peak2db: [],
   peak2q: [], notch: [], notchq: [],

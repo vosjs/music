@@ -317,6 +317,7 @@ $: note("<[d3,f3,a3] [c3,e3,g3]>").s("horn_stac").orbit(4).room(0.4).roomtype("i
 |---|---|---|---|
 | `velocity` | scales the level. On layered sounds it also picks the recorded layer (soft hits are darker) | 0 to 1 | 1 |
 | `veltone` | velocity to tone on any source: softer notes are darker and up to 60 % shorter | 0 to 1 | 0 |
+| `velgate` | depth of velocity shortening for the hold and decay. Use `.veltone(0.4).velgate(0)` for darker soft notes that keep their written duration. | 0 to 1 | follows `veltone` |
 | `lpvel` (`velcutoff`) | synth voices (not samples, noise or the models; the same for the next two rows): velocity to cutoff, in octaves down at velocity 0 | octaves | 0.5 |
 | `lpenvvel` | synth voices: velocity to filter envelope depth. At 1 a note at velocity 0 gets no envelope | 0 to 1 | 0.5 |
 | `attvel` | synth voices: velocity to attack time. At 1 a note at velocity 0 has 3 times the attack | 0 to 1 | 0 |
@@ -325,6 +326,7 @@ $: note("<[d3,f3,a3] [c3,e3,g3]>").s("horn_stac").orbit(4).room(0.4).roomtype("i
 | `strumdir` | up: low to high. down (or a negative number): high to low | a word | up |
 | `glide` | portamento between touching notes: about 95 % of the interval is covered in this time. It also makes the part mono | s, try 0.04 to 0.12 | 0 |
 | `mono` | mono group id. Notes of the group that touch or overlap play legato: no retrigger, the pitch moves | any id | none |
+| `slur` | sampled mono lines only. Crossfade touching notes into each new recording with its own velocity, tone and automation. Set on the entire part with `.mono(1).slur(0.03)`. Leave gaps for tongued attacks and use `begin` on connected notes to bypass recorded transients. Use sustained samples with enough tail. | seconds, capped at 0.12 and half the shorter adjacent interval | 0 |
 | `bend` | pitch offset. Usually a ramp: `.bend(ramp(-2, 0, 'exp', 0.15))` scoops up into the note | semitones | 0 |
 | `vib`, `vibmod` | vibrato rate and depth | Hz, semitones | off, 0.5 |
 | `vibdelay` | the vibrato starts this long into the note | s | 0 |

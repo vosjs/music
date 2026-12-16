@@ -110,7 +110,7 @@ renders that differ.`,
     } else {
       writeFileSync(`${out}.facts.json`, JSON.stringify(pieceFacts(code, seconds), null, 2) + '\n')
       // one event a line would be a long file and one line an unreadable one: the head indented, the events packed
-      const { events, ...head } = soundingEvents(code, seconds)
+      const { events, ...head } = soundingEvents(code, seconds, p.seed)
       writeFileSync(`${out}.events.json`, JSON.stringify(head, null, 2).replace(/\n}$/, `,\n  "events": [\n${events.map((e) => `    ${JSON.stringify(e)}`).join(',\n')}\n  ]\n}\n`))
     }
     writeFileSync(out, encodeWav24(r.audio, r.sampleRate))
