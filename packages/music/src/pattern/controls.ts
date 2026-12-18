@@ -19,7 +19,7 @@ const CONTROLS: Record<string, string[]> = {
   delay: [], delaytime: ['dt', 'delayt'], delayfeedback: ['dfb', 'delayfb'],
   speed: [], begin: [], end: [], loop: [], loopBegin: ['loopb'], loopEnd: ['loope'], cut: [], unit: [],
   clip: ['legato'], shape: [], distort: ['dist'], crush: [], coarse: [], noise: [],
-  unison: [], detune: ['det'], spread: [],
+  unison: [], detune: ['det'], spread: [], sawpan: [], detuneamt: [],
   penv: [], pattack: ['patt'], pdecay: ['pdec'], psustain: ['psus'], prelease: ['prel'], panchor: [], pcurve: [],
   vib: ['vibrato', 'v'], vibmod: ['vmod'],
   fmi: ['fm'], fmh: [], fmattack: [], fmdecay: [], fmsustain: [], fmrelease: [], fmenv: [], fmwave: [],
