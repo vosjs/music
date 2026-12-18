@@ -1,5 +1,11 @@
 # @vosjs/music
 
+## 0.9.1
+
+### Patch Changes
+
+- 892f5f1: Preserve fractional render durations in provenance so the seconds match the facts and events files exactly.
+
 ## 0.9.0
 
 ### Minor Changes
