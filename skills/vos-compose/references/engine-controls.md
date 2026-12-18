@@ -25,7 +25,7 @@ Without these, a control holds one value for the whole note, read at the note's 
 Controls that can move inside a note: `gain`, `postgain`, `lpf`, `hpf`, `bpf`, `lpq`, `hpq`, `bpq`, `pan`, `room`,
 `delay`, `dry`, `vib`, `vibmod`, `bend`, `speed`, `tremolo`, `phaser`, `phaserdepth`, `chorus`, `chorusrate`,
 `autopan`, `autopandepth`, the EQ controls (`lshelf`, `peak`, `notch` and their partners), and the dubstep tools
-`fmi`, `fmfb`, `formant`, `formantmix`, `ott`, `clipdb` (section 11), and `comb`, `combfb`, `combdetune`,
+`fmi`, `fmfb`, `formant`, `formantmix`, `ott`, `clipdb` (section 11), `detuneamt` (section 8), and `comb`, `combfb`, `combdetune`,
 `combdamp`, `flanger`, `flangerrate`, `flangerdepth`, `flangerdelay`, `flangerfb`, `phaserfb`, `tattack`, `tsustain`,
 `wsdrive`, `wsmix`, `voq`, `vtilt`, `vbreath`, `wtpos` (section 12). For a repeating wobble inside a note use the
 per-note LFO of section 11 instead of a lane.
@@ -402,6 +402,11 @@ curved envelopes, a key-tracked filter and velocity-sensitive brightness. Each p
 - `jpsaw` is a JP-8000 style supersaw: 7 saws, a high-pass that follows the note, voices alternating left and
   right. Its `detune` is the 0 to 1 knob (0.5 puts the outer saws about 18 cents out, 0.75 about 45, 1 about
   200). `ssmix` is the side-saw mix, 0 to 1 (default 0.5). `spread` defaults to 0.6.
+- `sawpan("even")` balances either stack left to right. Without it a `jpsaw` at `spread(1)` is about 2.5 dB louder on
+  the right and a `supersaw` of 5 or 7 voices about 1.5 dB. Use it on every new wide stack; leave it off only to
+  keep an older piece as it was.
+- `detuneamt` scales the detune of either stack and can move inside a note: `.detune(0.4).detuneamt(ramp(0.1, 1, 'exp'))`
+  opens a held chord from narrow to wide. 1 is the written `detune`.
 
 ```js
 setcpm(100 / 4)

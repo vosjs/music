@@ -295,6 +295,15 @@ const JP_OFFSETS = [-0.11002313, -0.06288439, -0.01952356, 0, 0.01991221, 0.0621
 const JP_DETUNE = [10028.7312891634, -50818.8652045924, 111363.4808729368, -138150.6761080548, 106649.6679158292,
   -53046.9642751875, 17019.9518580080, -3425.0836591318, 404.2703938388, -24.1878824391, 0.6717417634, 0.0030115596]
 export const jpDetune = (x: number) => JP_DETUNE.reduce((acc, c) => acc * x + c, 0)
+/** which side voice i of an n-saw stack sits on: -1 left, 1 right, 0 centre. `sawpan("even")`: the two voices of each
+ *  detune pair go to opposite sides, sides alternate from pair to pair and an odd stack's middle voice is centred,
+ *  so left and right carry the same level. Without it (the first law): even voices right, odd voices left. */
+export const sawSide = (i: number, n: number, even: boolean, centre = -1): number => {
+  if (!even) return i === centre ? 0 : i % 2 === 0 ? 1 : -1
+  if (2 * i === n - 1) return 0
+  const pair = Math.min(i, n - 1 - i), low = pair % 2 === 0 ? -1 : 1
+  return 2 * i < n - 1 ? low : -low
+}
 export const jpMix = (m: number): [number, number] => [-0.55366 * m + 0.99785, -0.73764 * m * m + 1.2841 * m + 0.044372]
 
 /** PWM (saw minus delayed saw) level, matched to the PeriodicWave pulse (measured) */
@@ -336,7 +345,7 @@ const LANE_OK = new Set(['gain', 'postgain', 'cutoff', 'hcutoff', 'bandf', 'reso
   'vib', 'vibmod', 'bend', 'speed', 'dry', 'tremolo', 'phaser', 'phaserdepth', 'chorus', 'chorusrate', 'autopan', 'autopandepth',
   'lshelf', 'lshelfdb', 'hshelf', 'hshelfdb', 'peak', 'peakdb', 'peakq', 'peak2', 'peak2db', 'peak2q', 'notch', 'notchq',
   // dubstep tools
-  'formant', 'formantmix', 'fmi', 'fmfb', 'ott', 'clipdb',
+  'detuneamt', 'formant', 'formantmix', 'fmi', 'fmfb', 'ott', 'clipdb',
   // dubstep tools, round 2
   'comb', 'combfb', 'combdetune', 'combdamp', 'flanger', 'flangerrate', 'flangerdepth', 'flangerdelay', 'flangerfb', 'phaserfb',
   'tattack', 'tsustain', 'wsdrive', 'wsmix', 'voq', 'vtilt', 'vbreath', 'wtpos'])
@@ -1142,23 +1151,26 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         const n = Math.max(1, Math.round(Number(v.unison ?? 5)))
         const det = Number(v.detune ?? 0.18)
         const spread = n > 1 ? Number(v.spread ?? 0.6) : 0
+        const even = String(v.sawpan) === 'even', open = valueFn(v.detuneamt, 1), opens = isLane(v.detuneamt)
         const merger = ctx.createChannelMerger(2)
         merger.connect(oscIn)
         for (let i = 0; i < n; i++) {
           const o = ctx.createOscillator()
           o.setPeriodicWave(sawWave())
           o.frequency.value = freq
-          o.detune.value = n > 1 ? (i / (n - 1) - 0.5) * det * 100 : 0
+          const cents = n > 1 ? (i / (n - 1) - 0.5) * det * 100 : 0
+          o.detune.value = opens ? 0 : cents * open(0)
           freqTargets.push(o.detune)
           freqHz.push(o.frequency)
-          const side = i % 2 === 0 ? 1 : -1 // even voices lean right
+          const side = sawSide(i, n, even)
           const gL = ctx.createGain(), gR = ctx.createGain()
           const g = 1 / Math.sqrt(n)
           gL.gain.value = g * Math.sqrt((1 - side * spread) / 2) * (n === 1 ? 1 : 1)
           gR.gain.value = g * Math.sqrt((1 + side * spread) / 2)
           o.connect(gL); o.connect(gR)
           gL.connect(merger, 0, 0); gR.connect(merger, 0, 1)
-          if (vc && (vc.analog > 0 || vc.phase !== undefined)) startOsc(o, freq, i)
+          if (opens) startOsc(o, freq, i, { rate: 200, detune: (t) => cents * open(t - t0) })
+          else if (vc && (vc.analog > 0 || vc.phase !== undefined)) startOsc(o, freq, i)
           else { o.start(t0); o.stop(stopAt) }
         }
       } else if (s === 'jpsaw') {
@@ -1169,6 +1181,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         const [cg, sg] = jpMix(Math.min(1, Math.max(0, num(v.ssmix, 0.5))))
         const norm = 1 / Math.sqrt(cg * cg + 6 * sg * sg)
         const spread = num(v.spread, 0.6)
+        const even = String(v.sawpan) === 'even', open = valueFn(v.detuneamt, 1), opens = isLane(v.detuneamt)
         const merger = ctx.createChannelMerger(2)
         const hp = ctx.createBiquadFilter()
         hp.type = 'highpass'
@@ -1180,17 +1193,18 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           const o = ctx.createOscillator()
           o.type = 'sawtooth'
           o.frequency.value = freq
-          o.detune.value = 1200 * Math.log2(1 + off * D)
+          const cents = (k: number) => 1200 * Math.log2(1 + off * D * k)
+          o.detune.value = opens ? 0 : cents(open(0))
           freqTargets.push(o.detune)
           freqHz.push(o.frequency)
-          const side = i === 3 ? 0 : i % 2 === 0 ? 1 : -1
+          const side = sawSide(i, 7, even, 3)
           const g = (i === 3 ? cg : sg) * norm
           const gL = ctx.createGain(), gR = ctx.createGain()
           gL.gain.value = g * Math.sqrt((1 - side * spread) / 2) * Math.SQRT2
           gR.gain.value = g * Math.sqrt((1 + side * spread) / 2) * Math.SQRT2
           o.connect(gL); o.connect(gR)
           gL.connect(merger, 0, 0); gR.connect(merger, 0, 1)
-          startOsc(o, freq, i, { free: true })
+          startOsc(o, freq, i, opens ? { free: true, rate: 200, detune: (t) => cents(open(t - t0)) } : { free: true })
         })
       } else if (s === 'pulse' && num(v.pwm, 0) > 0) {
         // PWM (this engine's own): pulse(t) = saw(t) - saw(t - pw/f): two of Chrome's band-limited saws, the second lagging the
