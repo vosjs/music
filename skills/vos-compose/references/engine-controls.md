@@ -25,7 +25,7 @@ Without these, a control holds one value for the whole note, read at the note's 
 Controls that can move inside a note: `gain`, `postgain`, `lpf`, `hpf`, `bpf`, `lpq`, `hpq`, `bpq`, `pan`, `room`,
 `delay`, `dry`, `vib`, `vibmod`, `bend`, `speed`, `tremolo`, `phaser`, `phaserdepth`, `chorus`, `chorusrate`,
 `autopan`, `autopandepth`, the EQ controls (`lshelf`, `peak`, `notch` and their partners), and the dubstep tools
-`fmi`, `fmfb`, `formant`, `formantmix`, `ott`, `clipdb` (section 11), `detuneamt` (section 8), and `comb`, `combfb`, `combdetune`,
+`fmi`, `fmfb`, `formant`, `formantmix`, `ott`, `clipdb` (section 11), `detuneamt` (section 6), and `comb`, `combfb`, `combdetune`,
 `combdamp`, `flanger`, `flangerrate`, `flangerdepth`, `flangerdelay`, `flangerfb`, `phaserfb`, `tattack`, `tsustain`,
 `wsdrive`, `wsmix`, `voq`, `vtilt`, `vbreath`, `wtpos` (section 12). For a repeating wobble inside a note use the
 per-note LFO of section 11 instead of a lane.

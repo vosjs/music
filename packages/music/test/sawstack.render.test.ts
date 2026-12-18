@@ -12,7 +12,7 @@ const at = (t: number) => Math.round(t * SR)
 const same = (a: Stereo, b: Stereo) => renderDiff(a, b, SR).peakDb
 const said = (d: number) => (d === -Infinity ? 'bit-identical' : `differ by ${d.toFixed(1)} dBFS`)
 const STACKS = [['jpsaw', ''], ['supersaw', '.unison(5)'], ['supersaw', '.unison(7)'], ['supersaw', '.unison(8)']] as const
-// 64 short notes with a wide detune: the saws start at random phases and beat slowly, so a few long notes would
+// many short notes with a wide detune: the saws start at random phases and beat slowly, so a few long notes would
 // measure that chance and not the law
 const piece = (s: string, x: string) => `setcpm(60)\n$: note("c3 e3 g3 b3 d4 f4 a4 c5 eb3 gb3 bb3 db4 ab3 b4 e4 g4").fast(0.5).s("${s}").detune(0.6).spread(1).attack(0.01).release(0.02).gain(0.2)${x}`
 
