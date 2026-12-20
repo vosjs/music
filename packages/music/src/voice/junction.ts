@@ -66,12 +66,22 @@ export const CLOCK_MODULE = `(() => {
 })()`
 let collecting: Leaf[] | null = null
 let releaseLeaf: ((l: Leaf) => void) | null = null
+let worklets: AudioNode[] | null = null
+let unplug: ((n: AudioNode) => void) | null = null
 
-/** run fn and return its result with a function that removes the anchors fn's connections added (a voice's) */
+/** run fn and return its result with a function that removes the anchors fn's connections added (a voice's) and
+ *  unplugs the worklet nodes it made. Call it once the voice is detached from everything that sounds. */
 export function collectAnchors<T>(fn: () => T): [T, () => void] {
-  const prev = collecting, mine: Leaf[] = []
+  const prev = collecting, prevW = worklets, mine: Leaf[] = [], nodes: AudioNode[] = []
   collecting = mine
-  try { return [fn(), () => { for (const l of mine) releaseLeaf?.(l); mine.length = 0 }] } finally { collecting = prev }
+  worklets = nodes
+  try {
+    return [fn(), () => {
+      for (const l of mine) releaseLeaf?.(l)
+      for (const n of nodes) unplug?.(n)
+      mine.length = nodes.length = 0
+    }]
+  } finally { collecting = prev; worklets = prevW }
 }
 
 export function installDeterministicSumming(): void {
@@ -160,6 +170,19 @@ export function installDeterministicSumming(): void {
     owned.get(l.src)?.delete(l.key)
   }
   releaseLeaf = remove
+  // Chrome keeps an AudioWorkletNode, and all that is wired to it, for as long as its context lives, and goes on
+  // visiting it: left in their finished voices, the filters of a long piece made its render time grow with the square
+  // of its length. The voice is silent and detached here, so its connections go without an anchor in their place.
+  unplug = (n) => {
+    for (const root of roots.get(n)?.values() ?? []) for (let s: Slot | null = root; s; s = s.next) {
+      for (const l of s.leaves) { unwire(l.src, l.out, s); owned.get(l.src)?.delete(l.key); bump(s, -1) }
+      s.leaves.length = 0
+      if (s.parent) disconnect0.call(s.dest)
+    }
+    for (const l of owned.get(n)?.values() ?? []) { const s = l.parent; s.leaves.splice(s.leaves.indexOf(l), 1); bump(s, -1) }
+    owned.delete(n)
+    disconnect0.call(n)
+  }
 
   proto.connect = function (this: AudioNode, dest: Dest, output = 0, input = 0) {
     if (!(dest instanceof AudioNode) && !(dest instanceof AudioParam)) return connect0.apply(this, arguments as any)
@@ -219,6 +242,7 @@ export function installDeterministicSumming(): void {
   class ClockedNode extends Node0 {
     constructor(ctx: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
       super(ctx, name, options)
+      worklets?.push(this)
       const p = this.parameters.get('vosClock')
       if (p && ctx instanceof OfflineAudioContext) {
         // the quantum index, rising by 1 per 128 frames (k-rate: read at each quantum's first frame). Chrome starts a
