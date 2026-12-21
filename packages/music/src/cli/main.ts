@@ -24,8 +24,8 @@ ${COMMANDS.map((c) => `  ${c.name.padEnd(18)} ${c.summary}`).join('\n')}
 
 A render needs two things beside this package. The sound files: \`${name} sounds fetch <dir>\` downloads them
 once (about 1.1 GB), and VOS_MUSIC_SOUNDS names that folder. A browser, through the playwright package: the
-installed Google Chrome, or with --pinned (or VOS_MUSIC_BROWSER=chromium) the Chromium that
-\`playwright install chromium\` downloads.
+Chromium that \`playwright install chromium\` downloads, or the installed Google Chrome where that is missing
+(VOS_MUSIC_BROWSER=chrome asks for it).
 
 A piece is JavaScript and a render runs it: render only code you would run yourself.`
 
@@ -33,7 +33,7 @@ A piece is JavaScript and a render runs it: render only code you would run yours
 function hint(e: Error): string | undefined {
   const m = e.message
   if (/Cannot find (package|module) 'playwright'/.test(m)) return 'A render runs in a browser through the playwright package, which is not installed here: npm i playwright'
-  if (/Executable doesn't exist|distribution 'chrome' is not found|playwright install/i.test(m)) return 'No browser to render in. Install Google Chrome, or run `npx playwright install chromium` and render with --pinned or VOS_MUSIC_BROWSER=chromium.'
+  if (/Executable doesn't exist|distribution 'chrome' is not found|playwright install/i.test(m)) return 'The browser to render in is not installed here. Run `npx playwright install chromium`, or install Google Chrome and render with VOS_MUSIC_BROWSER=chrome.'
   return undefined
 }
 

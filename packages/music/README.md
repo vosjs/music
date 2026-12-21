@@ -16,14 +16,16 @@ $: chord("<Cm7 Fm7>").voicing().s("triangle").room(0.3)
 
 ```bash
 npm i @vosjs/music playwright
+npx playwright install chromium                  # once: the browser a render runs in
 npx vos-music sounds fetch ~/vos-music-sounds    # once, about 1.1 GB
 export VOS_MUSIC_SOUNDS=~/vos-music-sounds
 npx vos-music render piece.js 48 out.wav         # 48 seconds, as a mastered WAV
 npx vos-music render piece.js bars.wav --bars 9..12 --times 4   # only those bars, four times over
 ```
 
-A render runs in the installed Google Chrome, or with `--pinned` in the
-Chromium that `npx playwright install chromium` downloads.
+A render runs in that Chromium, or in the installed Google Chrome where it is
+missing. `--pinned` holds a render to Chromium, and `VOS_MUSIC_BROWSER=chrome`
+asks for Chrome.
 `npx vos-music --help` lists the other commands: `check`, `sounds`,
 `tempo`, `notes-check`, `arrangement-check` and `clarity-check`.
 

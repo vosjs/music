@@ -33,8 +33,9 @@ a picture of the piece is drawn from.
           sounds that need a credit). A sound outside the set stops it.
 --sounds  the sounds directory. Default: $VOS_MUSIC_SOUNDS.
 --pinned  renders in the Chromium build this version of Playwright pins (install it once with
-          \`playwright install chromium\`) instead of the installed Chrome: the build a release is made on,
-          since it is the same on every machine.
+          \`playwright install chromium\`) or not at all: the build a release is made on, since it is the
+          same on every machine. Without it a render uses that build too, and the installed Chrome where it
+          is missing. VOS_MUSIC_BROWSER=chrome asks for Chrome.
 --stems   also writes the piece as stems, to <out.wav>.stems/<name>.wav: drums, bass and other (groups), one
           per \`$:\` statement (parts) or one per bus (orbits). A stem is taken before the end of the master
           chain (no limiter), and every stem is written at one common gain, so the files add up to the mix
