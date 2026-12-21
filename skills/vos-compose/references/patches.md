@@ -16,6 +16,11 @@ that is not recommended, and the patches no listener has heard. Sampled sounds a
   they do not replace the design.
 - Synth-led pieces passed once the patches were designed **and** the structure was a human one: two tech house
   pieces (passed; rated 5) and a trailer pulse (taken for the human track).
+- A chord part on the sampled FM electric piano (`epiano_fm`) was the sound a listener named as one "AI uses a
+  lot". Heard blind among twelve key sounds on one phrase, at one loudness, it was the only one called cheap;
+  with tremolo, chorus and saturation added it was "fine". The designed keys in 3.9, `felt_piano`, a soft
+  `grand_pedal` and `vibraphone` were all kept. Heard blind in a drum and bass piece with only the chord sound
+  changed, the listener picked out the `epiano_fm` version and heard the other four as alike.
 - Patches do not rescue a weak composition. A chill house piece whose hook and pad were moved to recorded guitar
   and strings was still "clearly AI ... terrible"; a synth-funk piece kept its good patches through an over-filled
   rewrite and fell to 2.
@@ -283,6 +288,67 @@ cents), `attack` (0.05 for stabs of strings, 0.3 for a slow bed).
 A nu-disco piece passed with it. Two disco-funk pieces that passed or scored 4 used the sampled
 `strings_ensemble` and recorded guitars instead.
 
+### 3.9 Keys: designed electric piano, reed keys, poly keys
+
+These three were heard blind alone, on one phrase of held chords, stabs at three velocities and a short tune, and
+all three were kept. In a drum and bass piece with only the chord sound changed, the listener heard them
+and `felt_piano` as alike, and picked out the sampled `epiano_fm` they replaced. They have not carried a
+piece that was judged as a whole.
+
+**Designed electric piano.** A CC0 stand-in for the credited `rhodes`. A sine modulated by a sine at the same
+pitch, with the modulation falling away after the attack, gives the bark of a hard note that mellows; a second
+layer at 14 times the pitch, about 50 ms long, is the tine. The slow `autopan` on the bus is the stereo tremolo.
+
+```js
+setcpm(90 / 4)
+const comp = note("<[e3,g3,b3,d4] [a3,c4,e4,g4]>").struct("x@3 x@3 x@2").velocity("0.85 0.55 0.7")
+const keys = (p) => p.attack(0.004).release(0.45).clip(1).strum(0.014).veltone(0.6).hpf(120).lpf(4200)
+  .room(0.14).roomtype('plate').roomsize(1).roompre(0.015).roomhp(400).orbit(3)
+$: keys(comp.s("sine").fmi(0.85).fmh(1).fmdecay(0.6).fmsustain(0.1)).decay(2.0).sustain(0.22)
+  .chorus(0.25).chorustype("juno1").gain(0.3)
+$: keys(comp.s("sine").fmi(0.5).fmh(14).fmdecay(0.05)).decay(0.1).sustain(0).gain(0.045)
+mix(3, { autopan: 0.8, autopandepth: 0.25, width: 1.2, sat: 0.2, sattype: 'tube', satmix: 0.5 })
+```
+
+Start with: `fmi` on the body. 0.85 is the mellow piano above; 1.4 with the tine at `gain(0.08)` and no chorus is
+a plainer stage piano; 2.0 barks, and went through a slow phaser on the bus (`phaser: 0.22, phaserdepth: 0.5`).
+For a glassier tine give the second layer `fmi(1.1).fmh(3).fmdecay(0.18)` and `decay(0.5)`. All four were kept.
+
+**Reed keys.** A narrow pulse and a triangle through the OTA filter, opened by each note and by how hard it is
+played, with a mono tremolo and tube on the bus: the reed electric piano's place in a mix.
+
+```js
+setcpm(90 / 4)
+const comp = note("<[e3,g3,b3,d4] [a3,c4,e4,g4]>").struct("x@3 x@3 x@2").velocity("0.85 0.55 0.7")
+const keys = (p) => p.attack(0.003).decay(1.1).sustain(0.18).release(0.25).clip(1).strum(0.01).hpf(110)
+  .ftype('ota').lpf(900).lpenv(2.6).lpdecay(0.35).lpsustain(0.15).lpkey(0.6).lpenvvel(0.8)
+  .tremolo(5.6).tremoloshape("sine").tremolodepth(0.3)
+  .room(0.14).roomtype('plate').roomsize(1).roompre(0.015).roomhp(400).orbit(3)
+$: keys(comp.s("pulse").pw(0.32)).gain(0.7).pan(0.4)
+$: keys(comp.s("triangle")).gain(0.64).pan(0.6)
+mix(3, { sat: 0.4, sattype: 'tube', satmix: 0.6, peak: 2200, peakdb: -3, peakq: 0.9 })
+```
+
+Start with: `lpenv` (1.5 soft to 3.5 biting), `pw` (0.25 thin and nasal to 0.45 hollow), `tremolodepth` (0 for
+none). At equal `gain` it is about 10 dB quieter than the electric piano above: the gains here are already raised.
+
+**Poly keys.** A saw and a narrow pulse through the OTA filter with its chorus, a sine an octave up for the
+attack: the chord sound of an analog polysynth, played short.
+
+```js
+setcpm(90 / 4)
+const comp = note("<[e3,g3,b3,d4] [a3,c4,e4,g4]>").struct("x@3 x@3 x@2").velocity("0.85 0.55 0.7")
+const keys = (p) => p.attack(0.004).decay(0.9).sustain(0.3).release(0.4).clip(1).strum(0.01).hpf(120)
+  .ftype('ota').lpf(700).res(0.25).lpenv(2.8).lpdecay(0.5).lpsustain(0.2).lpkey(0.5).lpenvvel(0.7)
+  .chorus(0.5).chorustype("juno1").room(0.12).roomtype('plate').roomsize(1).orbit(3)
+$: keys(comp.s("sawtooth").vcodrift(2)).gain(0.44)
+$: keys(comp.s("pulse").pw(0.28).pwm(0.1).pwmrate(0.3)).gain(0.28)
+$: keys(comp.s("sine").add(note(12))).gain(0.08)
+```
+
+Start with: `lpf` and `lpenv` together (a lower `lpf` with more `lpenv` plucks; a higher `lpf` with less holds
+open), `decay` (0.4 a stab to 1.5 a held chord), `chorus` (0.3 to 0.6).
+
 ## 4. Not recommended: the chillwave Juno pad
 
 A saw with `subosc(0.9)` on one side and a pulse with `pw(0.4)`, `pwm(0.25)` and `pwmrate(0.37)` on the other, both
@@ -357,27 +423,7 @@ Start with: `detune` (0.2 tight to 0.45 wide; past that the pitch blurs), `ssmix
 are), the top of the `lpf` range. Seven saws already fill the band: one stack per piece, high-passed, with nothing
 else sustained beside it.
 
-### 5.3 Designed electric piano
-
-A CC0 stand-in for the credited `rhodes`. A sine modulated by a sine at the same pitch, with the modulation falling
-away after the attack, gives the bark of a hard note that mellows; a second layer at 14 times the pitch, 60 ms
-long, is the tine. The slow `autopan` on the bus is the stereo tremolo. Not heard by the listener.
-
-```js
-setcpm(90 / 4)
-const comp = note("<[e3,g3,b3,d4] [a3,c4,e4,g4]>").struct("x@3 x@3 x@2").velocity("0.85 0.55 0.7")
-const keys = (p) => p.attack(0.003).release(0.35).clip(1).strum(0.012).veltone(0.5).hpf(140)
-  .room(0.14).roomtype('plate').roomsize(1).roompre(0.015).roomhp(400).orbit(3)
-$: keys(comp.s("sine").fmi(1.4).fmh(1).fmdecay(0.5).fmsustain(0.12)).decay(1.6).sustain(0.25).gain(0.3)
-$: keys(comp.s("sine").fmi(0.6).fmh(14).fmdecay(0.06)).decay(0.12).sustain(0).gain(0.08)
-mix(3, { autopan: 1.2, autopandepth: 0.35, width: 1.3, peak: 300, peakdb: -3, peakq: 0.8 })
-```
-
-Start with: `fmi` on the body (0.8 mellow to 2.2 barking), the tine layer's `gain` (0.04 to 0.12), `autopandepth`
-(0 for a dry stage piano). For a part that must read as a played instrument, `felt_piano` and `vibraphone` are
-the tested choices: sampled players passed, and this patch has no verdict.
-
-### 5.4 The `pluck` models
+### 5.3 The `pluck` models
 
 Not on a hook: a chill house hook on `pluck:nylon` was heard as "the synths part sounds too ai". For an arpeggio
 under other parts, with a recorded or designed alternative (3.5) rendered beside it. `pluck:steel` is a string model: every note decays by its own pitch and
@@ -429,8 +475,8 @@ normal here.
 
 ## 8. Limits
 
-- No patch has a verdict of its own. A verdict belongs to a whole piece; "passed" above means the patch sat in a
-  piece that passed.
+- No patch but the keys of 3.9 has a verdict of its own. A verdict belongs to a whole piece; "passed" above means
+  the patch sat in a piece that passed, and 3.9 says what its own test was.
 - The synth-funk patches with every note rewritten into a busier arrangement scored 2 of 5, under the piece they
   came from. Patches add to a clear arrangement and do not carry a crowded one.
 - The engine has no patch store. A patch is a helper function in the piece's own code, as in the blocks above.
