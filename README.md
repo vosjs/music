@@ -47,6 +47,7 @@ the browser a render runs in:
 
 ```bash
 npm i @vosjs/music playwright
+npx playwright install chromium
 ```
 
 The sound files are in neither git nor the package. Download them once (about
@@ -59,10 +60,11 @@ npx vos-music render piece.js 48 out.wav
 ```
 
 `render` takes the piece, a length in seconds and where to write the WAV. It
-renders in the installed Google Chrome. With `--pinned` (or
-`VOS_MUSIC_BROWSER=chromium`) it renders in the Chromium build that
-`npx playwright install chromium` downloads, which is the same on every
-machine.
+renders in the Chromium build that `npx playwright install chromium`
+downloads, which is the same on every machine, and in the installed Google
+Chrome where that build is missing. `--pinned` (or
+`VOS_MUSIC_BROWSER=chromium`) holds it to that build, and
+`VOS_MUSIC_BROWSER=chrome` asks for Chrome.
 
 | Command | What |
 | --- | --- |

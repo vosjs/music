@@ -28,7 +28,7 @@ pnpm install
 pnpm test            # the notation and the pure maths: no browser, no sounds
 pnpm typecheck
 pnpm build
-pnpm test:render     # renders: needs Chrome and the sounds directory
+pnpm test:render     # renders: needs a browser and the sounds directory
 ```
 
 A render needs the sound files, which are not in git. Download them once
@@ -42,9 +42,9 @@ here as `pnpm --filter @vosjs/music <command>`. Each is one function in
 its line in the command's `--help`.
 
 CI runs the fast tests and, in a job of its own, the render tests in the
-Chromium that Playwright pins. To render in that browser locally, run
-`pnpm --filter @vosjs/music exec playwright install chromium` once and set
-`VOS_MUSIC_BROWSER=chromium`.
+Chromium that Playwright pins. A render here uses the same one once
+`pnpm --filter @vosjs/music exec playwright install chromium` has been run,
+and the installed Chrome until then.
 
 ## Changing how something sounds
 

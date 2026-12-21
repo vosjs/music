@@ -102,7 +102,7 @@ async function main() {
   const first = await until('the first take of both pieces', async () => { const p = await projectNow(); return p.pieces.length === 2 && p.pieces.every((x) => x.takes.length === 1 && x.status.state === 'idle') && p })
   console.log(`both pieces rendered in ${((Date.now() - t0) / 1000).toFixed(1)} s`)
 
-  const browser = await chromium.launch({ channel: process.env.VOS_MUSIC_BROWSER === 'chromium' ? undefined : 'chrome', args: ['--autoplay-policy=no-user-gesture-required'] })
+  const browser = await chromium.launch({ channel: process.env.VOS_MUSIC_BROWSER === 'chrome' ? 'chrome' : undefined, args: ['--autoplay-policy=no-user-gesture-required'] })
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const page = await context.newPage()
   const trouble: string[] = []
