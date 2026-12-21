@@ -16,7 +16,8 @@
       "@vosjs/music/node": ["../../packages/music/src/node/index.ts"],
       "@vosjs/music/checks": ["../../packages/music/src/checks/index.ts"],
       "@vosjs/music/pattern": ["../../packages/music/src/pattern/index.ts"],
-      "@vosjs/music/master": ["../../packages/music/src/master/index.ts"]
+      "@vosjs/music/master": ["../../packages/music/src/master/index.ts"],
+      "@vosjs/music/view": ["../../packages/music/src/view/index.ts"]
     }
   },
   "include": ["src", "test", "*.ts"],

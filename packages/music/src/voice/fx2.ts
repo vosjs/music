@@ -454,7 +454,8 @@ export function addAutoSub<E extends Ev>(evs: E[]): E[] {
     }
     if (has(v, 'glide')) value.glide = v.glide
     // (a stem render: the sub of a muted note is muted too)
-    subs.push({ t: e.t, dur: e.dur, value, ...((e as { mute?: boolean }).mute ? { mute: true } : {}) } as E)
+    // (and in a split render it is in its note's stem)
+    subs.push({ t: e.t, dur: e.dur, value, ...((e as { mute?: boolean }).mute ? { mute: true } : {}), ...((e as { stem?: number }).stem !== undefined ? { stem: (e as { stem?: number }).stem } : {}) } as E)
   }
   return [...evs, ...subs].sort((a, b) => a.t - b.t)
 }

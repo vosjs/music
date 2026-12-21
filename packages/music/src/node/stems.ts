@@ -34,29 +34,12 @@ import type { MixInput } from '../voice/engine.ts'
 import { launchBrowser } from './launch.ts'
 import { excerptOf, finishPiece, provenanceOf, type Provenance, type RenderPieceOptions, type RenderPieceResult } from './piece.ts'
 import { renderEvents, type RenderEventsResult } from './render.ts'
+import { planStems, type StemBy, type StemPart } from '../live/plan.ts'
 
-/** one part of the piece (a `$:` statement), as the stems see it */
-export interface StemPart {
-  /** its place in piece.parts */
-  index: number
-  /** the line of its `$:` */
-  line: number
-  /** the name of a `// part: name` comment, or else the name its expression is built on, or else its sound */
-  name: string
-  /** what the notes checker takes the part for */
-  role: PartRole
-  /** the sound most of its events play */
-  sound: string
-  /** the orbits (buses) its events go to */
-  orbits: number[]
-  /** how many events it has in the render */
-  events: number
-}
+const orbitOf = (e: PatternEvent) => { const o = Number(e.value?.orbit ?? 1); return Number.isFinite(o) ? o : 1 }
 
-/** How parts are grouped into stems: `groups` (drums, bass, other: every part by its role), `parts` (one
- *  stem per `$:` statement), `orbits` (one per bus, which is the cut that adds up exactly whatever the buses
- *  do), or a function that names the stem of a part (no name: the part is in no stem). */
-export type StemBy = 'groups' | 'parts' | 'orbits' | ((part: StemPart) => string | null | undefined)
+export { planStems, type StemBy, type StemPart } from '../live/plan.ts'
+
 
 export interface RenderStemsOptions extends RenderPieceOptions {
   by?: StemBy
@@ -103,8 +86,6 @@ export interface RenderStemsResult {
   ms: number
 }
 
-const slug = (s: string) => s.replace(/[^A-Za-z0-9._+-]+/g, '-').replace(/^-+|-+$/g, '') || 'part'
-const orbitOf = (e: PatternEvent) => { const o = Number(e.value?.orbit ?? 1); return Number.isFinite(o) ? o : 1 }
 
 /** sample peak of a stereo buffer in dBFS */
 export function peakDb(a: Stereo): number {
@@ -127,40 +108,6 @@ export function stemResidualDb(mix: Stereo, stems: Stereo[]): number {
   }
   if (ref === 0) return diff === 0 ? -Infinity : Infinity
   return diff === 0 ? -Infinity : 10 * Math.log10(diff / ref)
-}
-
-/** The parts of a piece and, for a grouping, the stem each event belongs to (null: none). Pure: no render. */
-export function planStems(code: string, seconds: number, by: StemBy = 'groups', roles: Record<string, PartRole> = {}): { parts: StemPart[]; names: string[]; stemOf: (string | null)[]; events: PatternEvent[] } {
-  const piece = evaluate(code)
-  const events = piece.events(seconds)
-  const partOf = piece.eventParts(seconds)
-  const written = partsOf(code, seconds)
-  const role = new Map<number, PartRole>()
-  for (const el of buildElements(written, roles)) for (const i of el.parts) role.set(i, el.role)
-  const parts: StemPart[] = piece.partInfo.map((info, index) => {
-    const mine = events.filter((_, k) => partOf[k] === index)
-    const count = new Map<string, number>()
-    for (const e of mine) { const s = String(e.value?.s ?? 'synth'); count.set(s, (count.get(s) ?? 0) + 1) }
-    const sound = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'silent'
-    const name = info.label ?? written[index]?.ident ?? sound
-    // a role the caller names for the part wins over the checker's reading, whatever the part plays
-    const named = roles[name] ?? roles[sound]
-    return { index, line: info.line, name, role: named ?? role.get(index) ?? 'other', sound, orbits: [...new Set(mine.map(orbitOf))].sort((a, b) => a - b), events: mine.length }
-  })
-  const width = String(parts.length).length
-  const nameOf = (p: StemPart): string | null => {
-    if (by === 'groups') return p.role === 'drums' || p.role === 'bass' ? p.role : 'other'
-    if (by === 'parts') return `${String(p.index + 1).padStart(width, '0')}-${slug(p.name)}`
-    if (typeof by === 'function') { const n = by(p); return n === null || n === undefined || n === '' ? null : slug(String(n)) }
-    return null
-  }
-  const stemOf = events.map((e, k) => (by === 'orbits' ? `orbit-${orbitOf(e)}` : nameOf(parts[partOf[k]])))
-  const names: string[] = []
-  const order = by === 'groups' ? ['drums', 'bass', 'other'] : []
-  for (const n of [...order.filter((o) => stemOf.includes(o)), ...stemOf]) if (n !== null && !names.includes(n)) names.push(n)
-  if (by === 'orbits') names.sort((a, b) => Number(a.slice(6)) - Number(b.slice(6)))
-  if (by === 'parts') names.sort()
-  return { parts, names, stemOf, events }
 }
 
 /** A piece's code -> the finished master, the mix before the end of the master chain, and its stems. */
