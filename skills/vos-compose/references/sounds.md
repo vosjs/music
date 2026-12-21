@@ -91,7 +91,7 @@ Names in brackets are aliases that play the same sound.
 | | `organ_perc` (`gm_percussive_organ`) | organ with a percussion click, C2 to C7. Comping stabs |
 | | `organ_rock` | drawbar organ with its rotary speaker running fast, recorded in (about 6 Hz, left and right), C2 to C7, held notes loop. For a rotary that changes speed use `organ_drawbar` with `rotary` (engine-controls section 14) |
 | | `gm_clavinet` | FM clavinet patch, C3 to C7 |
-| | `epiano_fm` | FM electric piano (a TX81Z patch in the DX tine-piano style), C1 to C7, 3 velocity layers, mono. Bright bell attack at high velocity, round at low: the tropical and 80s-pop keys |
+| | `epiano_fm` | FM electric piano (a TX81Z patch in the DX tine-piano style), C1 to C7, 3 velocity layers, mono. Bright bell attack at high velocity, round at low: the tropical and 80s-pop keys. Not the default chord keys: carrying the chords of a drum and bass piece it was heard as cheap, alone and in the mix ([patches.md](patches.md) section 1). For electric-piano chords use the designed keys of patches.md 3.9 |
 | bass | `bass_finger` (`gm_electric_bass_finger`) | fingered electric bass, E1 to C4, sounds at written pitch. `.vlayers(1)`: 3 layers x 2 takes; `.vlayers(2)`: the whole recording, 4 layers x 4 takes |
 | | `bass_finger_stac`, `bass_stac`, `bass_ghost` | the same bass's staccato notes (E1 to C4, 3 takes); a second, darker bass's staccato notes (E1 to G3, 3 takes) and its ghost notes (dead, fret-hand muted; 2 layers x 3 takes, at their recorded level under `bass_stac`). The funk bass line: sustained or staccato notes with ghosts between them |
 | | `bass_scrape` | 4 pick scrapes along the wound strings by `n`. A fill into a section |
@@ -169,7 +169,7 @@ piece that plays one of them cannot be released as CC0.
 
 | name | what it is | write this in a CC0 piece |
 |---|---|---|
-| `rhodes` (also reached as `gm_epiano1`) | sampled electric piano | `felt_piano`, `vibraphone`, or the designed electric piano on [patches.md](patches.md) |
+| `rhodes` (also reached as `gm_epiano1`) | sampled electric piano | `felt_piano`, `vibraphone`, or the designed electric piano on [patches.md](patches.md) (3.9) |
 | `salamander` | a brighter concert grand | `grand`, or `grand_pedal` for pedalled parts |
 | `choir_aah`, `choir_ooh` | ensemble vowels | nothing sustained and sung: see section 4 |
 | `vox_ooh`, `vox_chop_f`, `vox_phrase`, `vox_breathy` | solo sung tones, onsets, phrases | the same |
