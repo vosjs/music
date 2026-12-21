@@ -40,11 +40,13 @@ const slug = (s: string) => s.replace(/[^A-Za-z0-9._+-]+/g, '-').replace(/^-+|-+
 const orbitOf = (e: PatternEvent) => { const o = Number(e.value?.orbit ?? 1); return Number.isFinite(o) ? o : 1 }
 
 /** The parts of a piece and, for a grouping, the stem each event belongs to (null: none). Pure: no render. */
-export function planStems(code: string, seconds: number, by: StemBy = 'groups', roles: Record<string, PartRole> = {}): { parts: StemPart[]; names: string[]; stemOf: (string | null)[]; events: PatternEvent[] } {
+export function planStems(code: string, seconds: number, by: StemBy = 'groups', roles: Record<string, PartRole> = {}): { parts: StemPart[]; names: string[]; stemOf: (string | null)[]; events: PatternEvent[]; partOf: number[] } {
   const piece = evaluate(code)
-  const events = piece.events(seconds)
-  const partOf = piece.eventParts(seconds)
-  const written = partsOf(code, seconds)
+  // one reading for the events and the part of each: a long piece takes seconds to read
+  const { events, parts: partOf } = piece.eventsByPart(seconds)
+  const read: PatternEvent[][] = piece.parts.map(() => [])
+  events.forEach((e, k) => read[partOf[k]]?.push(e))
+  const written = partsOf(code, seconds, read)
   const role = new Map<number, PartRole>()
   for (const el of buildElements(written, roles)) for (const i of el.parts) role.set(i, el.role)
   const parts: StemPart[] = piece.partInfo.map((info, index) => {
@@ -70,7 +72,7 @@ export function planStems(code: string, seconds: number, by: StemBy = 'groups', 
   for (const n of [...order.filter((o) => stemOf.includes(o)), ...stemOf]) if (n !== null && !names.includes(n)) names.push(n)
   if (by === 'orbits') names.sort((a, b) => Number(a.slice(6)) - Number(b.slice(6)))
   if (by === 'parts') names.sort()
-  return { parts, names, stemOf, events }
+  return { parts, names, stemOf, events, partOf }
 }
 
 // ---- a piece as a page opens it: its length, its rows and lanes, and the row each event plays in
@@ -173,7 +175,7 @@ export function planLive(code: string, opts: { seconds?: number | null; defaultS
     const statement: Statement = { part: p.index, from: labelLine(lines, p.line), line: p.line, to: byLine.get(p.line)?.to ?? p.line }
     return { label: info?.label, name: p.name, role: p.role, statement }
   })
-  const partOf = piece.eventParts(seconds)
+  const { partOf } = plan
   const view = buildView({ events: plan.events, partOf, parts, cps: piece.cps, seconds, pitchOf })
   const rowOfPart = new Map<number, number>()
   view.rows.forEach((row, r) => row.statements.forEach((s) => rowOfPart.set(s.part, r)))

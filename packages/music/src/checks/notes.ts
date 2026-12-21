@@ -9,7 +9,7 @@
 // `checkNotes` RUNS the piece's code (it is JavaScript). Call it only with code you would run yourself.
 
 import * as acorn from 'acorn'
-import { evaluate, library, noteToMidi, queryEvents, unknownChords, type Pattern } from '../pattern/index.ts'
+import { evaluate, library, noteToMidi, queryEvents, unknownChords, type Pattern, type PatternEvent } from '../pattern/index.ts'
 
 const TOL = 1 / 32 // grid tolerance in bars (swing, humanised timing)
 const E8 = 1 / 8 // an 8th, in bars
@@ -24,8 +24,10 @@ export type NotesReport = { file: string; seconds: number; bars: number; cps: nu
 
 // ------------------------------------------------------------------ parts and labels
 
-/** Evaluates the piece and returns, per `$:` statement, its pattern(s) and a label. */
-export function partsOf(code: string, seconds: number) {
+/** Evaluates the piece and returns, per `$:` statement, its pattern(s) and a label.
+ *  `read`, when the caller has already read the piece over these seconds, is each part's events in the piece's
+ *  order (the events of `eventsByPart` split by part): the parts are then not read a second time. */
+export function partsOf(code: string, seconds: number, read?: PatternEvent[][]) {
   const comments: acorn.Comment[] = []
   const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true, locations: true, onComment: comments }) as any
   const stmts: any[] = []
@@ -76,9 +78,9 @@ export function partsOf(code: string, seconds: number) {
     }
     return undefined
   }
-  return piece.parts.map((p) => {
+  return piece.parts.map((p, i) => {
     const stmt = stmts[owner.get(p) ?? -1]
-    return { label: stmt ? labelOf(stmt) : undefined, ident: stmt ? identOf(stmt.body.expression) : undefined, events: queryEvents([p], piece.cps, seconds), cps: piece.cps }
+    return { label: stmt ? labelOf(stmt) : undefined, ident: stmt ? identOf(stmt.body.expression) : undefined, events: read ? (read[i] ?? []) : queryEvents([p], piece.cps, seconds), cps: piece.cps }
   })
 }
 
@@ -96,7 +98,8 @@ function identOf(e: any): string | undefined {
   if (e.type === 'CallExpression' && e.callee.type === 'Identifier') {
     if (ok(e.callee.name)) {
       const a = e.arguments[0]
-      return a?.type === 'Identifier' && ok(a.name) ? `${e.callee.name}(${a.name})` : e.callee.name
+      // (`undefined` is an identifier too, and names nothing)
+      return a?.type === 'Identifier' && a.name !== 'undefined' && ok(a.name) ? `${e.callee.name}(${a.name})` : e.callee.name
     }
     // a library or generic call (note(HOOK), B(FILL), S(O, str(...))): the first argument that names something
     for (const a of e.arguments) {

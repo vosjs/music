@@ -24,6 +24,8 @@ export type Piece = {
   partInfo: PartInfo[]
   /** for each event of `events(seconds)`, in the same order, the index of the part it came from */
   eventParts(seconds: number): number[]
+  /** `events(seconds)` and `eventParts(seconds)` from one reading of the piece (each alone reads it again) */
+  eventsByPart(seconds: number): { events: PatternEvent[]; parts: number[] }
   /** resampling: patterns rendered to a buffer before the piece and played as sounds by name, in order */
   bounces(): Bounce[]
 }
@@ -174,6 +176,10 @@ export function evaluate(code: string): Piece {
     events: (seconds: number) => queryEvents(parts, cps, seconds),
     partInfo: written.map((i) => ({ ...statements[i] })),
     eventParts: (seconds: number) => queryTagged(parts, cps, seconds).map((e) => e.part),
+    eventsByPart: (seconds: number) => {
+      const tagged = queryTagged(parts, cps, seconds)
+      return { events: tagged.map(({ t, dur, value }) => ({ t, dur, value })), parts: tagged.map((e) => e.part) }
+    },
     automation: (seconds: number) => (mixer.empty ? undefined : mixer.automation(seconds, cps, library.mini)),
     bounces: () => bounceDefs.map((b) => {
       const seconds = b.bars / cps + b.tail
