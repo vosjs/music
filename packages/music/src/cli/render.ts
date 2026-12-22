@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { pieceFacts } from '../checks/facts.ts'
 import { soundingEvents } from '../checks/sounding.ts'
-import { encodeWav24 } from '../master/index.ts'
+import { encodeWav24, missedLoudness } from '../master/index.ts'
 import { barSpan, launchBrowser, lostFiles, parseBars, renderDiff, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
 import { SOUND_SETS, type SoundSet } from '../sounds/index.ts'
 import { typed, usage, type Command } from './command.ts'
@@ -118,6 +118,8 @@ render is refused, 3 when --determinism finds two renders that differ.`,
     writeFileSync(out, encodeWav24(r.audio, r.sampleRate))
     const m = r.master
     console.log(`${out}: ${r.events.length} events (${r.evaluateMs} ms), rendered ${r.renderMs} ms in ${p.browser}, ${m.lufs.toFixed(1)} LUFS, peak ${m.truePeak.toFixed(1)} dBTP (before master ${r.truePeakIn.toFixed(1)} dBTP, ${m.lufsIn.toFixed(1)} LUFS; trim ${m.trimDb.toFixed(1)} dB, limiter max GR ${m.maxGrDb.toFixed(1)} dB), ${p.files.length} sound files (${p.sounds.set ? `held to ${p.sounds.set}: ` : ''}${p.licenses.join(' + ') || 'synth sources only'})`)
+    const missed = missedLoudness(m)
+    if (missed) console.log(missed)
     if (span) console.log(`bars ${bars![0]}${bars![1] > bars![0] ? `..${bars![1]}` : ''}: ${span.from.toFixed(2)} to ${span.to.toFixed(2)} s of the piece (a bar is ${span.bar.toFixed(3)} s)${times > 1 ? `, played ${times} times` : ''}, ${(r.audio[0].length / r.sampleRate).toFixed(2)} s of audio`)
     for (const from of p.packs) console.log(`from outside the engine: ${from}`)
     for (const c of p.credits) console.log(`credit: ${c.sound} (${c.license}): ${c.credit}`)

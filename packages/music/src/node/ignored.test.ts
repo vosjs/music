@@ -48,6 +48,11 @@ test('a setting the chain does not have is named, and one it has is not', () => 
   expect(of(part)).toEqual([])
 })
 
+test('with `loudness` the older target is not read, and that is said', () => {
+  expect(of(`${part}master({ loudness: -12, maxgr: 6 })`)).toEqual([])
+  expect(of(`${part}master({ loudness: -12, lufs: -14 })`)).toEqual(['master lufs (`loudness` sets the level)'])
+})
+
 test('a slope the filters do not have says what it plays as, on a bus and on a note', () => {
   expect(of(`${part}mix(1, { hpf: 72, hpslope: 48 })`)).toEqual(['mix(1) hpslope 48 (a slope is 12 or 24, this plays as 24)'])
   expect(of(`${part}mix(1, { lpf: 900, lpslope: 18 })`)).toEqual(['mix(1) lpslope 18 (a slope is 12 or 24, this plays as 12)'])

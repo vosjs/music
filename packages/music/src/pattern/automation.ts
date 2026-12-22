@@ -132,6 +132,11 @@ export class Mixer {
     this.buses.set(o, { ...(this.buses.get(o) ?? {}), ...params })
   }
   setMaster(params: MixParams) {
+    // the file's level is one number, and a render is long: said before it, not after
+    const x = params?.loudness
+    if (x !== undefined && x !== null && !(typeof x === 'number' && Number.isFinite(x) && x < 0)) {
+      throw new Error('master({ loudness }) is one number in LUFS, below 0: for example -14')
+    }
     this.master = { ...this.master, ...params }
   }
   get empty() {
