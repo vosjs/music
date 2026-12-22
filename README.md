@@ -129,9 +129,12 @@ whole mix and every row alone from one pass, handed over stretch by stretch.
 The mix is the audio `vos-music render` gives before the end of the master
 chain.
 
-A live player's sound is the engine's output before the master chain's end:
-it has no loudness target and no limiter, so put one after it (`destination`)
-where a loud piece could clip. `planLive` runs the piece's code, as a render
+A live player holds the sound under the piece's ceiling with the limiter a
+file gets, 3 ms late, so a loud piece does not clip. It cannot give the piece
+the loudness of its file, which is found from the whole of it: a player plays
+at the level the piece is written at. Where the piece has been built once,
+`player.setTrim(db)` (or `{ trim: db }`) with the `trimDb` that
+`finishMaster` answers (`@vosjs/music/master`) plays it at that file's level. `{ limit: false }` leaves the limiter out. `planLive` runs the piece's code, as a render
 does: plan only code you would run yourself, or plan it in a worker or a
 sandboxed frame.
 
