@@ -14,7 +14,8 @@
 // worklets/wavetable.ts), `syllable` on the formant stage, `wshape` after distort, OTT, the clipper and a transient
 // shaper after the shapers, the multi-stage phaser, comb and flanger after the phaser, mid/side (monobelow,
 // widthabove) after the chorus, the same on buses, auto-sub events and `stretch` (fx2.ts); the formant morph,
-// per-note LFOs and FM moves (dub.ts); and bounce() (resampling).
+// per-note LFOs and FM moves (dub.ts); and bounce() (resampling). A bus or the master can also run a drum bus after
+// its transient shaper (drumbus.ts).
 //
 // Numbers marked CAL were measured against Strudel's own renders.
 
@@ -26,6 +27,7 @@ import { COMPILED_MODULE } from './compiled/worklet.ts'
 import { delaySyncSeconds } from './delaysync.ts'
 import { formantShift } from './psola.ts'
 import { duckCurveOf, duckHoldSeconds, duckSegments, perTarget, type DuckCurve } from './duck.ts'
+import { drumbus, drumbusComp, drumbusLatency, drumbusTransient, usesDrumbus } from './drumbus.ts'
 import { applyGroove, FUNK_WORKLETS, pitchMoves, rotary, usesFunk, usesRotary, usesWah, vocoder, vocoderOn, vocoderSource, wah } from './funk.ts'
 import { addAutoSub, comb, combHz, flanger, FX2_WORKLETS, msTools, newPhaser, phaserN, ringTime, syllableAt, transient, usesFx2, wshaper, wsola } from './fx2.ts'
 import { ampEnvelope, envAt, midiToHz, normalize, noteToMidi, rcEnvAt, RC_END, RC_XFADE, scheduleEnvRC, subEnvelope, voicing, type Voicing, type VoicingName } from './params.ts'
@@ -639,7 +641,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     const rand3 = rng(opts.seed ^ 0xa11a06) // voice core: oscillator phases (keeps rand/rand2 streams as they were)
     let mixP = opts.mix
     const busP = (n: number) => mixP?.buses?.[n]
-    const needComp = !!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => P && P.comp !== undefined && P.comp !== null)
+    const needComp = !!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => P && ((P.comp !== undefined && P.comp !== null) || drumbusComp(P)))
     if (evs.some((e) => Number(e.value.coarse) > 1) || needComp) {
       await addModule(WORKLETS)
     }
@@ -649,7 +651,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       await addModule(DUB_WORKLETS)
     }
     // comb, flanger, multi-stage phaser, transient shaper
-    if (evs.some((e) => usesFx2(e.value)) || (!!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => usesFx2(P)))) {
+    if (evs.some((e) => usesFx2(e.value)) || (!!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => usesFx2(P) || drumbusTransient(P)))) {
       await addModule(FX2_WORKLETS)
     }
     // the funk kit's wah, rotary speaker and vocoder
@@ -659,7 +661,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     // an oversampled clipper on a bus or the master delays it by OS_LATENCY: the voices feeding it start that much
     // earlier, so the bus still lands on time
     const clipLat = (P?: Record<string, any>) => (P && P.clipper !== undefined && P.clipper !== null ? OS_LATENCY['4x'] / sr : 0) +
-      (P && P.wshape !== undefined && P.wshape !== null ? OS_LATENCY['4x'] / sr : 0)
+      (P && P.wshape !== undefined && P.wshape !== null ? OS_LATENCY['4x'] / sr : 0) + drumbusLatency(P) / sr
     const masterLat = clipLat(mixP?.master)
     const busLat = (n: number) => clipLat(busP(n))
     // ducking lists (`duck("2:3")`, one depth / onset / release / dB per target) and low-band-only ducking
@@ -820,6 +822,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       if (has('wshape')) h = wshaper(ctx, h, P, 0)
       if (has('ott')) h = ott(ctx, h, P, 0, 2)
       if (has('tattack') || has('tsustain')) h = transient(ctx, h, P, 0, Infinity)
+      if (usesDrumbus(P)) h = drumbus(ctx, h, P, 0, Infinity)
       if (has('comp') && hold && layer >= 1) {
         // the twin of a layer-0 compressor: the gain that one computes from the full mix, applied to the stem
         const g = ctx.createGain()

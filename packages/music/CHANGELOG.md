@@ -1,5 +1,18 @@
 # @vosjs/music
 
+## 0.12.0
+
+### Minor Changes
+
+- 5355ca7: A drum bus, on `mix()` and `master()`: drive in three curves (`drumbus`, `drumtype`), a fast compressor beside the drums (`drumcomp`), grit above 500 Hz (`drumcrunch`), damping (`drumdamp`), more or less of each onset and of what follows it (`drumpunch`, `drumbody`), a tuned low ring (`drumboom`, `drumboomhz`, `drumboomdecay`) and a blend with the dry drums (`drummix`). A piece that sets none of them renders as before, bit for bit.
+
+## 0.11.0
+
+### Minor Changes
+
+- c76f023: A render runs in the Chromium that `npx playwright install chromium` downloads, and in the installed Google Chrome only where that build is missing (it says so). Rendering in your own Chrome meant a Mac could send it the links you open from other apps, where a headless browser shows none of them. `VOS_MUSIC_BROWSER=chrome` still asks for Chrome, and `--pinned` still refuses anything but Chromium.
+- 4a5cb1a: A setting that does nothing is now said. A key `mix()` or `master()` does not have, and a filter slope other than 12 or 24, are listed under "settings with no effect" and the render exits 1; the audio is written and is the same as before. `line()` stops on a note it cannot read, a double-quoted one included, which used to play the hit twice. `wtframes` and `wtwaves` play a single frame, which used to be ignored for the default wave. A sound file that did not load is named, with the reason when it is an AIFF.
+
 ## 0.10.1
 
 ### Patch Changes

@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { ARRANGEMENT_TARGETS, checkArrangement, checkClarity, checkNotes, formatArrangementReport, formatClarityReport, formatNotesReport, STOCK_GROUPS, type StockGroup } from '../checks/index.ts'
-import { renderStems, SoundSetError } from '../node/index.ts'
+import { lostFiles, renderStems, SoundSetError } from '../node/index.ts'
 import { SOUND_SETS, type SoundSet } from '../sounds/index.ts'
 import { read, typed, usage, type Command } from './command.ts'
 
@@ -54,7 +54,8 @@ Exits 0 whatever the rows say.`,
         const p = r.provenance, m = r.master
         const say = (item: string, measured: string, target: string, ok: boolean | null, reason: string) => audio.push({ item, measured, target, result: ok === null ? 'advice' : ok ? 'PASS' : 'FAIL', reason })
         for (const warning of r.sampleWarnings ?? []) say('sample index', warning, 'verify intentional wrap', null, '')
-        say('sounds found', r.missing.length ? r.missing.join(', ') : 'all', 'every sound the piece names', !r.missing.length && !r.failedUrls.length, r.missing.length ? 'these names play nothing: a misspelt name or a sound this engine does not have' : '')
+        say('sounds found', r.missing.length ? r.missing.join(', ') : 'all', 'every sound the piece names', !r.missing.length && !r.failedUrls.length, r.missing.length ? 'these names play nothing: a misspelt name or a sound this engine does not have' : r.failedUrls.length ? `did not load: ${lostFiles(r.failedFiles)}` : '')
+        say('settings heard', r.ignored.length ? r.ignored.join(', ') : 'all', 'every setting of mix() and master() does something', !r.ignored.length, r.ignored.length ? 'these change nothing: a misspelt name or a setting this engine does not have' : '')
         say('loudness before the master', `${m.lufsIn.toFixed(1)} LUFS`, '-20 to -12 LUFS', m.lufsIn >= -20 && m.lufsIn <= -12, m.lufsIn > -12 ? 'the mix arrives hot: the limiter will work on every hit' : m.lufsIn < -20 ? 'the mix arrives quiet' : '')
         say('loudness', `${m.lufs.toFixed(1)} LUFS`, 'the piece\'s own master() target, if it sets one', null, `trim ${m.trimDb.toFixed(1)} dB`)
         say('true peak', `${m.truePeak.toFixed(1)} dBTP`, '-1 dBTP or under', m.truePeak <= -0.95, '')

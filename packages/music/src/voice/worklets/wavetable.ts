@@ -189,8 +189,10 @@ function fnv(str: string): string { let h = 0x811c9dc5; for (let i = 0; i < str.
 
 /** the event's frame spec (sent to the worklet) */
 export function wtSpec(v: Record<string, any>): any {
-  if (Array.isArray(v.wtframes) && v.wtframes.length >= 2) return { kind: 'harm', frames: v.wtframes.map((f: any) => (Array.isArray(f) ? f.map(Number) : [1])) }
-  if (Array.isArray(v.wtwaves) && v.wtwaves.length >= 2) return { kind: 'wave', frames: v.wtwaves.map((f: any) => (Array.isArray(f) ? f.map(Number) : [0, 1, 0, -1])) }
+  // one frame is a table that stands still: the oscillator reads between two, so it gets the frame twice
+  const still = (list: any[]) => (list.length === 1 ? [list[0], list[0]] : list)
+  if (Array.isArray(v.wtframes) && v.wtframes.length) return { kind: 'harm', frames: still(v.wtframes).map((f: any) => (Array.isArray(f) ? f.map(Number) : [1])) }
+  if (Array.isArray(v.wtwaves) && v.wtwaves.length) return { kind: 'wave', frames: still(v.wtwaves).map((f: any) => (Array.isArray(f) ? f.map(Number) : [0, 1, 0, -1])) }
   const src = String(v.wtsrc ?? 'fm')
   const n = Math.round(num(v.wtn, 32))
   if (src === 'basic' || src === 'saw2sq') return { kind: src, n }

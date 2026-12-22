@@ -358,6 +358,10 @@ beds (`vinyl_crackle`, `tape_hiss`, `room_tone`). Use `sat` on one bus when one 
 yours, render the drums with and without the line and read the loudness the render prints as "before master"
 each time.
 
+For harder drums, `drumbus` does the drive, the punch and the damping in one place: start at `drumbus: 0.2,
+drumpunch: 4, drumdamp: 12000` and match the level with `gain` before judging it. The settings are in
+engine-controls.md, section 12.
+
 ### Ducking, two ways
 
 - `duck` on a trigger part: `duck(n)` names the bus, `duckdepth` the dip, `duckattack` the recovery time. The dip

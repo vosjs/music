@@ -101,6 +101,7 @@ function checksOf(file: string, code: string, seconds: number, r: RenderStemsRes
     const add = (ok: boolean | null, sentence: string, target: string, note = '') => rows.push({ result: ok === null ? 'advice' : ok ? 'inside' : 'outside', sentence, target, note })
     const lost = [...p.missing, ...(p.failedUrls.length ? [`${p.failedUrls.length} sound file(s) that did not load`] : [])]
     add(!lost.length, lost.length ? `Some sounds were not found, and their events are silent: ${lost.join(', ')}.` : 'Every sound the piece names was found.', 'Every sound the piece names plays.', lost.length ? 'A name that plays nothing is misspelt, or is a sound this engine does not have.' : '')
+    if (p.ignored.length) add(false, `Some settings change nothing: ${p.ignored.join(', ')}.`, 'Every setting of mix() and master() does something.', 'The name is misspelt, or is a setting this engine does not have.')
     add(m.lufsIn >= -20 && m.lufsIn <= -12, `The mix arrives at the master at ${f1(m.lufsIn)} LUFS.`, 'Between -20 and -12 LUFS.', m.lufsIn > -12 ? 'It arrives hot: the limiter will work on every hit.' : m.lufsIn < -20 ? 'It arrives quiet.' : '')
     add(null, `The finished mix is at ${f1(m.lufs)} LUFS, after a trim of ${f1(m.trimDb)} dB.`, 'The level the piece asks for with master(), if it asks.')
     add(m.truePeak <= -0.95, `Its true peak is ${f1(m.truePeak)} dBTP.`, 'At or under -1 dBTP.')

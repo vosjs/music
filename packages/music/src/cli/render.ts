@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 import { pieceFacts } from '../checks/facts.ts'
 import { soundingEvents } from '../checks/sounding.ts'
 import { encodeWav24 } from '../master/index.ts'
-import { barSpan, launchBrowser, parseBars, renderDiff, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
+import { barSpan, launchBrowser, lostFiles, parseBars, renderDiff, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
 import { SOUND_SETS, type SoundSet } from '../sounds/index.ts'
 import { typed, usage, type Command } from './command.ts'
 
@@ -45,8 +45,9 @@ a picture of the piece is drawn from.
           nothing) when the two renders differ by more than -120 dBFS anywhere; the 100 ms windows that
           differ are listed. The engine renders bit-identically run to run, so any difference is a bug.
 
-Exits 1 when a sound the piece names is missing or a held render is refused, 3 when --determinism finds two
-renders that differ.`,
+Exits 1 when a sound the piece names is missing, when a setting of mix() or master() changes nothing (a
+misspelt name, or one this engine does not have: the audio is written and the setting is named) or when a held
+render is refused, 3 when --determinism finds two renders that differ.`,
   async run(argv, at) {
     const args = [...argv]
     const flag = (k: string) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : undefined }
@@ -138,7 +139,8 @@ renders that differ.`,
     }
     for (const warning of r.sampleWarnings ?? []) console.warn('sample index:', warning)
     if (r.missing.length) console.log(`missing sounds (silent): ${r.missing.join(', ')}`)
-    if (r.failedUrls.length) console.log(`failed urls: ${r.failedUrls.length}`)
-    return r.missing.length || r.failedUrls.length ? 1 : 0
+    if (r.failedUrls.length) console.log(`sound files that did not load (silent): ${lostFiles(r.failedFiles)}`)
+    if (r.ignored.length) console.log(`settings with no effect: ${r.ignored.join(', ')}`)
+    return r.missing.length || r.failedUrls.length || r.ignored.length ? 1 : 0
   },
 }
