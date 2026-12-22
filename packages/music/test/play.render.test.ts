@@ -110,6 +110,37 @@ describe.skipIf(!SOUNDS)('a piece played live in a page', () => {
     expect(await after('mix(1, { send: { 8: "0.8 0" } })\nmix(8, { delay: 1, delaytime: 0.15, delayfeedback: 0.9 })')).toBeGreaterThan(1e-2)
   }, 120_000)
 
+  test('a loud piece is held under its ceiling, at the level it is given', async () => {
+    const loud = (more = '') => `setcpm(30)\n$: note("a1*4").s("sawtooth").gain(2.5).sustain(1).release(0.05)\n$: s("bd*4").bank("vosclean").gain(2.5)\n${more}`
+    const peaks = (code: string, o: { limit?: boolean; trim?: number; setTrim?: number; twice?: boolean }) => page.evaluate(async ([code, o]) => {
+      const w = window as any
+      await w.__player?.stop()
+      const ctx: AudioContext = w.__ctx
+      // every sample is read, not a peek at some: a recorder that keeps the tallest
+      if (!w.__top) await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([`registerProcessor('top', class extends AudioWorkletProcessor { constructor() { super(); this.m = 0; this.port.onmessage = () => { this.port.postMessage(this.m); this.m = 0 } } process(i) { for (const c of i[0]) for (const x of c) this.m = Math.max(this.m, Math.abs(x)); return true } })`], { type: 'application/javascript' })))
+      w.__top = true
+      const top = new AudioWorkletNode(ctx, 'top')
+      top.connect(ctx.destination)
+      w.__player = await w.__live.playLive(w.__live.planLive(code, { seconds: 4 }), { context: ctx, destination: top, limit: o.limit, trim: o.trim })
+      if (o.setTrim !== undefined) { w.__player.setTrim(o.setTrim); await new Promise((r) => setTimeout(r, 200)) }
+      const read = () => new Promise<number>((r) => { top.port.onmessage = (e) => r(e.data); top.port.postMessage(0) })
+      await read()
+      await new Promise((r) => setTimeout(r, 1200))
+      const m = await read()
+      await w.__player.stop()
+      return 20 * Math.log10(m)
+    }, [code, o] as const) as Promise<number>
+    await play(piece(1800), { seconds: 4 }, 0.1)
+    const raw = await peaks(loud(), { limit: false })
+    expect(raw, 'the piece itself is over full scale').toBeGreaterThan(3)
+    const held = await peaks(loud(), {})
+    expect(held).toBeLessThanOrEqual(-1)
+    expect(held, 'and it is played up to the ceiling').toBeGreaterThan(-2.5)
+    expect(await peaks(loud('master({ ceiling: -6 })'), {})).toBeLessThanOrEqual(-6)
+    expect(await peaks(loud(), { trim: -30 })).toBeCloseTo(raw - 30, 0)
+    expect(await peaks(loud(), { setTrim: -30 })).toBeCloseTo(raw - 30, 0)
+  }, 120_000)
+
   test('a second plan takes over ahead of the clock, on a boundary, with no gap', async () => {
     await play(piece(1800), { seconds: 4 }, 0.6)
     const s = await page.evaluate(async (code) => {

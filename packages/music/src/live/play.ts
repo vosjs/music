@@ -2,8 +2,10 @@
 // stretch ahead of the clock (LiveRun, src/voice/engine.ts), so a piece sounds a moment after it is planned and
 // a change to its code is heard at the next stretch.
 //
-// The sound is the engine's: the same events, buses, sends and master chain a render builds, before the end of
-// the master chain (finishMaster's loudness and limiter are a file's). What a render computes with time to
+// The sound is the engine's: the same events, buses, sends and master chain a render builds, and
+// then the file's limiter (limiter.ts), so a loud piece does not clip. The level a file is given is found from
+// the whole of it, which a player has not heard: it plays the piece at the level it is written at, unless it is
+// told (trim). What a render computes with time to
 // spare, a player computes against the clock, so the notes the compiled kernel plays (src/voice/compiled) are
 // what make a full piece fit; the rest are the node graph's, as in a render.
 //
@@ -29,6 +31,7 @@ import '../voice/worklets/pluck-synth.ts'
 import '../voice/worklets/fm.ts'
 import '../voice/worklets/voice.ts'
 import '../voice/worklets/wavetable.ts'
+import { limiterDelay, limiterNode, limiterSettings } from './limiter.ts'
 import { type LivePlan, PieceError } from './plan.ts'
 
 /** a stretch of the piece that goes round, seconds; `true` is the whole piece */
@@ -46,6 +49,12 @@ export interface PlayOptions {
   loop?: LiveLoop
   /** play the notes the compiled kernel can play with it (on unless false) */
   compiled?: boolean
+  /** hold the sound under the piece's ceiling (`master({ ceiling, limitrelease })`), as a file is held (on unless
+   *  false). It passes the sound on 3 ms late. */
+  limit?: boolean
+  /** the level the piece is played at, dB, before the limiter: 0 unless given. The `trimDb` finishMaster answers
+   *  for the piece plays it at the level of that file. */
+  trim?: number
   /** where the sound set is published (the set's own host when not given) */
   base?: string
   seed?: number
@@ -93,6 +102,8 @@ export interface LivePlayer {
   setLoop(loop: LiveLoop): Promise<void>
   /** the rows that are heard (every row when null): the others' voices go on, silent */
   hear(rows: number[] | null): void
+  /** the level the piece is played at, dB, before the limiter (see PlayOptions.trim) */
+  setTrim(db: number): void
   /** stop the sound for good (and close the context, when it is the player's own) */
   stop(): Promise<void>
 }
@@ -109,6 +120,10 @@ const LOOP_AHEAD = 1
 /** how fast a row is opened or shut, and a cut pass let go: a time constant, seconds */
 const GATE_TC = 0.008
 
+/** the worklet modules each context has: a second player in one finds them there */
+const modulesOf = new WeakMap<BaseAudioContext, Set<string>>()
+const linear = (db: number) => (Number.isFinite(db) ? 10 ** (db / 20) : 1)
+
 interface Pass { run: LiveRun; out: GainNode; at: number; from: number; seconds: number; until?: number }
 type Take = 'over' | { from: number; at?: number }
 
@@ -118,10 +133,22 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
   const ctx = opts.context ?? new AudioContext({ sampleRate: 48000, latencyHint: 'playback' })
   const seed = opts.seed ?? 1
   const get = opts.fetch ?? fetch
-  const modules = new Set<string>()
+  let modules = modulesOf.get(ctx)!
+  if (!modules) modulesOf.set(ctx, (modules = new Set()))
   const files = new Map<string, Promise<AudioBuffer | null>>()
   const master = ctx.createGain()
-  master.connect(opts.destination ?? ctx.destination)
+  master.gain.value = linear(opts.trim ?? 0)
+  const limiter = opts.limit === false ? null : await limiterNode(ctx)
+  const last = limiter ?? master
+  if (limiter) master.connect(limiter)
+  last.connect(opts.destination ?? ctx.destination)
+  /** how late the limiter passes the sound on, seconds */
+  const late = limiter ? limiterDelay(ctx.sampleRate) / ctx.sampleRate : 0
+  /** a plan's ceiling and release, from the context time its pass takes over */
+  const limits = (plan: LivePlan, at: number) => {
+    const s = limiterSettings(plan.mix?.master)
+    for (const k of ['ceiling', 'release'] as const) limiter?.parameters.get(k)!.setValueAtTime(s[k], at)
+  }
   let cur: Pass | null = null
   /** a looped piece near the end of a round: the round still sounding, while `cur` is the next, waiting for it */
   let ending: Pass | null = null
@@ -241,6 +268,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
         const r = range(plan)
         pass.until = r && pass.from < r[1] - 1e-6 ? r[1] : undefined
         cur = pass
+        limits(plan, pass.at)
         return { at: pass.at, from: pass.from, until: pass.until }
       },
       gate: (row, g) => { g.gain.value = open(row) ? 1 : 0; gates.set(g, row) },
@@ -282,7 +310,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
       retire(pass)
       cur = ending = null
       opts.onEnd?.()
-    }, Math.max(0, (end + (ctx.outputLatency || 0) - ctx.currentTime) * 1000))
+    }, Math.max(0, (end + late + (ctx.outputLatency || 0) - ctx.currentTime) * 1000))
   }
 
   // every change is taken in order: a start is not overtaken by the pause or the move that follows it
@@ -310,8 +338,8 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
 
   const position = (): number => {
     if (!playing || !cur) return rest
-    // (what is heard left the graph an output latency ago)
-    const now = ctx.currentTime - (ctx.outputLatency || 0)
+    // (what is heard left the graph an output latency ago, and was the limiter's before that)
+    const now = ctx.currentTime - (ctx.outputLatency || 0) - late
     // a round that waits for the one before it: that one is still the one heard
     const p = now < cur.at && ending ? ending : cur
     // (a pass that has not sounded yet rests where it will start)
@@ -348,6 +376,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
       const now = ctx.currentTime
       for (const [g, row] of gates) g.gain.setTargetAtTime(open(row) ? 1 : 0, now, GATE_TC)
     },
+    setTrim(db) { if (!stopped) master.gain.setTargetAtTime(linear(db), ctx.currentTime, 0.015) },
     async stop() {
       if (stopped) return
       stopped = true
@@ -356,6 +385,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.015)
       await new Promise((r) => setTimeout(r, 120))
       master.disconnect()
+      last.disconnect()
       if (own) await ctx.close()
     },
   }
