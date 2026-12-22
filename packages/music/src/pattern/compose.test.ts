@@ -135,3 +135,12 @@ test('voicing() records the chord symbols it drops', () => {
   assert.ok(unknownChords.has('Cmaj7'))
   assert.ok(!unknownChords.has('Dm7'))
 })
+
+test('line stops on a note it cannot read, a double-quoted one included', () => {
+  const run = (notes: string) => () => evaluate(`$: line([[1, 0, 4, 'c2'], [2, 8, 4, ${notes}]], { bars: 2 }).s('sine')`).events(4)
+  assert.throws(run('"c2"'), /line\(\): event 2 \(bar 2, step 8\) has its notes in double quotes/)
+  assert.throws(run(`['c2', "e2"]`), /double quotes/)
+  assert.throws(run(`'c2 x9'`), /has "x9" where a note belongs/)
+  assert.throws(run('NaN'), /where a note belongs/)
+  for (const ok of [`'c2'`, `'c2 eb3, f#4'`, `['Gs3', 60]`, '61.5', `'60'`, `'a'`]) assert.doesNotThrow(run(ok), ok)
+})

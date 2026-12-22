@@ -195,7 +195,7 @@ export async function renderStems(code: string, opts: RenderStemsOptions): Promi
     const held = (k: number) => !ex || events[k].t >= ex.from - 1e-9
     const plays = ex ? Math.max(1, Math.floor(ex.times ?? 1)) : 1
     const premaster: Stereo = ex ? excerptOf(full.audio, full.sampleRate, ex) : [full.audio[0].slice(), full.audio[1].slice()]
-    const result = finishPiece(code, full, { events, cps: piece.cps, mix, seed, seconds: opts.seconds, evaluateMs, excerpt: ex })
+    const result = finishPiece(code, full, { events, cps: piece.cps, mix, seed, seconds: opts.seconds, evaluateMs, excerpt: ex, bounces: piece.bounces() })
     const stems: Stem[] = names.map((name, i) => {
       const r = done[1 + i]
       const mine = [...new Set(partOf.filter((_, k) => stemOf[k] === name && held(k)))].sort((a, b) => a - b)

@@ -9,9 +9,10 @@ import type { Browser } from 'playwright'
 import pkg from '../../package.json' with { type: 'json' }
 import { truePeakDb, type Stereo } from '../master/loudness.ts'
 import { finishMaster, type MasterReport } from '../master/master.ts'
-import { evaluate, type PatternEvent } from '../pattern/index.ts'
+import { evaluate, type Bounce, type PatternEvent } from '../pattern/index.ts'
 import { isPublicDomain, UNKNOWN, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
 import type { MixInput } from '../voice/engine.ts'
+import { ignoredSettings } from './ignored.ts'
 import { renderEvents, type PlayedFile, type RenderEventsResult } from './render.ts'
 
 /** A stretch of a render kept as its result: what sounds from `from` seconds to the render's end, played
@@ -85,6 +86,10 @@ export interface RenderPieceResult {
   /** Distinct out-of-range sample selections, for review without changing playback. */
   sampleWarnings?: string[]
   failedUrls: string[]
+  /** the same files by the names they have in the sounds directory or in their pack */
+  failedFiles: string[]
+  /** the settings that changed nothing: a key mix() or master() does not have, a slope the filters do not have */
+  ignored: string[]
   /** what made this render, to keep beside the audio */
   provenance: Provenance
   /** milliseconds: evaluating the code, and rendering in the page */
@@ -128,11 +133,11 @@ export async function renderPiece(code: string, opts: RenderPieceOptions): Promi
   const seed = opts.seed ?? 1
   const bounces = piece.bounces()
   const r = await renderEvents(events, { seconds: opts.seconds, sounds: opts.sounds, packs: piece.packs, packsDir: opts.packsDir, soundsDir: opts.soundsDir, sampleRate: opts.sampleRate, seed, browser: opts.browser, cps: piece.cps, mix, ...(bounces.length ? { bounces } : {}) })
-  return finishPiece(code, r, { events, cps: piece.cps, mix, seed, seconds: opts.seconds, evaluateMs, excerpt: opts.excerpt })
+  return finishPiece(code, r, { events, cps: piece.cps, mix, seed, seconds: opts.seconds, evaluateMs, excerpt: opts.excerpt, bounces })
 }
 
 /** The end of a piece's render: the end of the master chain on the engine's output (in place), and what made it. */
-export function finishPiece(code: string, r: RenderEventsResult, p: { events: PatternEvent[]; cps: number; mix: MixInput | undefined; seed: number; seconds: number; evaluateMs: number; excerpt?: Excerpt }): RenderPieceResult {
+export function finishPiece(code: string, r: RenderEventsResult, p: { events: PatternEvent[]; cps: number; mix: MixInput | undefined; seed: number; seconds: number; evaluateMs: number; excerpt?: Excerpt; bounces?: Bounce[] }): RenderPieceResult {
   // a stretch is cut out before the end of the master chain, so the loudness, trim and limiter are its own
   if (p.excerpt) r.audio = excerptOf(r.audio, r.sampleRate, p.excerpt)
   const events = p.excerpt ? excerptEvents(p.events, p.seconds, p.excerpt) : p.events
@@ -140,7 +145,7 @@ export function finishPiece(code: string, r: RenderEventsResult, p: { events: Pa
   const m = p.mix?.master ?? {}
   const master = finishMaster(r.audio, r.sampleRate, { lufs: m.lufs, ceiling: m.ceiling, maxgr: m.maxgr, release: m.limitrelease })
   const provenance: Provenance = { ...provenanceOf(code, r, p.seed, p.seconds, p.excerpt), master }
-  return { audio: r.audio, sampleRate: r.sampleRate, events, cps: p.cps, master, truePeakIn, missing: r.missing, sampleWarnings: r.sampleWarnings, failedUrls: r.failedUrls, provenance, evaluateMs: p.evaluateMs, renderMs: r.renderMs }
+  return { audio: r.audio, sampleRate: r.sampleRate, events, cps: p.cps, master, truePeakIn, missing: r.missing, sampleWarnings: r.sampleWarnings, failedUrls: r.failedUrls, failedFiles: r.failedFiles, ignored: ignoredSettings(p), provenance, evaluateMs: p.evaluateMs, renderMs: r.renderMs }
 }
 
 /** what a render of the engine was made from: everything in a Provenance but the master */

@@ -12,9 +12,10 @@ import { join, relative } from 'node:path'
 import { describe, test } from 'vitest'
 import { helpOf } from '../src/cli/command.ts'
 import { COMMANDS } from '../src/cli/main.ts'
+import { BUS_SETTINGS, ignoredSettings, MASTER_SETTINGS } from '../src/node/ignored.ts'
 import { CONTROL_NAMES, Pattern, evaluate, library } from '../src/pattern/index.ts'
 import { SampleMap, type SoundLicense } from '../src/sounds/samples.ts'
-import { SYNTHS } from '../src/voice/engine.ts'
+import { SYNTHS, type MixInput } from '../src/voice/engine.ts'
 
 const SKILL = join(import.meta.dirname, '../../../skills/vos-compose')
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
@@ -66,28 +67,10 @@ function blocks(file: string): Block[] {
   return out
 }
 
-// the bus and master parameters the engine reads (src/voice/engine.ts busChain, src/voice/fx.ts, src/node/piece.ts)
-const BUS = new Set(['comp', 'ratio', 'compattack', 'comprelease', 'attack', 'release', 'knee', 'makeup', 'compmix', 'sidechain', 'schpf',
-  'sat', 'sattype', 'satmix', 'satsub', 'lshelf', 'lshelfdb', 'hshelf', 'hshelfdb', 'peak', 'peakdb', 'peakq', 'peak2', 'peak2db', 'peak2q',
-  'notch', 'notchq', 'hpf', 'hpq', 'hpslope', 'lpf', 'lpq', 'lpslope', 'bpf', 'bpq', 'width', 'monobass', 'gain', 'wet', 'dry',
-  'tremolo', 'tremolosync', 'tremolodepth', 'tremoloshape', 'tremoloskew', 'tremolophase', 'phaser', 'phaserdepth', 'phasercenter',
-  'phasersweep', 'chorus', 'chorusrate', 'chorusdepth', 'chorusdelay', 'chorustype', 'autopan', 'autopandepth', 'tapestop', 'stutter',
-  // the dubstep tools (src/voice/dub.ts, src/voice/fx2.ts)
-  'ott', 'otttime', 'ottlow', 'ottmid', 'otthigh', 'ottup', 'ottdown', 'ottgain', 'ottxlow', 'ottxhigh', 'clipper', 'clipdb', 'clipceil', 'clipknee',
-  'wshape', 'wsdrive', 'wsmix', 'wsbias', 'wsout', 'tattack', 'tsustain', 'phaserstages', 'phaserfb', 'comb', 'combnote', 'combhz', 'combfb',
-  'combdetune', 'combdamp', 'flanger', 'flangerrate', 'flangersync', 'flangerdepth', 'flangerdelay', 'flangerfb', 'flangerphase', 'flangerspread',
-  'monobelow', 'widthabove',
-  // the funk kit (src/voice/funk.ts)
-  'autowah', 'wah', 'wahq', 'wahlo', 'wahhi', 'wahattack', 'wahrelease', 'wahtype', 'wahsens', 'wahmix', 'rotary', 'rotaryspeed', 'rotaryramp',
-  'vocoder', 'vocbands', 'vocmix', 'vocsib'])
-const MASTER = new Set([...BUS, 'wow', 'wowrate', 'flutter', 'flutterrate', 'lufs', 'ceiling', 'maxgr', 'limitrelease'])
+/** the bus and master settings of a piece that the engine does not read */
 function busParams(code: string, seconds: number): string[] {
-  const a = evaluate(code).automation(seconds)
-  if (!a) return []
-  const bad: string[] = []
-  for (const [o, p] of Object.entries(a.buses)) for (const k of Object.keys(p)) if (!BUS.has(k)) bad.push(`mix(${o}).${k}`)
-  for (const k of Object.keys(a.master)) if (!MASTER.has(k)) bad.push(`master.${k}`)
-  return bad
+  const p = evaluate(code)
+  return ignoredSettings({ mix: p.automation(seconds) as MixInput | undefined, events: p.events(seconds), bounces: p.bounces() })
 }
 
 describe.skipIf(!files.length)('skills/vos-compose', () => {
@@ -104,7 +87,7 @@ describe.skipIf(!files.length)('skills/vos-compose', () => {
         if (/^\s*\$:/m.test(b.code) && !r.events.length) problems.push(`${at}: a piece with no events in 64 s`)
         if (r.missing.length) problems.push(`${at}: no sound answers to ${r.missing.join(', ')}`)
         const bad = busParams(b.code, 8)
-        if (bad.length) problems.push(`${at}: unknown ${bad.join(', ')}`)
+        if (bad.length) problems.push(`${at}: settings with no effect: ${bad.join(', ')}`)
       } catch (e) {
         problems.push(`${at}: ${(e as Error).message}`)
       }
@@ -143,7 +126,7 @@ describe.skipIf(!files.length)('skills/vos-compose', () => {
   test('every name in a code span exists: controls, functions, bus parameters, sounds', () => {
     const methods = new Set<string>([...Object.getOwnPropertyNames(Pattern.prototype), ...Object.keys(CONTROL_NAMES)])
     const scope = new Set<string>([...Object.keys(library), 'mix', 'bus', 'master', 'setcpm', 'setcps', 'samples', 'hush', 'bounce'])
-    const known = (name: string) => methods.has(name) || scope.has(name) || MASTER.has(name) || licenseOf({ s: name }) !== null
+    const known = (name: string) => methods.has(name) || scope.has(name) || BUS_SETTINGS.has(name) || MASTER_SETTINGS.has(name) || licenseOf({ s: name }) !== null
     // words that are values, flags, field names or plain JavaScript, not names the engine must know
     const WORDS = new Set(readFileSync(join(SKILL, 'references/words.txt'), 'utf8').split(/\s+/).filter(Boolean))
     const unknown: string[] = []
