@@ -115,7 +115,7 @@ function controlValue(name: string, v: any): Record<string, any> {
  *  slow-down, so such a string, alone, reaches the engine whole (the transpiler leaves it a string too); inside a
  *  pattern the note forms (8, "8d", "8t") are the ones to use. */
 const FRACTION_VALUED = new Set(['delaysync'])
-const ONE_FRACTION = /^\s*\d*\.?\d+\s*\/\s*\d*\.?\d+\s*[tTdD.]?\s*$/
+export const ONE_FRACTION = /^\s*\d*\.?\d+\s*\/\s*\d*\.?\d+\s*[tTdD.]?\s*$/
 
 function argPattern(name: string, arg: any): Pattern {
   if (Array.isArray(arg) && LIST_VALUED.has(name)) return pure(arg)

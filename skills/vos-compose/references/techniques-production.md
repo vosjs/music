@@ -378,7 +378,8 @@ none. Never to silence, and not on hats or the lead.
 
 One or two short reverbs for the whole piece: `roomsize` 0.6 to 1.2 (close to the decay in seconds; the default is
 2, so always set it), `roompre` 0.01 to 0.03 so attacks stay clean, `roomhp` 300 to 500 and `roomlp` 6000 to 8000 so
-the return sits behind the dry sound. Parts on one bus with the same settings share one reverb. More send on pads,
+the return sits behind the dry sound. Parts on one bus with the same settings share one reverb; parts on different
+buses share one through `send` (engine-controls.md, Shared returns). More send on pads,
 little on drums, none on bass, leads dry.
 
 Leave the master near its defaults: no loudness target (`lufs` unset keeps the piece's level), `ceiling` -1 dBTP,

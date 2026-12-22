@@ -98,6 +98,18 @@ describe.skipIf(!SOUNDS)('a piece played live in a page', () => {
     expect(Math.abs(h.position - h.expected)).toBeLessThan(0.02)
   }, 120_000)
 
+  test('a shared echo sounds, its send moving', async () => {
+    // one short hit at the start: a second on, only the return is left
+    const code = `setcpm(15)\n$: note("c4 ~ ~ ~ ~ ~ ~ ~").s("triangle").decay(0.05).sustain(0).orbit(1)\n`
+    const after = async (more: string) => {
+      const h = await play(code + more, { seconds: 4 }, 1.2)
+      expect([h.started.failed, h.started.missing]).toEqual([[], []])
+      return page.evaluate(async () => { const w = window as any; let m = 0; for (let i = 0; i < 25; i++) { await new Promise((r) => setTimeout(r, 12)); m = Math.max(m, w.__peak()) } return m }) as Promise<number>
+    }
+    expect(await after('')).toBeLessThan(1e-4)
+    expect(await after('mix(1, { send: { 8: "0.8 0" } })\nmix(8, { delay: 1, delaytime: 0.15, delayfeedback: 0.9 })')).toBeGreaterThan(1e-2)
+  }, 120_000)
+
   test('a second plan takes over ahead of the clock, on a boundary, with no gap', async () => {
     await play(piece(1800), { seconds: 4 }, 0.6)
     const s = await page.evaluate(async (code) => {

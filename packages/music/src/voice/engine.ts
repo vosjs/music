@@ -25,6 +25,7 @@ import { collectAnchors } from './junction.ts'
 import { compilable, groupKey, sawScale, VoiceBatch, type CompiledHost } from './compiled/voice.ts'
 import { COMPILED_MODULE } from './compiled/worklet.ts'
 import { delaySyncSeconds } from './delaysync.ts'
+import { sendsOf } from '../pattern/sends.ts'
 import { formantShift } from './psola.ts'
 import { duckCurveOf, duckHoldSeconds, duckSegments, perTarget, type DuckCurve } from './duck.ts'
 import { drumbus, drumbusComp, drumbusLatency, drumbusTransient, usesDrumbus } from './drumbus.ts'
@@ -78,6 +79,8 @@ export interface EngineInput {
   cal?: Partial<typeof CAL>
   /** bus / master settings (piece.automation(): mix() and master()) */
   mix?: MixInput
+  /** the recorded room of a bus that plays one (mix(9, { room, roomtype: 'ir' })): an index into the decoded buffers */
+  rooms?: Record<number, number>
   /** 'plain' (default; Strudel's law, the calibration) or 'vos' (ship set: the voice-core defaults:
    *  free-running phase, analog tolerance and drift, RC envelopes, key
    *  tracking and velocity routings, VCA warmth, oversampled shapers, mono voice steal) */
@@ -396,6 +399,10 @@ interface Orbit {
   lines: Map<string, DelayLine>
   /** low-band duck gain (duckmode 'low') */
   lowDuck?: GainNode
+  /** what leaves the bus, its duck included: what a send takes */
+  leaves: AudioNode[]
+  /** where other buses' sends come in */
+  ret?: GainNode
 }
 
 /** controls that may carry a lane (a value moving inside the note); every other lane is read at its start */
@@ -862,6 +869,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       const hold = twinned ? (holds.get(n) ?? holds.set(n, { draws: [] }).get(n)!) : undefined
       const out = ctx.createGain()
       let lowG: GainNode | undefined
+      let leaves: AudioNode[] = [out]
       if (lowDuck.has(n)) {
         // low-band ducking: out -> LR4 low-pass -> duck gain, + LR4 high-pass, both into the master
         const xf = lowDuck.get(n)!
@@ -870,12 +878,13 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         lowG = ctx.createGain()
         out.connect(la); lb.connect(lowG); lowG.connect(masterIn[layer])
         out.connect(ha); hb.connect(masterIn[layer])
+        leaves = [lowG, hb]
       } else out.connect(masterIn[layer])
       const sum = ctx.createGain()
       const dry = ctx.createGain(), dryDuck = ctx.createGain(), wet = ctx.createGain(), wetDuck = ctx.createGain()
       dry.connect(dryDuck); dryDuck.connect(sum)
       wet.connect(wetDuck); wetDuck.connect(sum)
-      const o: Orbit = { out, sum, dry, dryDuck, wet, wetDuck, reverb: new Map(), lines: new Map(), lowDuck: lowG }
+      const o: Orbit = { out, sum, dry, dryDuck, wet, wetDuck, reverb: new Map(), lines: new Map(), lowDuck: lowG, leaves }
       orbits.set(id, o)
       const P = busP(n)
       if (P && Object.keys(P).length) {
@@ -896,6 +905,13 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       const plays = (n: number, stem: number) => { if (stem >= 0 && stem < SPLIT) (stemBuses.get(n) ?? stemBuses.set(n, new Set()).get(n)!).add(stem + 1) }
       for (const e of evs) if (e.stem !== undefined) plays(Number(e.value.orbit ?? 1), e.stem)
       for (const p of placedAt) for (const k of p.stems?.keys() ?? []) plays(p.orbit, k)
+      // a stem plays on every bus its own are sent to, however far on
+      for (let grew = true; grew;) {
+        grew = false
+        for (const [n, P] of Object.entries(mixP?.buses ?? {})) for (const [to] of sendsOf(P)) for (const L of [...(stemBuses.get(Number(n)) ?? [])]) {
+          if (!stemBuses.get(to)?.has(L)) { plays(to, L - 1); grew = true }
+        }
+      }
     }
     const layersOf = (n: number): number[] => (SPLIT ? [0, ...[...(stemBuses.get(n) ?? [])].sort((a, b) => a - b)] : LAYERS)
     /** the buses a voice of orbit `n` can reach, each with its layer: every layer (a split render: the mix's
@@ -1011,6 +1027,39 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       }
       o.lines.set(line, line_)
       return line_
+    }
+
+    // ---- sends (pattern/sends.ts): what leaves a bus goes to another one too, through that bus's one reverb and
+    // echo when its settings name them, and as it is when they do not
+    const returnIn = (o: Orbit, n: number): GainNode => {
+      if (o.ret) return o.ret
+      const ret = (o.ret = ctx.createGain()), P = busP(n) ?? {}
+      const on = (x: any) => isLane(x) || Number(x ?? 0) > 0
+      if (on(P.room) && cal.reverb) {
+        const g = ctx.createGain()
+        setParam(g.gain, P.room, 0)
+        ret.connect(g)
+        g.connect(reverbIn(o, P, input.rooms?.[n]))
+      }
+      if (on(P.delay)) {
+        lineFeat.set(`${n}|return`, { lp: P.delaylp !== undefined && P.delaylp !== null, hp: P.delayhp !== undefined && P.delayhp !== null, sat: num(P.delaysat, 0), pp: num(P.pingpong, 0) > 0 })
+        const line = delayIn(o, n, 'return'), g = ctx.createGain()
+        setParam(g.gain, P.delay, 0)
+        ret.connect(g)
+        g.connect(line.inp)
+        const synced = P.delaysync !== undefined && P.delaysync !== null ? delaySyncSeconds(P.delaysync, input.cps) : NaN
+        for (const d of line.delays) setParam(d.delayTime, Number.isFinite(synced) ? synced : P.delaytime ?? cal.delaytime, 0, (x) => Math.min(9.99, Math.max(0, x)))
+        for (const fb of line.fbs) setParam(fb.gain, P.delayfeedback ?? cal.delayfeedback, 0, (x) => Math.min(0.995, x))
+        for (const f of line.filters) setParam(f.frequency, f.type === 'lowpass' ? P.delaylp : P.delayhp, 0, (x) => Math.min(sr / 2, Math.max(10, x)))
+      }
+      if (!on(P.room) && !on(P.delay)) ret.connect(o.dry)
+      return ret
+    }
+    for (const [k, P] of Object.entries(mixP?.buses ?? {})) for (const [to, amount] of sendsOf(P)) for (const [L, o] of orbitLayers(Number(k))) {
+      const g = ctx.createGain()
+      setParam(g.gain, amount, 0)
+      for (const x of o.leaves) x.connect(g)
+      g.connect(returnIn(orbit(to, L), to))
     }
 
     // ---- ducking: collect per target orbit and mode (all | wet | dry)

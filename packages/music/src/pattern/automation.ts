@@ -13,6 +13,8 @@
 
 import { F } from './fraction.ts'
 import { Pattern, isPattern, pure, reify } from './pattern.ts'
+import { ONE_FRACTION } from './controls.ts'
+import { checkSends, spreadSends } from './sends.ts'
 import { Hap, TimeSpan } from './span.ts'
 
 /** control-rate step for lanes and mix automation, in seconds */
@@ -129,7 +131,7 @@ export class Mixer {
   master: MixParams = {}
   mix(orbit: number, params: MixParams) {
     const o = Number(orbit)
-    this.buses.set(o, { ...(this.buses.get(o) ?? {}), ...params })
+    this.buses.set(o, { ...(this.buses.get(o) ?? {}), ...spreadSends(o, params) })
   }
   setMaster(params: MixParams) {
     // the file's level is one number, and a render is long: said before it, not after
@@ -149,6 +151,8 @@ export class Mixer {
       for (const [k, x] of Object.entries(params)) {
         if (EDIT_KEYS.has(k)) { out[k] = editList(k, x, cps); continue }
         if (typeof x === 'number' || typeof x === 'boolean' || x === null) { out[k] = x; continue }
+        // (a note value written as a fraction is not a slowed-down number)
+        if (k === 'delaysync' && typeof x === 'string' && ONE_FRACTION.test(x)) { out[k] = x; continue }
         if (typeof x === 'string' && !/^[-\d.e]+$/.test(x.trim()) && !isMiniish(x)) { out[k] = x; continue }
         const pat = typeof x === 'string' ? (/^[-\d.e]+$/.test(x.trim()) ? pure(Number(x)) : mini(x)) : isPattern(x) ? x : reify(x)
         const n = Math.max(2, Math.ceil(seconds / CONTROL_DT) + 1)
@@ -172,6 +176,7 @@ export class Mixer {
     }
     const buses: Record<number, any> = {}
     for (const [o, p] of this.buses) buses[o] = conv(p)
+    checkSends(buses)
     return { buses, master: conv(this.master) }
   }
 }

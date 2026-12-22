@@ -103,6 +103,8 @@ the filters. The slopes are bus keys only.
 | `gain` | bus fader. Automate it for fades and mutes | linear | 1 |
 | `wet` | level of the reverb and delay returns on this bus | linear | 1 |
 | `dry` | level of the dry signal on this bus | linear | 1 |
+| `send` | feeds what leaves this bus to other buses too, with how much: `send: { 9: 0.3 }`. See Shared returns below | 0 to 1 a bus | none |
+| `room`, `delay` and their partners | on a bus that others send to: its one reverb and its one echo. See Shared returns below | 0 to 1 | off |
 | `width` | mid/side width: 0 mono, 2 doubles the side | 0 to 2 | 1 |
 | `monobass` | below this the side signal is removed (24 dB per octave) | Hz, try 100 to 150 | off |
 | `tremolo`, `phaser`, `chorus`, `autopan` and their partners | the modulation effects of section 8, with the same names, on the whole bus | see section 8 | off |
@@ -130,6 +132,37 @@ list of several edits.
 | gate | stutter: the part of each repeat that sounds (0.5 is choppy) | 1 |
 | pitch | stutter: each repeat drops this many semitones | 0 |
 | decay | stutter: level multiplier per repeat | 1 |
+
+### Shared returns
+
+One reverb and one echo for many parts, as a desk has. A bus that is sent to is a return: give it `room` for a
+reverb, `delay` for an echo, or both side by side, with the partners a note has (section 4: `roomsize`, `roomtype`,
+`roompre`, `roomhp`, `delaysync`, `delayfeedback`, `pingpong` and the rest). Then each part's bus says how much it sends.
+
+```js
+setcpm(120 / 4)
+$: s("~ cp ~ cp").bank("RolandTR909").orbit(1)
+$: note("<[c3,g3,e4] [a2,e3,c4]>").s("supersaw").lpf(1800).gain(0.4).orbit(2)
+$: note("~ e5 ~ g5").s("triangle").gain(0.4).orbit(3)
+mix(1, { send: { 9: 0.15, 8: "<0 0 0 0.5>" } })   // the claps of bar 4 are thrown into the echo
+mix(2, { send: { 9: 0.4 } })
+mix(3, { send: { 9: 0.25, 8: 0.3 } })
+mix(8, { delay: 1, delaysync: "3/16", delayfeedback: 0.45, delaylp: 3000, pingpong: 1, send: { 9: 0.3 } })
+mix(9, { room: 1, roomsize: 2.5, roomtype: "hall", roompre: 0.02, roomhp: 250, comp: -30, ratio: 3, sidechain: 1 })
+```
+
+- A send is taken last: after the bus's effects, its `gain` and its duck. So a part that ducks sends less while it
+  is down, and the tail it already sent rings on, where a note's own `room` ducks with its bus.
+- The return is a bus like any other: `hpf`, `comp`, `gain` and the rest shape the tail alone, `duck(9)` on a kick
+  pumps it, and it may send on (the echo above goes into the reverb).
+- `room: 1` with a send of 0.3 is as loud as `.room(0.3)` on the notes. A return passes no dry signal.
+- `room`, `delay`, the sends, `delaytime`, `delayfeedback`, `delaylp` and `delayhp` can be automated. The rest shape the reverb or the echo
+  once, for the whole piece.
+- A send to a bus with neither `room` nor `delay` plays there as it is, which makes a parallel chain:
+  `mix(1, { send: { 7: 0.4 } })` and `mix(7, { comp: -35, ratio: 8 })` under dry drums. A `clipper`, `wshape` or
+  `drumbus` on that bus comes out about 4 ms late against the dry signal; use `compmix`, `satmix` or `drummix` on the part's own bus there.
+- A loop of sends is refused as the piece is read, and a return that nothing feeds is named by the render.
+- Notes can play on a return's bus too. They pass it dry, with their own `room` and `delay`.
 
 ### Automating a bus or the master
 
@@ -229,6 +262,8 @@ master({ monobass: 120, lufs: -14, gain: arrange([20, "1"], [2, saw.range(1, 0).
 ```
 
 ## 4. Sends and space (per note)
+
+To put several buses in one reverb or echo, see Shared returns in section 2. What follows is set per note.
 
 Each orbit has its own reverbs and delay lines. Notes on one orbit with different room settings get separate
 reverbs, so a part can have a short room while another on the same bus has a hall.

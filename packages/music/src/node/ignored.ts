@@ -2,6 +2,7 @@
 // filters do not have. They are reported beside a render and never change it.
 
 import { CONTROL_NAMES } from '../pattern/controls.ts'
+import { DELAY_KEYS, isSendKey, RETURN_KEYS, ROOM_KEYS, sendsOf } from '../pattern/sends.ts'
 import type { MixInput } from '../voice/engine.ts'
 
 /** every key a bus's chain reads (busChain in src/voice/engine.ts and the stages it calls; ignored.test.ts holds the
@@ -47,13 +48,13 @@ function slopeNote(x: unknown): string | undefined {
  *  `mix(1) hpslope 48 (a slope is 12 or 24, this plays as 24)`. */
 export function ignoredSettings(p: { mix?: MixInput; events?: { value: any }[]; bounces?: { name: string; events?: { value: any }[]; fx?: Record<string, any> }[] }): string[] {
   const out = new Set<string>()
-  const chain = (where: string, params: Record<string, any> | undefined, known: ReadonlySet<string>) => {
+  const chain = (where: string, params: Record<string, any> | undefined, known: ReadonlySet<string>, fed = false) => {
     for (const [k, x] of Object.entries(params ?? {})) {
-      if (x === undefined || x === null) continue
+      if (x === undefined || x === null || isSendKey(k) || (fed && RETURN_KEYS.has(k))) continue
       if (known.has(k)) {
         const s = SLOPES.includes(k) ? slopeNote(x) : undefined
         if (s) out.add(`${where} ${k} ${s}`)
-      } else out.add(`${where} ${k}${!BUS_SETTINGS.has(k) && k in CONTROL_NAMES ? ` (a control of a note: write .${k}() on the part)` : ''}`)
+      } else out.add(`${where} ${k}${!BUS_SETTINGS.has(k) && k in CONTROL_NAMES ? ` (${RETURN_KEYS.has(k) && where.startsWith('mix') ? `nothing sends to this bus; on a note it is .${k}()` : `a control of a note: write .${k}() on the part`})` : ''}`)
     }
   }
   const notes = (events: { value: any }[] | undefined) => {
@@ -62,7 +63,16 @@ export function ignoredSettings(p: { mix?: MixInput; events?: { value: any }[]; 
       if (s) out.add(`.${k}() ${s}`)
     }
   }
-  for (const [n, params] of Object.entries(p.mix?.buses ?? {})) chain(`mix(${n})`, params, BUS_SETTINGS)
+  const buses = p.mix?.buses ?? {}
+  const fed = new Set(Object.values(buses).flatMap((P) => sendsOf(P).map(([to]) => to)))
+  const played = new Set((p.events ?? []).map((e) => Number(e.value?.orbit ?? 1)))
+  for (const [n, params] of Object.entries(buses)) {
+    chain(`mix(${n})`, params, BUS_SETTINGS, fed.has(Number(n)))
+    for (const [to] of sendsOf(params)) if (!buses[to] && !played.has(to)) out.add(`mix(${n}) send ${to} (bus ${to} has no settings: write mix(${to}, { room: 1 }) for a reverb, { delay: 1 } for an echo)`)
+    if (fed.has(Number(n))) for (const [on, keys] of [['room', ROOM_KEYS], ['delay', DELAY_KEYS]] as const) {
+      if (params[on] === undefined || params[on] === null) for (const k of keys) if (params[k] !== undefined && params[k] !== null) out.add(`mix(${n}) ${k} (the bus has no ${on}: add ${on}: 1)`)
+    }
+  }
   chain('master', p.mix?.master, MASTER_SETTINGS)
   const m = p.mix?.master as Record<string, any> | undefined
   if (m && (m.loudness ?? null) !== null && (m.lufs ?? null) !== null) out.add('master lufs (`loudness` sets the level)')

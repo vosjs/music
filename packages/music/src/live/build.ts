@@ -71,7 +71,7 @@ export async function buildLive(plan: LivePlan, opts: BuildOptions): Promise<Liv
   const get = opts.fetch ?? fetch
   const { signal } = opts
   const rows = plan.view.rows.length
-  const { play, bounces, urls, missing } = resolveEvents(plan.events, hostedMap(), { seed, split: plan.rowOf, bounces: plan.bounces })
+  const { play, bounces, rooms, urls, missing } = resolveEvents(plan.events, hostedMap(), { seed, split: plan.rowOf, bounces: plan.bounces, buses: plan.mix?.buses })
 
   // ---- the sound files, a few at a time
   const t0 = performance.now()
@@ -103,7 +103,7 @@ export async function buildLive(plan: LivePlan, opts: BuildOptions): Promise<Liv
 
   // ---- the render: layer 0 is the mix, layer r + 1 is row r
   const t1 = performance.now()
-  const input: EngineInput = { seconds: plan.seconds, sampleRate, events: play, bounces: bounces.length ? bounces : undefined, cps: plan.cps, seed, mix: plan.mix, voicing: 'vos' }
+  const input: EngineInput = { seconds: plan.seconds, sampleRate, events: play, bounces: bounces.length ? bounces : undefined, cps: plan.cps, seed, mix: plan.mix, rooms, voicing: 'vos' }
   const frames = Math.max(1, Math.ceil(plan.seconds * sampleRate))
   await renderEngine(input, buffers, {
     stems: rows,
