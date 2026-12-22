@@ -19,8 +19,8 @@ import { closeBrowser, sharedBrowser, SOUNDS } from './helpers/render.ts'
 
 const HERE = import.meta.dirname
 // two bars at 120: a held supersaw chord (the kernel's), a triangle bass and a kick (the graph's)
-const piece = (cutoff: number) => `setcpm(120 / 4)
-$: note("<[a2,e3,a3,c4] [f2,c3,f3,a3]>").s("supersaw").unison(7).attack(0.05).release(0.4).lpf(${cutoff}).gain(0.5).room(0.2)
+const piece = (cutoff: number, room = '.room(0.2)') => `setcpm(120 / 4)
+$: note("<[a2,e3,a3,c4] [f2,c3,f3,a3]>").s("supersaw").unison(7).attack(0.05).release(0.4).lpf(${cutoff}).gain(0.5)${room}
 $: note("a1*4").s("triangle").decay(0.2).sustain(0).gain(0.6)
 $: s("bd*4").bank("vosclean").gain(0.8)`
 
@@ -127,6 +127,77 @@ describe.skipIf(!SOUNDS)('a piece played live in a page', () => {
     expect(h.position).toBeLessThan(1.2)
     const sounding = await page.evaluate(async () => { const w = window as any; let m = 0; for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 15)); m = Math.max(m, w.__peak()) } return m })
     expect(sounding).toBeGreaterThan(1e-3)
+  }, 120_000)
+
+  test('a pause holds the place, and a play from another place moves there', async () => {
+    await play(piece(1800), { seconds: 4 }, 0.5)
+    const r = await page.evaluate(async () => {
+      const w = window as any
+      await w.__player.pause()
+      const rest = w.__player.position()
+      await new Promise((res) => setTimeout(res, 300))
+      let quiet = 0
+      for (let i = 0; i < 10; i++) { await new Promise((res) => setTimeout(res, 15)); if (w.__peak() < 1e-4) quiet++ }
+      const still = w.__player.position()
+      const s = await w.__player.play(2.5)
+      await new Promise((res) => setTimeout(res, 500))
+      return { rest, still, quiet, playing: w.__player.playing, from: s.from, moved: w.__player.position(), sounding: w.__peak() }
+    })
+    expect(r.rest).toBeGreaterThan(0.2)
+    expect(r.still, 'at rest the place does not move').toBe(r.rest)
+    expect(r.quiet, 'silent reads at rest, of 10').toBe(10)
+    expect(r.playing).toBe(true)
+    expect(r.from).toBe(2.5)
+    expect(r.moved).toBeGreaterThan(2.7)
+    expect(r.moved).toBeLessThan(3.4)
+  }, 120_000)
+
+  test('a row is heard or not without the music stopping, and comes back mid-note', async () => {
+    // (no reverb: what a row has already sent to one rings out there, heard or not)
+    await play(piece(1800, ''), { seconds: 4 }, 0.5)
+    const r = await page.evaluate(async () => {
+      const w = window as any
+      const listen = async (ms: number) => { let m = 0; const end = performance.now() + ms; while (performance.now() < end) { await new Promise((res) => setTimeout(res, 12)); m = Math.max(m, w.__peak()) } return m }
+      const all = await listen(500)
+      const before = w.__player.position()
+      w.__player.hear([])
+      await new Promise((res) => setTimeout(res, 120))
+      const none = await listen(400)
+      // the chord alone (row 0): it has been sounding all along, so it is there at once
+      w.__player.hear([0])
+      await new Promise((res) => setTimeout(res, 80))
+      const chord = await listen(150)
+      w.__player.hear(null)
+      await new Promise((res) => setTimeout(res, 80))
+      const back = await listen(500)
+      return { all, none, chord, back, moved: w.__player.position() - before, rows: w.__plan.view.rows.length }
+    })
+    expect(r.rows).toBe(3)
+    expect(r.all).toBeGreaterThan(0.01)
+    expect(r.none, 'with no row heard').toBeLessThan(1e-4)
+    expect(r.chord, 'the chord alone, within a tenth of a second of asking').toBeGreaterThan(1e-3)
+    expect(r.chord).toBeLessThan(r.all)
+    expect(r.back).toBeGreaterThan(r.chord)
+    expect(r.moved, 'the music went on meanwhile').toBeGreaterThan(1)
+  }, 120_000)
+
+  test('a stretch goes round', async () => {
+    await play(piece(1800), { seconds: 4 }, 0.3)
+    const r = await page.evaluate(async () => {
+      const w = window as any
+      await w.__player.play(0.6, [0.5, 1.5])
+      const seen: number[] = []
+      const end = performance.now() + 2600
+      while (performance.now() < end) { await new Promise((res) => setTimeout(res, 40)); seen.push(w.__player.position()) }
+      // the loop let go: the piece runs on past the stretch
+      await w.__player.setLoop(null)
+      await new Promise((res) => setTimeout(res, 1300))
+      return { low: Math.min(...seen), high: Math.max(...seen), wraps: seen.filter((p, i) => i > 0 && p < seen[i - 1] - 0.3).length, after: w.__player.position() }
+    })
+    expect(r.low).toBeGreaterThanOrEqual(0.45)
+    expect(r.high).toBeLessThanOrEqual(1.5)
+    expect(r.wraps, 'times it came round in 2.6 s').toBeGreaterThanOrEqual(2)
+    expect(r.after, 'with the loop let go it runs past the stretch').toBeGreaterThan(1.5)
   }, 120_000)
 
   test('with the kernel off the graph plays every note', async () => {

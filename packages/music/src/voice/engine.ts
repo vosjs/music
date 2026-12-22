@@ -105,8 +105,12 @@ export interface LiveRun {
   /** the worklet modules `ctx` already has (one set for the context: a module is added once) */
   modules: Set<string>
   /** called once, when every module is in and with nothing awaited after it: piece time `from` sounds at
-   *  context time `at` */
-  begin: () => { at: number; from: number }
+   *  context time `at`, and nothing at or after piece time `until` is played (the piece's end when not given) */
+  begin: () => { at: number; from: number; until?: number }
+  /** A voice's way into its buses passes through `gate`, a gain of the caller's to hold open or shut: `stem`
+   *  is the stem its event belongs to. `ungate` is told the nodes of a voice that is let go. */
+  gate?: (stem: number | undefined, gate: GainNode) => void
+  ungate?: (nodes: AudioNode[]) => void
   /** set by the pass. Stop building: nothing that starts at or after the context time it answers is played
    *  by this pass (what already sounds rings out). It first builds what is due, and on to `ahead` seconds
    *  past the clock, so the time it answers is at least that far off: the room whoever takes over needs. */
@@ -558,7 +562,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
 
   // rendered reverse swells: each group renders on its own (with its sends), reversed, ending on its target
   // (`buf`: what is heard of it; `whole`: all of it, for layer 0 of a held stem render)
-  const placed: { buf?: AudioBuffer; whole?: AudioBuffer; stems?: Map<number, AudioBuffer>; at: number; orbit: number }[] = []
+  const placed: { buf?: AudioBuffer; whole?: AudioBuffer; stems?: Map<number, AudioBuffer>; at: number; orbit: number; stem?: number }[] = []
   const swellGroups = new Map<string, Ev[]>()
   evs = evs.filter((e) => {
     if (!(num(e.value.swell, 0) > 0)) return true
@@ -607,7 +611,9 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         stems.set(k, own)
       }
     }
-    placed.push({ buf, whole: !held ? undefined : sub === whole ? buf : reversed(whole), stems, at: target - (whole.length - lead) / sr, orbit: Number(first(g[0].value.orbit ?? 1)) })
+    placed.push({ buf, whole: !held ? undefined : sub === whole ? buf : reversed(whole), stems, at: target - (whole.length - lead) / sr, orbit: Number(first(g[0].value.orbit ?? 1)),
+      // (the stem a swell belongs to, when it is one stem's: a live pass gates it with that stem's voices)
+      stem: g.every((e) => e.stem === g[0].stem) ? g[0].stem : undefined })
   }
   return renderPass(input.seconds, evs, { windows: true, seed: input.seed, mix: input.mix, placed, held, split, compiled: input.compiled, run })
 
@@ -678,10 +684,10 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     let placedAt = opts.placed ?? []
     let liveAt = 0
     if (run) {
-      const { at, from } = run.begin()
+      const { at, from, until } = run.begin()
       const shift = at - from
       liveAt = at
-      evs = evs.filter((e) => e.t >= from - 1e-9).map((e) => shiftEv(e, shift))
+      evs = evs.filter((e) => e.t >= from - 1e-9 && (until === undefined || e.t < until - 1e-9)).map((e) => shiftEv(e, shift))
       placedAt = placedAt.map((p) => ({ ...p, at: p.at + shift }))
       // (a lane set at a time already past starts now, so each lane is cut to start at the piece time that
       // sounds now: `from` less the lead to `at`)
@@ -1042,6 +1048,14 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
      *  delay line is set. `outs` takes every node made here that feeds a shared node. */
     const toOrbit = (head: AudioNode | null, e: Ev, t0: number, outs: AudioNode[]) => {
       const v = e.value, on = Number(v.orbit ?? 1)
+      // (a live pass: a gain between the voice and everything it feeds, the caller's to open and shut)
+      if (head && run?.gate) {
+        const g = ctx.createGain()
+        run.gate(e.stem, g)
+        head.connect(g)
+        outs.push(g)
+        head = g
+      }
       // A muted event (a stem render) reaches no bus that is heard: there it only sets what a heard event
       // would set on the delay line. In a held render it still reaches layer 0, where the compressors listen.
       // (outs: every node of this voice that feeds a shared node, disconnected when the voice is done; head last)
@@ -1814,7 +1828,8 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         if (run && at + buf.duration <= started) continue
         const src = ctx.createBufferSource()
         src.buffer = buf
-        src.connect(o.sum)
+        if (run?.gate) { const g = ctx.createGain(); run.gate(p.stem, g); src.connect(g); g.connect(o.sum) }
+        else src.connect(o.sum)
         if (at >= started) src.start(at)
         else src.start(0, started - at)
         if (run && at >= started) swellsToCome.push({ src, at })
@@ -1922,7 +1937,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       const build = (k: number, now: number) => {
         for (let i = live.length - 1; i >= 0; i--) {
           // (outs from the shared nodes first, so the voice is detached before its anchors go: src/voice/junction.ts)
-          if (live[i].stopAt + 0.5 < now) { for (const n of live[i].outs) n.disconnect(); live[i].release(); live.splice(i, 1) }
+          if (live[i].stopAt + 0.5 < now) { for (const n of live[i].outs) n.disconnect(); run?.ungate?.(live[i].outs); live[i].release(); live.splice(i, 1) }
         }
         const batches = new Map<string, { batch: VoiceBatch; first: Ev; t0: number }>()
         for (const e of windows.get(k) ?? []) {
