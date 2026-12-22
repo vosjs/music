@@ -272,6 +272,33 @@ describe.skipIf(!SOUNDS)('a piece played live in a page', () => {
     expect(await level(2, null, 0.3)).toBeLessThan(-90)
   }, 120_000)
 
+  test('a page that wraps what a source is started with hears a held note too, and a start that fails leaves nothing sounding', async () => {
+    const code = `setcpm(15)\n$: s("white").attack(0.01).sustain(1).release(0.05).gain(0.4)\n$: s("bd*4").bank("vosclean")\n`
+    await play(code, { seconds: 4 }, 0.2)
+    const said = await page.evaluate(async () => {
+      const w = window as any, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+      const level = async () => { const x = new Float32Array(2048); let top = 0; for (let i = 0; i < 10; i++) { await wait(25); w.__an.getFloatTimeDomainData(x); for (const v of x) top = Math.max(top, Math.abs(v)) } return top }
+      const make = AudioContext.prototype.createBufferSource
+      let broken = false
+      AudioContext.prototype.createBufferSource = function () {
+        const n = make.call(this), start = n.start.bind(n)
+        n.start = (...a: any[]) => { if (broken) throw new Error('no start'); start(...a) }
+        return n
+      }
+      await w.__player.play(2, null); await wait(200)
+      const wrapped = await level()
+      broken = true
+      const threw = await w.__player.play(0, null).then(() => false, () => true)
+      await wait(500)
+      const after = await level()
+      AudioContext.prototype.createBufferSource = make
+      return { wrapped, threw, after, playing: w.__player.playing }
+    })
+    expect(said.wrapped).toBeGreaterThan(0.02)
+    expect(said).toMatchObject({ threw: true, playing: false })
+    expect(said.after).toBeLessThan(1e-4)
+  }, 60_000)
+
   test('with the kernel off the graph plays every note', async () => {
     const h = await play(piece(1800), { seconds: 4, compiled: false }, 0.8)
     expect(h.soundedAfterMs).toBeGreaterThan(0)

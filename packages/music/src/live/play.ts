@@ -335,7 +335,8 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     const at = Math.max(0, Math.min(from, Math.max(0, plans.seconds - 0.01)))
     rest = at
     playing = true
-    try { return await start(plans, { from: at }) } catch (e) { playing = false; throw e }
+    // (a pass that could not be started may already be sounding: it is let go, or no pause would reach it)
+    try { return await start(plans, { from: at }) } catch (e) { cut(); playing = false; throw e }
   }
 
   const position = (): number => {

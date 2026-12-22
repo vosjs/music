@@ -95,11 +95,13 @@ export function fromMidway<T>(at: number, build: () => T): T {
     for (let i = 0; i < n; i++) sum += speed(t + (i + 0.5) * step) * step
     return sum
   }
+  // (set by the methods as they were found, never by a node's own: a page that wraps a node's `start` as the node is
+  // made has wrapped the one that writes down)
   for (const [node, s] of starts) {
     const stop = stops.get(node)
     if (stop !== undefined && stop <= at) continue
-    if (!(node instanceof AudioBufferSourceNode)) node.start(Math.max(at, s.t))
-    else if (s.t >= at) node.start(s.t, s.offset, ...(s.length === undefined ? [] : [s.length]))
+    if (!(node instanceof AudioBufferSourceNode)) was.start.call(node, Math.max(at, s.t))
+    else if (s.t >= at) was.play.call(node, s.t, s.offset, ...(s.length === undefined ? [] : [s.length]))
     else {
       const gone = played(node, s.t), size = node.buffer?.duration ?? 0
       let from = (s.offset ?? 0) + gone
@@ -109,18 +111,18 @@ export function fromMidway<T>(at: number, build: () => T): T {
       } else if (from >= size) continue
       const left = s.length === undefined ? undefined : s.length - gone
       if (left !== undefined && left <= 0) continue
-      node.start(at, from, ...(left === undefined ? [] : [left]))
+      was.play.call(node, at, from, ...(left === undefined ? [] : [left]))
     }
-    if (stop !== undefined) node.stop(stop)
+    if (stop !== undefined) was.stop.call(node, stop)
   }
   // (a stop with no start here is a source started elsewhere)
-  for (const [node, t] of stops) if (!starts.has(node)) node.stop(Math.max(at, t))
+  for (const [node, t] of stops) if (!starts.has(node)) was.stop.call(node, Math.max(at, t))
   for (const [p, l] of asks) for (const a of restOf(l, p.value, at)) {
-    if (a.kind === 'set') p.setValueAtTime(a.v, a.t)
-    else if (a.kind === 'linear') p.linearRampToValueAtTime(a.v, a.t)
-    else if (a.kind === 'exp') p.exponentialRampToValueAtTime(a.v, a.t)
-    else if (a.kind === 'target') p.setTargetAtTime(a.v, a.t, a.tau)
-    else if (a.kind === 'curve') p.setValueCurveAtTime(a.c as Float32Array<ArrayBuffer>, a.t, a.len)
+    if (a.kind === 'set') was.set.call(p, a.v, a.t)
+    else if (a.kind === 'linear') was.linear.call(p, a.v, a.t)
+    else if (a.kind === 'exp') was.exp.call(p, a.v, a.t)
+    else if (a.kind === 'target') was.target.call(p, a.v, a.t, a.tau)
+    else if (a.kind === 'curve') was.curve.call(p, a.c as Float32Array<ArrayBuffer>, a.t, a.len)
   }
   return made
 }
