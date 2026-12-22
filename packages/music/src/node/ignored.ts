@@ -16,6 +16,7 @@ export const BUS_SETTINGS: ReadonlySet<string> = new Set([
   'wshape', 'wsdrive', 'wsmix', 'wsbias', 'wsout',
   'ott', 'ottxlow', 'ottxhigh', 'otttime', 'ottup', 'ottdown', 'ottlow', 'ottmid', 'otthigh', 'ottgain',
   'tattack', 'tsustain',
+  'drumbus', 'drumtype', 'drumcomp', 'drumcrunch', 'drumdamp', 'drumpunch', 'drumbody', 'drumboom', 'drumboomhz', 'drumboomdecay', 'drummix',
   'comp', 'ratio', 'compattack', 'attack', 'comprelease', 'release', 'knee', 'makeup', 'compmix', 'sidechain', 'schpf',
   'tremolo', 'tremolosync', 'tremolodepth', 'tremoloskew', 'tremolophase', 'tremoloshape',
   'autopan', 'autopandepth',
