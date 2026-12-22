@@ -11,6 +11,9 @@ export default defineConfig([
       'sounds/index': 'src/sounds/index.ts',
       'node/index': 'src/node/index.ts',
       'checks/index': 'src/checks/index.ts',
+      'view/index': 'src/view/index.ts',
+      // a piece planned and built in a page (browser only: it imports the voice engine and its worklets)
+      'live/index': 'src/live/index.ts',
       // the installed command (package.json bin): its first line names node, and the build keeps it
       cli: 'src/cli/bin.ts',
       'cli/index': 'src/cli/index.ts',

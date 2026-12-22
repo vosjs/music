@@ -11,8 +11,6 @@
 // The names a piece may use follow the Tidal tradition (bank names, gm_* names). Each plays a licensed sound
 // of ours; none of the public sample sets those names come from is loaded, bundled or fetched.
 
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import drumKitsJson from '../../sounds/drum-kits.json' with { type: 'json' }
 import instrumentsJson from '../../sounds/instruments.json' with { type: 'json' }
 import racksJson from '../../sounds/racks.json' with { type: 'json' }
@@ -173,7 +171,6 @@ export interface NamedSound {
 }
 /** is this file (a path inside the sounds directory) there? */
 export type HasFile = (path: string) => boolean
-export const filesIn = (dir: string): HasFile => (path) => existsSync(join(dir, path))
 
 export function namedSounds(has: HasFile): Record<string, NamedSound> {
   const all = (soundsJson as any).sounds as Record<string, NamedSound>

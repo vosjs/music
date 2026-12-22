@@ -22,6 +22,8 @@
 import { autopan, BUTTERWORTH_Q, chorus, OS_LATENCY, compressor, edits, energy, eqStages, first, isLane, phaser, saturation, scheduleEnvShaped, setParam, softClip, tremolo, typedIR, width, WORKLETS, wowFlutter } from './fx.ts'
 import { clipper, curveOn, DUB_WORKLETS, FORMANT_DB, FORMANT_GAIN, FORMANT_Q, formantAt, formantSeq, makeLfo, ott, valueFn, type Lfo } from './dub.ts'
 import { collectAnchors } from './junction.ts'
+import { compilable, groupKey, sawScale, VoiceBatch, type CompiledHost } from './compiled/voice.ts'
+import { COMPILED_MODULE } from './compiled/worklet.ts'
 import { delaySyncSeconds } from './delaysync.ts'
 import { formantShift } from './psola.ts'
 import { duckCurveOf, duckHoldSeconds, duckSegments, perTarget, type DuckCurve } from './duck.ts'
@@ -48,6 +50,9 @@ export interface PlayEvent {
    *  settings), so the events that are heard sound exactly as they do in the full render. Where a bus or the
    *  master has a compressor, it also still drives that compressor: the stem gets the gain the full mix gets. */
   mute?: boolean
+  /** A split render (renderEngine's `split`): the stem this event belongs to, 0 to stems - 1. Left out, the
+   *  event is in the mix and in no stem. */
+  stem?: number
   /** resampling: this event plays the rendered bounce of that name (set by the node side) */
   bounce?: string
   /** the section stacker (section(n), set by the node side): this copy's level factor, 1/sqrt(n) */
@@ -79,8 +84,59 @@ export interface EngineInput {
   voicing?: VoicingName
   /** resampling: rendered in order before the piece; a bounce may play earlier bounces */
   bounces?: BounceInput[]
+  /** play the notes the voice kernel can play (compiled/voice.ts: the supersaw) as compiled voices, one worklet
+   *  node for a window of a bus, in place of a graph of nodes a note. Off by default: the node graph is the
+   *  reference the goldens hold. */
+  compiled?: boolean
+  /** Keep a voice silent until its note starts. As the graph stands, a voice's envelope gain is 1 until the note's
+   *  start sets it to 0, and a free-running oscillator (the vos voicing) starts up to a period before that, so every
+   *  such note is preceded by up to a period of its oscillators at full level. Off by default: the goldens hold
+   *  the graph as it is, and closing this is a change of its own. */
+  quietBefore?: boolean
 }
 export interface MixInput { buses?: Record<number, Record<string, any>>; master?: Record<string, any> }
+
+/** A piece played in a running context instead of rendered (src/live/play.ts). The pass builds its buses and
+ *  its master in `ctx`, ends on `out`, and builds its voices a stretch ahead of the context's clock, on a timer.
+ *  Piece time is shifted: `begin` says the context time at which a piece time sounds, and nothing before that
+ *  piece time is played. */
+export interface LiveRun {
+  ctx: AudioContext
+  /** where the pass's master ends */
+  out: AudioNode
+  /** the worklet modules `ctx` already has (one set for the context: a module is added once) */
+  modules: Set<string>
+  /** called once, when every module is in and with nothing awaited after it: piece time `from` sounds at
+   *  context time `at`, and nothing at or after piece time `until` is played (the piece's end when not given) */
+  begin: () => { at: number; from: number; until?: number }
+  /** A voice's way into its buses passes through `gate`, a gain of the caller's to hold open or shut: `stem`
+   *  is the stem its event belongs to. `ungate` is told the nodes of a voice that is let go. */
+  gate?: (stem: number | undefined, gate: GainNode) => void
+  ungate?: (nodes: AudioNode[]) => void
+  /** set by the pass. Stop building: nothing that starts at or after the context time it answers is played
+   *  by this pass (what already sounds rings out). It first builds what is due, and on to `ahead` seconds
+   *  past the clock, so the time it answers is at least that far off: the room whoever takes over needs. */
+  halt?: (ahead?: number) => number
+  /** set by the pass: the context time its voices are built up to */
+  built?: () => number
+  /** the pass has built its last voice */
+  onEnd?: () => void
+}
+/** how long a stretch of a live pass is, and how far ahead of the clock a stretch is built, seconds */
+export const LIVE_WINDOW = 0.125
+export const LIVE_AHEAD = 0.2
+
+/** A stretch of a split render, handed over while the render runs: `frames` frames from frame `start`, for
+ *  every layer that sounded in it. Layer 0 is the whole mix; layer k is stem k - 1. A layer left out was
+ *  silent over the stretch. The arrays are the receiver's to keep. */
+export interface SplitChunk { start: number; frames: number; layers: { layer: number; channels: [Float32Array, Float32Array] }[] }
+/** A split render: ONE pass that gives the mix and each stem's own sound, a stretch at a time and in order.
+ *  A stem is what a stem render gives (events muted but for the stem's): its own twin of every bus it plays
+ *  on and of the master chain, with a compressor's gain taken from the full mix's. `onChunk` may answer a
+ *  promise, and the render waits for it. The audio the render returns is the mix, as without a split. */
+export interface Split { stems: number; onChunk: (chunk: SplitChunk) => void | Promise<void> }
+/** the frames between two stretches of a split render: the most an AnalyserNode holds (0.68 s at 48 kHz) */
+export const SPLIT_FRAMES = 32768
 
 /** Calibrated constants. */
 export const CAL = {
@@ -466,7 +522,8 @@ function prepare(evs: Ev[], vname: VoicingName = 'plain'): Ev[] {
   return out
 }
 
-export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | null)[]): Promise<AudioBuffer> {
+export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | null)[], splitInto?: Split, run?: LiveRun): Promise<AudioBuffer> {
+  const split = splitInto && splitInto.stems > 0 ? splitInto : undefined
   const cal = { ...CAL, ...(input.cal ?? {}) }
   const sr = input.sampleRate
   const flat = (v: Record<string, any>) => {
@@ -507,7 +564,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
 
   // rendered reverse swells: each group renders on its own (with its sends), reversed, ending on its target
   // (`buf`: what is heard of it; `whole`: all of it, for layer 0 of a held stem render)
-  const placed: { buf?: AudioBuffer; whole?: AudioBuffer; at: number; orbit: number }[] = []
+  const placed: { buf?: AudioBuffer; whole?: AudioBuffer; stems?: Map<number, AudioBuffer>; at: number; orbit: number; stem?: number }[] = []
   const swellGroups = new Map<string, Ev[]>()
   evs = evs.filter((e) => {
     if (!(num(e.value.swell, 0) > 0)) return true
@@ -523,11 +580,11 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     const target = g[0].value.swellat !== undefined ? Number(first(g[0].value.swellat)) / input.cps : t0
     // a stem render: a swell nobody hears is not rendered (a sub-pass has its own random streams), unless a
     // compressor has to hear it
-    const silent = g.every((e) => e.mute)
+    const silent = !split && g.every((e) => e.mute)
     if (silent && !held) continue
     // a swell heard in part is placed where the whole swell is: its start is read from all of its events
-    const whole = await renderPass(len, g.map((e) => ({ ...e, t: e.t - t0, mute: undefined })), { windows: false, seed: input.seed ^ 0x5e11 })
-    const sub = !g.some((e) => e.mute) ? whole : silent ? null : await renderPass(len, g.map((e) => ({ ...e, t: e.t - t0 })), { windows: false, seed: input.seed ^ 0x5e11 })
+    const whole = await renderPass(len, g.map((e) => ({ ...e, t: e.t - t0, mute: undefined, stem: undefined })), { windows: false, seed: input.seed ^ 0x5e11 })
+    const sub = split || !g.some((e) => e.mute) ? whole : silent ? null : await renderPass(len, g.map((e) => ({ ...e, t: e.t - t0 })), { windows: false, seed: input.seed ^ 0x5e11 })
     // the swell ends where the sub-render becomes audible (-80 dB re its peak): a wet-only send starts
     // a millisecond or so after its note, and the reversed swell should still land on the beat
     let pk = 0, lead = 0
@@ -546,38 +603,60 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       return rb
     }
     const buf = sub ? reversed(sub) : undefined
-    placed.push({ buf, whole: !held ? undefined : sub === whole ? buf : reversed(whole), at: target - (whole.length - lead) / sr, orbit: Number(first(g[0].value.orbit ?? 1)) })
+    // a split render: each stem's share of the swell is the swell rendered with the other stems' notes muted
+    let stems: Map<number, AudioBuffer> | undefined
+    if (split) {
+      stems = new Map()
+      for (const k of new Set(g.map((e) => e.stem))) {
+        if (k === undefined) continue
+        const own = g.every((e) => e.stem === k) ? buf! : reversed(await renderPass(len, g.map((e) => ({ ...e, t: e.t - t0, stem: undefined, mute: e.stem === k ? undefined : true })), { windows: false, seed: input.seed ^ 0x5e11 }))
+        stems.set(k, own)
+      }
+    }
+    placed.push({ buf, whole: !held ? undefined : sub === whole ? buf : reversed(whole), stems, at: target - (whole.length - lead) / sr, orbit: Number(first(g[0].value.orbit ?? 1)),
+      // (the stem a swell belongs to, when it is one stem's: a live pass gates it with that stem's voices)
+      stem: g.every((e) => e.stem === g[0].stem) ? g[0].stem : undefined })
   }
-  return renderPass(input.seconds, evs, { windows: true, seed: input.seed, mix: input.mix, placed, held })
+  return renderPass(input.seconds, evs, { windows: true, seed: input.seed, mix: input.mix, placed, held, split, compiled: input.compiled, run })
 
   // ------------------------------------------------------------------------------------------------
-  async function renderPass(seconds: number, evs: Ev[], opts: { windows: boolean; seed: number; mix?: MixInput; placed?: typeof placed; held?: boolean }): Promise<AudioBuffer> {
-    const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(seconds * sr)), sr)
+  async function renderPass(seconds: number, evs: Ev[], opts: { windows: boolean; seed: number; mix?: MixInput; placed?: typeof placed; held?: boolean; split?: Split; compiled?: boolean; run?: LiveRun }): Promise<AudioBuffer> {
+    const length = Math.max(1, Math.ceil(seconds * sr))
+    // A split render is read out every SPLIT_FRAMES while it is stopped, so it runs on to the first such
+    // frame at or past its end (and a quantum more: a render cannot stop on its last frame), and is cut back.
+    const SPLIT = opts.split?.stems ?? 0
+    const reads = SPLIT ? Math.ceil(length / SPLIT_FRAMES) : 0
+    // (a live pass plays in the caller's running context; every other pass renders in one of its own)
+    const run = opts.run
+    const off = run ? null : new OfflineAudioContext(2, SPLIT ? reads * SPLIT_FRAMES + 128 : length, sr)
+    const ctx: BaseAudioContext = run ? run.ctx : off!
+    const addModule = async (src: string) => {
+      if (run?.modules.has(src)) return
+      const url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }))
+      await ctx.audioWorklet.addModule(url)
+      run?.modules.add(src)
+    }
     const rand = rng(opts.seed)
     const rand2 = rng(opts.seed ^ 0x51ed27)
     const rand3 = rng(opts.seed ^ 0xa11a06) // voice core: oscillator phases (keeps rand/rand2 streams as they were)
-    const mixP = opts.mix
+    let mixP = opts.mix
     const busP = (n: number) => mixP?.buses?.[n]
     const needComp = !!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => P && ((P.comp !== undefined && P.comp !== null) || drumbusComp(P)))
     if (evs.some((e) => Number(e.value.coarse) > 1) || needComp) {
-      const url = URL.createObjectURL(new Blob([WORKLETS], { type: 'application/javascript' }))
-      await ctx.audioWorklet.addModule(url)
+      await addModule(WORKLETS)
     }
     // dubstep tools: the OTT worklet, when a voice or a bus uses it
     const dubBus = (k: string) => !!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => P && P[k] !== undefined && P[k] !== null)
     if (evs.some((e) => e.value.ott !== undefined) || dubBus('ott')) {
-      const url = URL.createObjectURL(new Blob([DUB_WORKLETS], { type: 'application/javascript' }))
-      await ctx.audioWorklet.addModule(url)
+      await addModule(DUB_WORKLETS)
     }
     // comb, flanger, multi-stage phaser, transient shaper
     if (evs.some((e) => usesFx2(e.value)) || (!!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => usesFx2(P) || drumbusTransient(P)))) {
-      const url = URL.createObjectURL(new Blob([FX2_WORKLETS], { type: 'application/javascript' }))
-      await ctx.audioWorklet.addModule(url)
+      await addModule(FX2_WORKLETS)
     }
     // the funk kit's wah, rotary speaker and vocoder
     if (evs.some((e) => usesFunk(e.value)) || (!!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => usesFunk(P)))) {
-      const url = URL.createObjectURL(new Blob([FUNK_WORKLETS], { type: 'application/javascript' }))
-      await ctx.audioWorklet.addModule(url)
+      await addModule(FUNK_WORKLETS)
     }
     // an oversampled clipper on a bus or the master delays it by OS_LATENCY: the voices feeding it start that much
     // earlier, so the bus still lands on time
@@ -597,9 +676,35 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     for (const e of evs) { const m = e.value.ftype !== undefined ? FILTER_MODELS.get(String(e.value.ftype)) : undefined; if (m?.module) modules.add(m.module) }
     for (const e of evs) { const m = OSC_MODELS.length ? oscModel(e.value, String(e.value.s ?? 'triangle')) : undefined; if (m?.module) modules.add(m.module) }
     for (const e of evs) { const m = e.model !== undefined ? SOURCE_MODELS.get(e.model) : undefined; if (m) modules.add(m.module) }
-    for (const src of modules) {
-      const url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }))
-      await ctx.audioWorklet.addModule(url)
+    // compiled voices (compiled/voice.ts): the piece's own pass only, and only the notes the kernel plays whole
+    const compiles = (e: Ev) => !!opts.compiled && opts.windows && compilable(e, vname, (f) => FILTER_MODELS.has(f))
+    if (evs.some(compiles)) modules.add(COMPILED_MODULE)
+    for (const src of modules) await addModule(src)
+
+    // ---- a live pass: from here on (nothing below is awaited) piece time P sounds at context time P + shift.
+    // The events, the swells and the mix's automation are moved there, and what lies before `from` is left out.
+    let placedAt = opts.placed ?? []
+    let liveAt = 0
+    if (run) {
+      const { at, from, until } = run.begin()
+      const shift = at - from
+      liveAt = at
+      evs = evs.filter((e) => e.t >= from - 1e-9 && (until === undefined || e.t < until - 1e-9)).map((e) => shiftEv(e, shift))
+      placedAt = placedAt.map((p) => ({ ...p, at: p.at + shift }))
+      // (a lane set at a time already past starts now, so each lane is cut to start at the piece time that
+      // sounds now: `from` less the lead to `at`)
+      const cut = (P?: Record<string, any>) => {
+        if (!P) return P
+        const out: Record<string, any> = {}
+        for (const [k, x] of Object.entries(P)) {
+          if (!isLane(x)) { out[k] = x; continue }
+          const i0 = Math.round((ctx.currentTime - shift) / x.dt)
+          const lane = i0 <= 0 ? [...new Array(-i0).fill(x.lane[0]), ...x.lane] : x.lane.slice(Math.min(i0, x.lane.length - 1))
+          out[k] = { lane, dt: x.dt }
+        }
+        return out
+      }
+      if (mixP) mixP = { buses: mixP.buses ? Object.fromEntries(Object.entries(mixP.buses).map(([k, P]) => [k, cut(P)!])) : undefined, master: cut(mixP.master) }
     }
 
     // ---- shared noise buffers (seeded), 4 s, looped from random offsets
@@ -645,8 +750,8 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     }
 
     // ---- saw PeriodicWaves with random start phases (supersaw voices)
-    const sawWaves: PeriodicWave[] = []
-    const sawWave = () => {
+    const sawWaves: PeriodicWave[] = [], sawPhases: number[] = [], sawLevels: number[] = []
+    const sawPick = () => {
       if (sawWaves.length < 16) {
         const N = 2048, ph = rand() * 2 * Math.PI
         const re = new Float32Array(N), im = new Float32Array(N)
@@ -656,9 +761,11 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           im[k] = b * Math.cos(k * ph)
         }
         sawWaves.push(ctx.createPeriodicWave(re, im))
+        sawPhases.push(ph)
       }
-      return sawWaves[Math.floor(rand() * sawWaves.length)]
+      return Math.floor(rand() * sawWaves.length)
     }
+    const sawWave = () => sawWaves[sawPick()]
     const partialWaves = new Map<string, PeriodicWave>()
     const reversed = new Map<AudioBuffer, AudioBuffer>()
     const stretched = new Map<string, AudioBuffer>()
@@ -668,23 +775,29 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     // gets every event and is not heard, layer 1 gets the heard events and is. `Hold` carries, from a layer-0
     // chain to its layer-1 twin, the compressor whose gain the twin applies and the random draws the chain
     // made (so the twin makes the same ones and the streams stay where a full render leaves them).
+    // A split render has a layer for the mix, layer 0, which is heard (it is the render's audio), and one for
+    // each stem, layer k for stem k - 1: twins as a held render's layer 1 is, each read out at its master's end.
     type Hold = { comp?: AudioNode; draws: number[] }
-    const LAYERS = opts.held ? [0, 1] : [0]
-    const HEARD = LAYERS.length - 1
+    const LAYERS = SPLIT ? Array.from({ length: SPLIT + 1 }, (_, i) => i) : opts.held ? [0, 1] : [0]
+    const HEARD = SPLIT ? 0 : LAYERS.length - 1
+    const twinned = !!opts.held || SPLIT > 0
     const masterIn = LAYERS.map(() => ctx.createGain())
+    const masterOut: AudioNode[] = []
     {
       const P = mixP?.master && Object.keys(mixP.master).length ? mixP.master : null
       const hold: Hold = { draws: [] }
       for (const L of LAYERS) {
-        const out = P ? busChain(masterIn[L], P, undefined, opts.held ? hold : undefined, L) : masterIn[L]
-        if (L === HEARD) out.connect(ctx.destination)
+        const out = P ? busChain(masterIn[L], P, undefined, twinned ? hold : undefined, L) : masterIn[L]
+        if (L === HEARD) out.connect(run ? run.out : ctx.destination)
+        masterOut.push(out)
       }
     }
 
     function busChain(inp: AudioNode, P: Record<string, any>, key?: () => AudioNode | undefined, hold?: Hold, layer = 0, modBus?: (x: any) => AudioNode | null): AudioNode {
       let h: AudioNode = inp
-      // layer 0 of a held render records its draws, layer 1 replays them
-      const rnd = !hold ? rand2 : layer === 0 ? () => { const x = rand2(); hold.draws.push(x); return x } : () => hold.draws.shift() ?? 0
+      // layer 0 of a held render records its draws, its twins replay them (each from the first)
+      let drawn = 0
+      const rnd = !hold ? rand2 : layer === 0 ? () => { const x = rand2(); hold.draws.push(x); return x } : () => hold.draws[drawn++] ?? 0
       const link = (n: AudioNode) => { h.connect(n); h = n }
       const has = (k: string) => P[k] !== undefined && P[k] !== null
       // a vocoded bus: this bus the carrier, the bus `vocoder` names the modulator (its sum, before its own chain)
@@ -710,7 +823,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       if (has('ott')) h = ott(ctx, h, P, 0, 2)
       if (has('tattack') || has('tsustain')) h = transient(ctx, h, P, 0, Infinity)
       if (usesDrumbus(P)) h = drumbus(ctx, h, P, 0, Infinity)
-      if (has('comp') && hold && layer === 1) {
+      if (has('comp') && hold && layer >= 1) {
         // the twin of a layer-0 compressor: the gain that one computes from the full mix, applied to the stem
         const g = ctx.createGain()
         g.gain.value = 0
@@ -744,9 +857,9 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     const orbit = (n: number, layer = 0): Orbit => {
       const id = `${layer}|${n}`
       if (orbits.has(id)) return orbits.get(id)!
-      // layer 1 is the twin of a layer-0 bus that already exists
-      if (layer === 1) orbit(n, 0)
-      const hold = opts.held ? (holds.get(n) ?? holds.set(n, { draws: [] }).get(n)!) : undefined
+      // a twin is the twin of a layer-0 bus that already exists
+      if (layer >= 1) orbit(n, 0)
+      const hold = twinned ? (holds.get(n) ?? holds.set(n, { draws: [] }).get(n)!) : undefined
       const out = ctx.createGain()
       let lowG: GainNode | undefined
       if (lowDuck.has(n)) {
@@ -777,8 +890,17 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       } else sum.connect(out)
       return o
     }
-    /** the buses a voice of orbit `n` can reach: every layer */
-    const orbitLayers = (n: number): Orbit[] => LAYERS.map((L) => orbit(n, L))
+    // a split render builds a stem's twin of a bus only where the stem plays (a note, or its share of a swell)
+    const stemBuses = new Map<number, Set<number>>()
+    if (SPLIT) {
+      const plays = (n: number, stem: number) => { if (stem >= 0 && stem < SPLIT) (stemBuses.get(n) ?? stemBuses.set(n, new Set()).get(n)!).add(stem + 1) }
+      for (const e of evs) if (e.stem !== undefined) plays(Number(e.value.orbit ?? 1), e.stem)
+      for (const p of placedAt) for (const k of p.stems?.keys() ?? []) plays(p.orbit, k)
+    }
+    const layersOf = (n: number): number[] => (SPLIT ? [0, ...[...(stemBuses.get(n) ?? [])].sort((a, b) => a - b)] : LAYERS)
+    /** the buses a voice of orbit `n` can reach, each with its layer: every layer (a split render: the mix's
+     *  and the twins of the stems that play on this orbit) */
+    const orbitLayers = (n: number): [number, Orbit][] => layersOf(n).map((L) => [L, orbit(n, L)])
     if (mixP) for (const k of Object.keys(mixP.buses ?? {})) orbitLayers(Number(k))
 
     const irCache = new Map<string, AudioBuffer>()
@@ -924,6 +1046,58 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         hold: holds[i] ?? holds[0] ?? 0, curve: curves[i] ?? curves[0] ?? 'exp' }))
     }
 
+    /** a voice's way into its orbit: the dry path and the reverb and delay sends, and what the note sets on its
+     *  delay line. Without a head (a note whose voice already has its sends: compiled voices share them) only the
+     *  delay line is set. `outs` takes every node made here that feeds a shared node. */
+    const toOrbit = (head: AudioNode | null, e: Ev, t0: number, outs: AudioNode[]) => {
+      const v = e.value, on = Number(v.orbit ?? 1)
+      // (a live pass: a gain between the voice and everything it feeds, the caller's to open and shut)
+      if (head && run?.gate) {
+        const g = ctx.createGain()
+        run.gate(e.stem, g)
+        head.connect(g)
+        outs.push(g)
+        head = g
+      }
+      // A muted event (a stem render) reaches no bus that is heard: there it only sets what a heard event
+      // would set on the delay line. In a held render it still reaches layer 0, where the compressors listen.
+      // (outs: every node of this voice that feeds a shared node, disconnected when the voice is done; head last)
+      for (const [L, o] of orbitLayers(on)) {
+        const sent = !!head && (SPLIT ? L === 0 || e.stem === L - 1 : !e.mute || L !== HEARD)
+        if (!sent) { /* not connected */ }
+        else if (v.dry !== undefined) { const dg = ctx.createGain(); setParam(dg.gain, v.dry, t0); head!.connect(dg); dg.connect(o.dry); outs.push(dg) }
+        else head!.connect(o.dry)
+        const room = Number(first(v.room ?? 0))
+        if (sent && (room > 0 || isLane(v.room)) && cal.reverb) {
+          const send = ctx.createGain()
+          setParam(send.gain, v.room, t0)
+          head!.connect(send)
+          send.connect(reverbIn(o, v, e.ir))
+          outs.push(send)
+        }
+        const dl = Number(first(v.delay ?? 0))
+        if (dl > 0 || isLane(v.delay)) {
+          const line = delayIn(o, on, String(v.dline ?? 0))
+          if (sent) {
+            const send = ctx.createGain()
+            setParam(send.gain, v.delay, t0)
+            head!.connect(send)
+            send.connect(line.inp)
+            outs.push(send)
+          }
+          // delaysync (a note value at the tempo) wins over delaytime when it is set
+          const synced = v.delaysync !== undefined ? delaySyncSeconds(v.delaysync, input.cps) : NaN
+          const dtime = Number.isFinite(synced) ? Math.min(9.99, synced) : Number(v.delaytime ?? cal.delaytime)
+          for (const d of line.delays) d.delayTime.setValueAtTime(dtime, t0)
+          for (const fb of line.fbs) fb.gain.setValueAtTime(Math.min(0.995, Number(v.delayfeedback ?? cal.delayfeedback)), t0)
+          for (const f of line.filters) {
+            const x = f.type === 'lowpass' ? v.delaylp : v.delayhp
+            if (x !== undefined) f.frequency.setValueAtTime(Math.min(sr / 2, Math.max(10, Number(first(x)))), t0)
+          }
+        }
+      }
+    }
+
     /** build one event's voice; returns when it ends and the node(s) to disconnect afterwards */
     /** samples of latency the voice's oversampled shapers add (drive, VCA saturation, ship-set shape/distort) */
     const voiceLatency = (e: Ev): number => {
@@ -1049,6 +1223,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
 
       // ---- amplitude envelope (peak 1) on a gain node
       const envG = ctx.createGain()
+      if (input.quietBefore) envG.gain.value = 0
       if (curves.some((c) => c !== 0)) scheduleEnvShaped(envG.gain, t0, hold, env, 1, curves)
       else if (rcEnv) scheduleEnvRC(envG.gain, t0, hold, env, 1, e.fromLevel ?? 0)
       else scheduleEnv(envG.gain, t0, hold, env, 1)
@@ -1638,60 +1813,119 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       }
 
       // ---- orbit
-      const on = Number(v.orbit ?? 1)
-      // A muted event (a stem render) reaches no bus that is heard: there it only sets what a heard event
-      // would set on the delay line. In a held render it still reaches layer 0, where the compressors listen.
-      // (outs: every node of this voice that feeds a shared node, disconnected when the voice is done; head last)
       const outs: AudioNode[] = []
-      for (const [L, o] of orbitLayers(on).entries()) {
-        const sent = !e.mute || L !== HEARD
-        if (!sent) { /* not connected */ }
-        else if (v.dry !== undefined) { const dg = ctx.createGain(); setParam(dg.gain, v.dry, t0); head.connect(dg); dg.connect(o.dry); outs.push(dg) }
-        else head.connect(o.dry)
-        const room = Number(first(v.room ?? 0))
-        if (sent && (room > 0 || isLane(v.room)) && cal.reverb) {
-          const send = ctx.createGain()
-          setParam(send.gain, v.room, t0)
-          head.connect(send)
-          send.connect(reverbIn(o, v, e.ir))
-          outs.push(send)
-        }
-        const dl = Number(first(v.delay ?? 0))
-        if (dl > 0 || isLane(v.delay)) {
-          const line = delayIn(o, on, String(v.dline ?? 0))
-          if (sent) {
-            const send = ctx.createGain()
-            setParam(send.gain, v.delay, t0)
-            head.connect(send)
-            send.connect(line.inp)
-            outs.push(send)
-          }
-          // delaysync (a note value at the tempo) wins over delaytime when it is set
-          const synced = v.delaysync !== undefined ? delaySyncSeconds(v.delaysync, input.cps) : NaN
-          const dtime = Number.isFinite(synced) ? Math.min(9.99, synced) : Number(v.delaytime ?? cal.delaytime)
-          for (const d of line.delays) d.delayTime.setValueAtTime(dtime, t0)
-          for (const fb of line.fbs) fb.gain.setValueAtTime(Math.min(0.995, Number(v.delayfeedback ?? cal.delayfeedback)), t0)
-          for (const f of line.filters) {
-            const x = f.type === 'lowpass' ? v.delaylp : v.delayhp
-            if (x !== undefined) f.frequency.setValueAtTime(Math.min(sr / 2, Math.max(10, Number(first(x)))), t0)
-          }
-        }
-      }
+      toOrbit(head, e, t0, outs)
       return { stopAt: Math.max(stopAt, tailEnd), outs: [...outs, head] }
     }
 
     // swells rendered in sub-passes go straight into their orbit's sum
-    for (const p of opts.placed ?? []) {
+    // (a live pass starts a swell that is under way where it is, leaves out one that is over, and keeps the
+    // ones to come so that a halt takes them back)
+    const swellsToCome: { src: AudioBufferSourceNode; at: number }[] = []
+    const started = run ? ctx.currentTime : 0
+    for (const p of placedAt) {
       const at = p.at - busLat(p.orbit) - masterLat
-      for (const [L, o] of orbitLayers(p.orbit).entries()) {
-        const buf = L === HEARD ? p.buf : p.whole
+      for (const [L, o] of orbitLayers(p.orbit)) {
+        const buf = SPLIT ? (L === 0 ? p.buf : p.stems?.get(L - 1)) : L === HEARD ? p.buf : p.whole
         if (!buf) continue
+        if (run && at + buf.duration <= started) continue
         const src = ctx.createBufferSource()
         src.buffer = buf
-        src.connect(o.sum)
-        if (at >= 0) src.start(at)
-        else src.start(0, -at)
+        if (run?.gate) { const g = ctx.createGain(); run.gate(p.stem, g); src.connect(g); g.connect(o.sum) }
+        else src.connect(o.sum)
+        if (at >= started) src.start(at)
+        else src.start(0, started - at)
+        if (run && at >= started) swellsToCome.push({ src, at })
       }
+    }
+
+    // ---- a split render's taps: each layer's master end, made stereo as the destination makes it, a channel
+    // to an AnalyserNode. Stopped on a multiple of SPLIT_FRAMES, an analyser holds exactly the frames rendered
+    // since the last such stop.
+    let splitFailed: unknown
+    type Tap = { layer: number; ch: [AnalyserNode, AnalyserNode] }
+    function tapLayers(): Tap[] {
+      const pull = ctx.createGain()
+      pull.gain.value = 0
+      pull.connect(ctx.destination)
+      return LAYERS.map((L) => {
+        const stereo = ctx.createGain()
+        stereo.channelCount = 2
+        stereo.channelCountMode = 'explicit'
+        stereo.channelInterpretation = 'speakers'
+        masterOut[L].connect(stereo)
+        const sp = ctx.createChannelSplitter(2)
+        stereo.connect(sp)
+        const ch = [0, 1].map((c) => {
+          const a = ctx.createAnalyser()
+          a.fftSize = SPLIT_FRAMES
+          // one channel, said before the render starts: an analyser that finds out on the first quantum that
+          // its input is mono sets itself up again there and loses that quantum (measured: in about half of
+          // the renders, on layers that changed from run to run)
+          a.channelCount = 1
+          a.channelCountMode = 'explicit'
+          a.channelInterpretation = 'discrete'
+          sp.connect(a, c)
+          // (pulled by the destination through a gain of zero: a node nothing listens to may not run)
+          a.connect(pull)
+          return a
+        }) as [AnalyserNode, AnalyserNode]
+        return { layer: L, ch }
+      })
+    }
+    /** read number `r` (from 1) of a split render, taken with the render stopped on frame `frame`: the frames
+     *  since the read before it, of every layer that sounded in them (the last read is cut at the render's end) */
+    function readTaps(taps: Tap[], r: number, frame: number): SplitChunk {
+      const at = Math.round(ctx.currentTime * sr)
+      if (at !== frame) throw new Error(`a split render stopped on frame ${at}, not ${frame}`)
+      const start = (r - 1) * SPLIT_FRAMES
+      const frames = Math.min(SPLIT_FRAMES, length - start)
+      const layers: SplitChunk['layers'] = []
+      for (const t of taps) {
+        const channels = t.ch.map((a) => { const x = new Float32Array(SPLIT_FRAMES); a.getFloatTimeDomainData(x); return x.subarray(0, frames) }) as [Float32Array, Float32Array]
+        let sounds = false
+        for (const x of channels) { for (let i = 0; i < x.length; i++) if (x[i] !== 0) { sounds = true; break } if (sounds) break }
+        if (sounds) layers.push({ layer: t.layer, channels })
+      }
+      return { start, frames, layers }
+    }
+    // ---- compiled voices (compiled/voice.ts): the notes of a window that share what comes after the voice are one
+    // record each in one batch, played by one worklet node, which then goes the way a voice's last node goes
+    const compiledHost: CompiledHost = {
+      sr, vname, seed: opts.seed, cal,
+      downstream: (orbit) => busLat(orbit) + masterLat,
+      saw: () => { const i = sawPick(); return { phase: sawPhases[i], level: (sawLevels[i] ??= sawScale(sawPhases[i])) } },
+      phase: rand3,
+      tolerance: (part, voice, analog) => voiceTol(opts.seed, part, voice, analog),
+      drift: driftAt,
+      side: (i, n, even) => sawSide(i, n, even),
+      filterCurve: (base, depth, env, hold, rc) => filterEnvCurve(base, depth, env, hold, rc, sr / 2),
+    }
+    const compile = (e: Ev, now: number, batches: Map<string, { batch: VoiceBatch; first: Ev; t0: number }>) => {
+      const key = groupKey(e)
+      const t0 = e.t - Math.min(busLat(Number(e.value.orbit ?? 1)) + masterLat, Math.max(0, e.t - now))
+      let b = batches.get(key)
+      if (!b) batches.set(key, (b = { batch: new VoiceBatch(), first: e, t0 }))
+      // (every note sets what it sets on its delay line, at its own time, as a voice of the graph does)
+      else toOrbit(null, e, t0, [])
+      b.batch.add(e, now, compiledHost)
+    }
+    const playBatch = (b: { batch: VoiceBatch; first: Ev; t0: number }): { stopAt: number; outs: AudioNode[] } => {
+      const e = b.first, v = e.value
+      let head: AudioNode = new AudioWorkletNode(ctx, 'vos-compiled', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: b.batch.options() })
+      if (v.pan !== undefined) {
+        const pn = ctx.createStereoPanner()
+        pn.pan.value = Math.max(-1, Math.min(1, Number(v.pan) * 2 - 1))
+        head.connect(pn); head = pn
+      }
+      if (v.postgain !== undefined) {
+        const pg = ctx.createGain()
+        pg.gain.value = Number(v.postgain)
+        head.connect(pg); head = pg
+      }
+      const outs: AudioNode[] = []
+      toOrbit(head, e, b.t0, outs)
+      return { stopAt: b.batch.stopAt, outs: [...outs, head] }
     }
 
     // Voices are built window by window while the offline render runs (ctx.suspend), and finished voices
@@ -1699,22 +1933,77 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     // the whole piece instead of with what is sounding.
     if (!opts.windows) for (const e of evs) playEvent(e)
     else {
-      const WIN = 1
+      const WIN = run ? LIVE_WINDOW : 1
       const windows = new Map<number, Ev[]>()
       for (const e of evs) { const k = Math.floor(e.t / WIN); if (!windows.has(k)) windows.set(k, []); windows.get(k)!.push(e) }
       const live: { stopAt: number; outs: AudioNode[]; release: () => void }[] = []
       const build = (k: number, now: number) => {
         for (let i = live.length - 1; i >= 0; i--) {
           // (outs from the shared nodes first, so the voice is detached before its anchors go: src/voice/junction.ts)
-          if (live[i].stopAt + 0.5 < now) { for (const n of live[i].outs) n.disconnect(); live[i].release(); live.splice(i, 1) }
+          if (live[i].stopAt + 0.5 < now) { for (const n of live[i].outs) n.disconnect(); run?.ungate?.(live[i].outs); live[i].release(); live.splice(i, 1) }
         }
-        for (const e of windows.get(k) ?? []) { const [r, release] = collectAnchors(() => playEvent(e, now)); if (r) live.push({ ...r, release }) }
+        const batches = new Map<string, { batch: VoiceBatch; first: Ev; t0: number }>()
+        for (const e of windows.get(k) ?? []) {
+          // a compiled voice takes its turn in the window's order (its random draws are the ones its graph would take)
+          if (compiles(e)) { compile(e, now, batches); continue }
+          const [r, release] = collectAnchors(() => playEvent(e, now)); if (r) live.push({ ...r, release })
+        }
+        for (const b of batches.values()) { const [r, release] = collectAnchors(() => playBatch(b)); live.push({ ...r, release }) }
       }
-      build(0, 0)
+      if (run) {
+        // A live pass: a stretch is built once the clock is within LIVE_AHEAD of it, on a timer. A timer that
+        // comes late builds every stretch that is due; a halt ends the building where it stands.
+        const last = Math.floor((liveAt + Math.max(0, ...evs.map((e) => e.t - liveAt))) / WIN)
+        let next = Math.floor(liveAt / WIN), timer: ReturnType<typeof setInterval> | undefined
+        const done = () => { if (timer !== undefined) clearInterval(timer); timer = undefined }
+        const tick = () => {
+          const now = ctx.currentTime
+          while (next <= last && next * WIN - LIVE_AHEAD <= now) { build(next, now); next++ }
+          if (next > last && timer !== undefined) { done(); run.onEnd?.() }
+        }
+        timer = setInterval(tick, 20)
+        tick()
+        run.built = () => next * WIN
+        run.halt = (ahead = 0) => {
+          done()
+          // (a page's thread that was held has stretches due: they are this pass's to build, late or not)
+          const now = ctx.currentTime
+          while (next <= last && (next * WIN - LIVE_AHEAD <= now || next * WIN < now + ahead)) { build(next, now); next++ }
+          const at = Math.max(next * WIN, Math.ceil((now + ahead) / WIN) * WIN)
+          next = last + 1
+          for (const s of swellsToCome) if (s.at >= at) s.src.stop()
+          return at
+        }
+      } else build(0, 0)
       const q = 128 / sr
-      for (let k = 1; k * WIN < seconds; k++) {
-        const at = Math.floor((k * WIN - (vname === 'vos' ? 0.1 : 0.02)) / q) * q
-        ctx.suspend(at).then(() => { build(k, at); ctx.resume() })
+      if (run) { /* built on its timer */ }
+      else if (!SPLIT) {
+        for (let k = 1; k * WIN < seconds; k++) {
+          const at = Math.floor((k * WIN - (vname === 'vos' ? 0.1 : 0.02)) / q) * q
+          off!.suspend(at).then(() => { build(k, at); off!.resume() })
+        }
+      } else {
+        // A split render stops for two things, a window's build and a read of what was rendered since the last
+        // read, and a render can be stopped once on a quantum: what falls on one quantum is done in one stop,
+        // the read first (it reads up to this quantum, before anything is connected on it).
+        const stops = new Map<number, { read?: number; build?: [number, number] }>()
+        const stop = (quantum: number) => stops.get(quantum) ?? stops.set(quantum, {}).get(quantum)!
+        for (let k = 1; k * WIN < seconds; k++) {
+          const quantum = Math.floor((k * WIN - (vname === 'vos' ? 0.1 : 0.02)) / q)
+          stop(quantum).build = [k, quantum * q]
+        }
+        for (let r = 1; r <= reads; r++) stop((r * SPLIT_FRAMES) / 128).read = r
+        const taps = tapLayers()
+        for (const [quantum, todo] of stops) {
+          off!.suspend(quantum * q).then(async () => {
+            try {
+              if (todo.read !== undefined && !splitFailed) await opts.split!.onChunk(readTaps(taps, todo.read, quantum * 128))
+              // once the receiver has thrown nothing more is built: what is left of the render is near silence, and quick
+              if (todo.build && !splitFailed) build(todo.build[0], todo.build[1])
+            } catch (e) { splitFailed ??= e }
+            off!.resume()
+          })
+        }
       }
     }
 
@@ -1723,7 +2012,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     // along an exponential ramp over `duckattack`
     const byTarget = new Map<string, typeof ducks>()
     for (const d of ducks) { const k = `${d.orbit}|${d.mode}`; if (!byTarget.has(k)) byTarget.set(k, []); byTarget.get(k)!.push(d) }
-    for (const [k, ds] of byTarget) for (const o of orbitLayers(Number(k.split('|')[0]))) {
+    for (const [k, ds] of byTarget) for (const [, o] of orbitLayers(Number(k.split('|')[0]))) {
       const mode = k.split('|')[1]
       ds.sort((a, b) => a.t - b.t)
       const p = mode === 'wet' ? o.wetDuck.gain : mode === 'dry' ? o.dryDuck.gain : mode === 'low' && o.lowDuck ? o.lowDuck.gain : o.out.gain
@@ -1771,7 +2060,17 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       }
     }
 
-    return await ctx.startRendering()
+    if (SPLIT) {
+      // (the render ran on past its end to its last read: the audio is cut back to the length asked for)
+      const whole = await off!.startRendering()
+      if (splitFailed) throw splitFailed
+      const cut = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: sr })
+      for (let c = 0; c < 2; c++) cut.getChannelData(c).set(whole.getChannelData(c).subarray(0, length))
+      return cut
+    }
+    // (a live pass has nothing to hand back: it sounds)
+    if (run) return new AudioBuffer({ numberOfChannels: 2, length: 1, sampleRate: sr })
+    return await off!.startRendering()
   }
 }
 
@@ -1805,6 +2104,13 @@ export function scheduleEnv(p: AudioParam, t0: number, hold: number, [a, d, s, r
  * f1 = cutoff. The sustain level is linear in Hz between them: fs = f0 + (f1 - f0) * sustain.
  */
 function filterEnv(p: AudioParam, base: number, depth: number, env: [number, number, number, number], t0: number, hold: number, rc = false) {
+  const { curve, len } = filterEnvCurve(base, depth, env, hold, rc, p.maxValue || 22050)
+  p.setValueAtTime(curve[0], t0)
+  p.setValueCurveAtTime(curve, t0, len)
+}
+
+/** the cutoff a filter envelope writes, 500 points a second (16 to 4000 of them), and the seconds it lasts */
+function filterEnvCurve(base: number, depth: number, env: [number, number, number, number], hold: number, rc: boolean, nyq: number): { curve: Float32Array<ArrayBuffer>; len: number } {
   const [a, d, s, r] = env
   const f0 = depth >= 0 ? base : base * 2 ** -depth
   const ratio = 2 ** depth
@@ -1813,14 +2119,12 @@ function filterEnv(p: AudioParam, base: number, depth: number, env: [number, num
   const len = hold + r + 0.001
   const n = Math.max(16, Math.min(4000, Math.ceil(len * 500)))
   const curve = new Float32Array(n)
-  const nyq = p.maxValue || 22050
   for (let i = 0; i < n; i++) {
     const x = (i / (n - 1)) * len
     const e = rc ? rcEnvAt(x, [a, d, ls, r], hold) : envVal(x, [a, d, ls, r], hold)
     curve[i] = Math.min(nyq, Math.max(10, f0 * ratio ** e))
   }
-  p.setValueAtTime(curve[0], t0)
-  p.setValueCurveAtTime(curve, t0, len)
+  return { curve, len }
 }
 
 /** the same filter envelope as a function of x seconds after the onset (for the LFO's combined curve) */

@@ -96,7 +96,44 @@ console.log(`${master.lufs.toFixed(1)} LUFS, peak ${master.truePeak.toFixed(1)} 
 the end of the master chain, with no browser; `@vosjs/music/node` renders
 through Playwright; `@vosjs/music/checks` reads a piece (`pieceFacts`, and the
 checks behind `vos-music check`); `@vosjs/music/cli` is the command line, for
-another one to host.
+another one to host; `@vosjs/music/live` is a piece in a page (below), and
+`@vosjs/music/view` the rows and lanes it is drawn from.
+
+### In a page
+
+`@vosjs/music/live` reads, plays and builds a piece in a browser, with no
+server and no Playwright. The sound files are fetched from the published set
+as they are needed.
+
+```js
+import { planLive, playLive } from '@vosjs/music/live'
+
+const plan = planLive(code) // its length, its rows, a lane of notes or hits a row
+const player = await playLive(plan) // from a press: a browser starts sound only then
+
+player.hear([0]) // one row alone; null gives the whole piece back
+await player.swap(planLive(changed)) // a changed piece, taken over on the next stretch
+await player.pause()
+```
+
+`playLive` runs the engine's own pass in a running `AudioContext`, building
+its voices a stretch ahead of the clock, so a piece sounds a moment after it
+is planned. `play(from, loop)` moves it or sends a stretch round, and
+`{ paused: true }` fetches the sounds and waits. The supersaw's notes are
+played by a compiled voice there (WebAssembly, in an audio worklet), which is
+what lets a full piece keep up; `compiled: false` plays every note the way a
+render does.
+
+`buildLive(plan, { onChunk })` renders the piece in the page instead: the
+whole mix and every row alone from one pass, handed over stretch by stretch.
+The mix is the audio `vos-music render` gives before the end of the master
+chain.
+
+A live player's sound is the engine's output before the master chain's end:
+it has no loudness target and no limiter, so put one after it (`destination`)
+where a loud piece could clip. `planLive` runs the piece's code, as a render
+does: plan only code you would run yourself, or plan it in a worker or a
+sandboxed frame.
 
 ### In this repository
 
