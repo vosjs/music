@@ -94,6 +94,32 @@ export interface EngineInput {
 }
 export interface MixInput { buses?: Record<number, Record<string, any>>; master?: Record<string, any> }
 
+/** A piece played in a running context instead of rendered (src/live/play.ts). The pass builds its buses and
+ *  its master in `ctx`, ends on `out`, and builds its voices a stretch ahead of the context's clock, on a timer.
+ *  Piece time is shifted: `begin` says the context time at which a piece time sounds, and nothing before that
+ *  piece time is played. */
+export interface LiveRun {
+  ctx: AudioContext
+  /** where the pass's master ends */
+  out: AudioNode
+  /** the worklet modules `ctx` already has (one set for the context: a module is added once) */
+  modules: Set<string>
+  /** called once, when every module is in and with nothing awaited after it: piece time `from` sounds at
+   *  context time `at` */
+  begin: () => { at: number; from: number }
+  /** set by the pass. Stop building: nothing that starts at or after the context time it answers is played
+   *  by this pass (what already sounds rings out). It first builds what is due, and on to `ahead` seconds
+   *  past the clock, so the time it answers is at least that far off: the room whoever takes over needs. */
+  halt?: (ahead?: number) => number
+  /** set by the pass: the context time its voices are built up to */
+  built?: () => number
+  /** the pass has built its last voice */
+  onEnd?: () => void
+}
+/** how long a stretch of a live pass is, and how far ahead of the clock a stretch is built, seconds */
+export const LIVE_WINDOW = 0.125
+export const LIVE_AHEAD = 0.2
+
 /** A stretch of a split render, handed over while the render runs: `frames` frames from frame `start`, for
  *  every layer that sounded in it. Layer 0 is the whole mix; layer k is stem k - 1. A layer left out was
  *  silent over the stretch. The arrays are the receiver's to keep. */
@@ -490,7 +516,7 @@ function prepare(evs: Ev[], vname: VoicingName = 'plain'): Ev[] {
   return out
 }
 
-export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | null)[], splitInto?: Split): Promise<AudioBuffer> {
+export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | null)[], splitInto?: Split, run?: LiveRun): Promise<AudioBuffer> {
   const split = splitInto && splitInto.stems > 0 ? splitInto : undefined
   const cal = { ...CAL, ...(input.cal ?? {}) }
   const sr = input.sampleRate
@@ -583,41 +609,46 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     }
     placed.push({ buf, whole: !held ? undefined : sub === whole ? buf : reversed(whole), stems, at: target - (whole.length - lead) / sr, orbit: Number(first(g[0].value.orbit ?? 1)) })
   }
-  return renderPass(input.seconds, evs, { windows: true, seed: input.seed, mix: input.mix, placed, held, split, compiled: input.compiled })
+  return renderPass(input.seconds, evs, { windows: true, seed: input.seed, mix: input.mix, placed, held, split, compiled: input.compiled, run })
 
   // ------------------------------------------------------------------------------------------------
-  async function renderPass(seconds: number, evs: Ev[], opts: { windows: boolean; seed: number; mix?: MixInput; placed?: typeof placed; held?: boolean; split?: Split; compiled?: boolean }): Promise<AudioBuffer> {
+  async function renderPass(seconds: number, evs: Ev[], opts: { windows: boolean; seed: number; mix?: MixInput; placed?: typeof placed; held?: boolean; split?: Split; compiled?: boolean; run?: LiveRun }): Promise<AudioBuffer> {
     const length = Math.max(1, Math.ceil(seconds * sr))
     // A split render is read out every SPLIT_FRAMES while it is stopped, so it runs on to the first such
     // frame at or past its end (and a quantum more: a render cannot stop on its last frame), and is cut back.
     const SPLIT = opts.split?.stems ?? 0
     const reads = SPLIT ? Math.ceil(length / SPLIT_FRAMES) : 0
-    const ctx = new OfflineAudioContext(2, SPLIT ? reads * SPLIT_FRAMES + 128 : length, sr)
+    // (a live pass plays in the caller's running context; every other pass renders in one of its own)
+    const run = opts.run
+    const off = run ? null : new OfflineAudioContext(2, SPLIT ? reads * SPLIT_FRAMES + 128 : length, sr)
+    const ctx: BaseAudioContext = run ? run.ctx : off!
+    const addModule = async (src: string) => {
+      if (run?.modules.has(src)) return
+      const url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }))
+      await ctx.audioWorklet.addModule(url)
+      run?.modules.add(src)
+    }
     const rand = rng(opts.seed)
     const rand2 = rng(opts.seed ^ 0x51ed27)
     const rand3 = rng(opts.seed ^ 0xa11a06) // voice core: oscillator phases (keeps rand/rand2 streams as they were)
-    const mixP = opts.mix
+    let mixP = opts.mix
     const busP = (n: number) => mixP?.buses?.[n]
     const needComp = !!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => P && P.comp !== undefined && P.comp !== null)
     if (evs.some((e) => Number(e.value.coarse) > 1) || needComp) {
-      const url = URL.createObjectURL(new Blob([WORKLETS], { type: 'application/javascript' }))
-      await ctx.audioWorklet.addModule(url)
+      await addModule(WORKLETS)
     }
     // dubstep tools: the OTT worklet, when a voice or a bus uses it
     const dubBus = (k: string) => !!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => P && P[k] !== undefined && P[k] !== null)
     if (evs.some((e) => e.value.ott !== undefined) || dubBus('ott')) {
-      const url = URL.createObjectURL(new Blob([DUB_WORKLETS], { type: 'application/javascript' }))
-      await ctx.audioWorklet.addModule(url)
+      await addModule(DUB_WORKLETS)
     }
     // comb, flanger, multi-stage phaser, transient shaper
     if (evs.some((e) => usesFx2(e.value)) || (!!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => usesFx2(P)))) {
-      const url = URL.createObjectURL(new Blob([FX2_WORKLETS], { type: 'application/javascript' }))
-      await ctx.audioWorklet.addModule(url)
+      await addModule(FX2_WORKLETS)
     }
     // the funk kit's wah, rotary speaker and vocoder
     if (evs.some((e) => usesFunk(e.value)) || (!!mixP && [...Object.values(mixP.buses ?? {}), mixP.master ?? {}].some((P) => usesFunk(P)))) {
-      const url = URL.createObjectURL(new Blob([FUNK_WORKLETS], { type: 'application/javascript' }))
-      await ctx.audioWorklet.addModule(url)
+      await addModule(FUNK_WORKLETS)
     }
     // an oversampled clipper on a bus or the master delays it by OS_LATENCY: the voices feeding it start that much
     // earlier, so the bus still lands on time
@@ -640,9 +671,32 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     // compiled voices (compiled/voice.ts): the piece's own pass only, and only the notes the kernel plays whole
     const compiles = (e: Ev) => !!opts.compiled && opts.windows && compilable(e, vname, (f) => FILTER_MODELS.has(f))
     if (evs.some(compiles)) modules.add(COMPILED_MODULE)
-    for (const src of modules) {
-      const url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }))
-      await ctx.audioWorklet.addModule(url)
+    for (const src of modules) await addModule(src)
+
+    // ---- a live pass: from here on (nothing below is awaited) piece time P sounds at context time P + shift.
+    // The events, the swells and the mix's automation are moved there, and what lies before `from` is left out.
+    let placedAt = opts.placed ?? []
+    let liveAt = 0
+    if (run) {
+      const { at, from } = run.begin()
+      const shift = at - from
+      liveAt = at
+      evs = evs.filter((e) => e.t >= from - 1e-9).map((e) => shiftEv(e, shift))
+      placedAt = placedAt.map((p) => ({ ...p, at: p.at + shift }))
+      // (a lane set at a time already past starts now, so each lane is cut to start at the piece time that
+      // sounds now: `from` less the lead to `at`)
+      const cut = (P?: Record<string, any>) => {
+        if (!P) return P
+        const out: Record<string, any> = {}
+        for (const [k, x] of Object.entries(P)) {
+          if (!isLane(x)) { out[k] = x; continue }
+          const i0 = Math.round((ctx.currentTime - shift) / x.dt)
+          const lane = i0 <= 0 ? [...new Array(-i0).fill(x.lane[0]), ...x.lane] : x.lane.slice(Math.min(i0, x.lane.length - 1))
+          out[k] = { lane, dt: x.dt }
+        }
+        return out
+      }
+      if (mixP) mixP = { buses: mixP.buses ? Object.fromEntries(Object.entries(mixP.buses).map(([k, P]) => [k, cut(P)!])) : undefined, master: cut(mixP.master) }
     }
 
     // ---- shared noise buffers (seeded), 4 s, looped from random offsets
@@ -726,7 +780,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       const hold: Hold = { draws: [] }
       for (const L of LAYERS) {
         const out = P ? busChain(masterIn[L], P, undefined, twinned ? hold : undefined, L) : masterIn[L]
-        if (L === HEARD) out.connect(ctx.destination)
+        if (L === HEARD) out.connect(run ? run.out : ctx.destination)
         masterOut.push(out)
       }
     }
@@ -832,7 +886,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     if (SPLIT) {
       const plays = (n: number, stem: number) => { if (stem >= 0 && stem < SPLIT) (stemBuses.get(n) ?? stemBuses.set(n, new Set()).get(n)!).add(stem + 1) }
       for (const e of evs) if (e.stem !== undefined) plays(Number(e.value.orbit ?? 1), e.stem)
-      for (const p of opts.placed ?? []) for (const k of p.stems?.keys() ?? []) plays(p.orbit, k)
+      for (const p of placedAt) for (const k of p.stems?.keys() ?? []) plays(p.orbit, k)
     }
     const layersOf = (n: number): number[] => (SPLIT ? [0, ...[...(stemBuses.get(n) ?? [])].sort((a, b) => a - b)] : LAYERS)
     /** the buses a voice of orbit `n` can reach, each with its layer: every layer (a split render: the mix's
@@ -1748,16 +1802,22 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     }
 
     // swells rendered in sub-passes go straight into their orbit's sum
-    for (const p of opts.placed ?? []) {
+    // (a live pass starts a swell that is under way where it is, leaves out one that is over, and keeps the
+    // ones to come so that a halt takes them back)
+    const swellsToCome: { src: AudioBufferSourceNode; at: number }[] = []
+    const started = run ? ctx.currentTime : 0
+    for (const p of placedAt) {
       const at = p.at - busLat(p.orbit) - masterLat
       for (const [L, o] of orbitLayers(p.orbit)) {
         const buf = SPLIT ? (L === 0 ? p.buf : p.stems?.get(L - 1)) : L === HEARD ? p.buf : p.whole
         if (!buf) continue
+        if (run && at + buf.duration <= started) continue
         const src = ctx.createBufferSource()
         src.buffer = buf
         src.connect(o.sum)
-        if (at >= 0) src.start(at)
-        else src.start(0, -at)
+        if (at >= started) src.start(at)
+        else src.start(0, started - at)
+        if (run && at >= started) swellsToCome.push({ src, at })
       }
     }
 
@@ -1855,7 +1915,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     // the whole piece instead of with what is sounding.
     if (!opts.windows) for (const e of evs) playEvent(e)
     else {
-      const WIN = 1
+      const WIN = run ? LIVE_WINDOW : 1
       const windows = new Map<number, Ev[]>()
       for (const e of evs) { const k = Math.floor(e.t / WIN); if (!windows.has(k)) windows.set(k, []); windows.get(k)!.push(e) }
       const live: { stopAt: number; outs: AudioNode[]; release: () => void }[] = []
@@ -1872,12 +1932,37 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         }
         for (const b of batches.values()) { const [r, release] = collectAnchors(() => playBatch(b)); live.push({ ...r, release }) }
       }
-      build(0, 0)
+      if (run) {
+        // A live pass: a stretch is built once the clock is within LIVE_AHEAD of it, on a timer. A timer that
+        // comes late builds every stretch that is due; a halt ends the building where it stands.
+        const last = Math.floor((liveAt + Math.max(0, ...evs.map((e) => e.t - liveAt))) / WIN)
+        let next = Math.floor(liveAt / WIN), timer: ReturnType<typeof setInterval> | undefined
+        const done = () => { if (timer !== undefined) clearInterval(timer); timer = undefined }
+        const tick = () => {
+          const now = ctx.currentTime
+          while (next <= last && next * WIN - LIVE_AHEAD <= now) { build(next, now); next++ }
+          if (next > last && timer !== undefined) { done(); run.onEnd?.() }
+        }
+        timer = setInterval(tick, 20)
+        tick()
+        run.built = () => next * WIN
+        run.halt = (ahead = 0) => {
+          done()
+          // (a page's thread that was held has stretches due: they are this pass's to build, late or not)
+          const now = ctx.currentTime
+          while (next <= last && (next * WIN - LIVE_AHEAD <= now || next * WIN < now + ahead)) { build(next, now); next++ }
+          const at = Math.max(next * WIN, Math.ceil((now + ahead) / WIN) * WIN)
+          next = last + 1
+          for (const s of swellsToCome) if (s.at >= at) s.src.stop()
+          return at
+        }
+      } else build(0, 0)
       const q = 128 / sr
-      if (!SPLIT) {
+      if (run) { /* built on its timer */ }
+      else if (!SPLIT) {
         for (let k = 1; k * WIN < seconds; k++) {
           const at = Math.floor((k * WIN - (vname === 'vos' ? 0.1 : 0.02)) / q) * q
-          ctx.suspend(at).then(() => { build(k, at); ctx.resume() })
+          off!.suspend(at).then(() => { build(k, at); off!.resume() })
         }
       } else {
         // A split render stops for two things, a window's build and a read of what was rendered since the last
@@ -1892,13 +1977,13 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         for (let r = 1; r <= reads; r++) stop((r * SPLIT_FRAMES) / 128).read = r
         const taps = tapLayers()
         for (const [quantum, todo] of stops) {
-          ctx.suspend(quantum * q).then(async () => {
+          off!.suspend(quantum * q).then(async () => {
             try {
               if (todo.read !== undefined && !splitFailed) await opts.split!.onChunk(readTaps(taps, todo.read, quantum * 128))
               // once the receiver has thrown nothing more is built: what is left of the render is near silence, and quick
               if (todo.build && !splitFailed) build(todo.build[0], todo.build[1])
             } catch (e) { splitFailed ??= e }
-            ctx.resume()
+            off!.resume()
           })
         }
       }
@@ -1959,13 +2044,15 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
 
     if (SPLIT) {
       // (the render ran on past its end to its last read: the audio is cut back to the length asked for)
-      const whole = await ctx.startRendering()
+      const whole = await off!.startRendering()
       if (splitFailed) throw splitFailed
       const cut = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: sr })
       for (let c = 0; c < 2; c++) cut.getChannelData(c).set(whole.getChannelData(c).subarray(0, length))
       return cut
     }
-    return await ctx.startRendering()
+    // (a live pass has nothing to hand back: it sounds)
+    if (run) return new AudioBuffer({ numberOfChannels: 2, length: 1, sampleRate: sr })
+    return await off!.startRendering()
   }
 }
 
