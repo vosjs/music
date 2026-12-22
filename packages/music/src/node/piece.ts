@@ -143,7 +143,7 @@ export function finishPiece(code: string, r: RenderEventsResult, p: { events: Pa
   const events = p.excerpt ? excerptEvents(p.events, p.seconds, p.excerpt) : p.events
   const truePeakIn = truePeakDb(r.audio)
   const m = p.mix?.master ?? {}
-  const master = finishMaster(r.audio, r.sampleRate, { lufs: m.lufs, ceiling: m.ceiling, maxgr: m.maxgr, release: m.limitrelease })
+  const master = finishMaster(r.audio, r.sampleRate, { lufs: m.lufs, loudness: m.loudness, ceiling: m.ceiling, maxgr: m.maxgr, release: m.limitrelease })
   const provenance: Provenance = { ...provenanceOf(code, r, p.seed, p.seconds, p.excerpt), master }
   return { audio: r.audio, sampleRate: r.sampleRate, events, cps: p.cps, master, truePeakIn, missing: r.missing, sampleWarnings: r.sampleWarnings, failedUrls: r.failedUrls, failedFiles: r.failedFiles, ignored: ignoredSettings(p), provenance, evaluateMs: p.evaluateMs, renderMs: r.renderMs }
 }

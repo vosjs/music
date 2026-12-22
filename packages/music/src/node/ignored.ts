@@ -33,7 +33,7 @@ export const BUS_SETTINGS: ReadonlySet<string> = new Set([
 /** the master runs the same chain without the keys that name another bus or the sends, and adds the file's level */
 const BUS_ONLY = new Set(['wet', 'dry', 'sidechain', 'vocoder', 'vocbands', 'vocmix', 'vocsib'])
 const BOUNCE_SETTINGS: ReadonlySet<string> = new Set([...BUS_SETTINGS].filter((k) => !BUS_ONLY.has(k)))
-export const MASTER_SETTINGS: ReadonlySet<string> = new Set([...BOUNCE_SETTINGS, 'lufs', 'ceiling', 'maxgr', 'limitrelease'])
+export const MASTER_SETTINGS: ReadonlySet<string> = new Set([...BOUNCE_SETTINGS, 'lufs', 'loudness', 'ceiling', 'maxgr', 'limitrelease'])
 
 const SLOPES = ['hpslope', 'lpslope']
 /** what a slope that is not 12 or 24 plays as (24 and over is two stages), or undefined when it is one of them */
@@ -64,6 +64,8 @@ export function ignoredSettings(p: { mix?: MixInput; events?: { value: any }[]; 
   }
   for (const [n, params] of Object.entries(p.mix?.buses ?? {})) chain(`mix(${n})`, params, BUS_SETTINGS)
   chain('master', p.mix?.master, MASTER_SETTINGS)
+  const m = p.mix?.master as Record<string, any> | undefined
+  if (m && (m.loudness ?? null) !== null && (m.lufs ?? null) !== null) out.add('master lufs (`loudness` sets the level)')
   notes(p.events)
   for (const b of p.bounces ?? []) { chain(`bounce('${b.name}') fx`, b.fx, BOUNCE_SETTINGS); notes(b.events) }
   return [...out]

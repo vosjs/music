@@ -174,15 +174,21 @@ On individual voices, `.hpf(130).hpslope(24).lpf(3200).lpslope(12)` sets indepen
 |---|---|---|---|
 | `wow`, `wowrate` | tape wow: slow pitch wander (a sine plus a smooth random part), depth and rate. Wow and flutter sit after width, before the tape edits | cents, Hz | off, 0.5 |
 | `flutter`, `flutterrate` | tape flutter: fast pitch wobble, depth and rate | cents, Hz | off, 6 |
-| `lufs` | integrated loudness target for the finished file | LUFS, for example -14 | none: the piece keeps its level |
+| `loudness` | the integrated loudness of the finished file, met after the limiter to within 0.05 LU. One number, and `lufs` is not read beside it | LUFS, for example -14 | none |
+| `lufs` | integrated loudness target met before the limiter: a file whose peaks are limited lands under it | LUFS, for example -14 | none: the piece keeps its level |
 | `ceiling` | true-peak ceiling of the limiter | dBTP | -1 |
-| `maxgr` | the most the limiter may take off. A hotter piece is turned down as a whole instead | dB | 3 |
+| `maxgr` | the most the limiter may take off. A hotter piece is turned down as a whole instead | dB | 3, with `loudness` 12 |
 | `limitrelease` | limiter release | s | 0.15 |
 | `clipper`, `clipdb` | a clipper as the last in-graph stage, so the master runs clip, then the limiter. Leave `lufs` unset for a clip-first master (section 11) | soft or hard; dB, try 2 to 6 | off |
 | `monobass` | as on a bus: keeps the low end in the middle of the whole mix | Hz, try 100 to 150 | off |
 
 - After the master chain the render applies the loudness target, then the trim that `maxgr` asks for, then the
   true-peak limiter. `maxgr` wins over `lufs`: a piece with tall peaks lands under its target.
+- With `loudness` the render finds the gain into the limiter that lands the file on the number. `maxgr` still wins,
+  and past some gain a limiter only squashes: a level out of reach is printed as "loudness -9 not reached", with
+  where the file is. Then lower the tallest peaks, or let a clipper take them (measured on a drum and bass drop:
+  the limiter alone stopped 0.7 LU short of -10.8; `clipper: "soft", clipdb: 4` on the master reached it with
+  no limiting at all).
 - The render prints the loudness, the true peak, the trim and the gain reduction. Read them after every render.
 - Starting values that worked for glue:
   `master({ comp: -14, ratio: 1.5, knee: 8, comprelease: 0.3, monobass: 120, lufs: -14 })`.

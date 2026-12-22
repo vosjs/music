@@ -158,3 +158,10 @@ test('dubstep tools: note values, formant interpolation, LFO shapes', async () =
   near(del.amp(0.75), 0.5)
   assert.equal(makeLfo({ lfosync: 8 }, 0, 0.5, 1), null)
 })
+
+test('master({ loudness }) is one number below 0, refused as the piece is read', () => {
+  const m = (x: string) => evaluate(`$: s("bd")\nmaster({ loudness: ${x} })`).automation(1)!.master
+  assert.equal(m('-12.5').loudness, -12.5)
+  assert.equal(m('null').loudness, null)
+  for (const bad of ['14', '0', '"-9"', '"<-14 -12>"', '"loud"', 'sine', 'NaN']) assert.throws(() => m(bad), /one number in LUFS, below 0/, bad)
+})
