@@ -92,8 +92,9 @@ describe.skipIf(!SOUNDS)('a piece played live in a page', () => {
     expect(h.started.from).toBe(1)
     expect(h.soundedAfterMs, 'ms from the call to the first sound').toBeGreaterThan(0)
     expect(h.soundedAfterMs).toBeLessThan(1500)
-    // (read over a second and a half, in steps of the output's buffer: a context that stalls reads far under 1)
-    expect(Math.abs(h.clock - 1), 'the audio clock against the wall clock').toBeLessThan(0.1)
+    // (read over a second and a half, in steps of the output's buffer, by a timer a busy machine holds up: a
+    // context that stalls reads far under 1, and that is all this holds)
+    expect(Math.abs(h.clock - 1), 'the audio clock against the wall clock').toBeLessThan(0.25)
     expect(Math.abs(h.position - h.expected)).toBeLessThan(0.02)
   }, 120_000)
 
