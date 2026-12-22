@@ -108,6 +108,22 @@ describe.skipIf(!SOUNDS)('a piece built in a page', () => {
     expect(b.rowPeaks.filter((p) => p > 0).length, 'rows that sound').toBeGreaterThan(1)
   }, 600_000)
 
+  test('shared returns are the render\'s too, a recorded room among them', async () => {
+    const code = `setcpm(30)
+$: note("c4 ~ e4 ~").s("triangle").decay(0.1).sustain(0).orbit(1)
+$: s("~ cp").bank("RolandTR909").orbit(2)
+mix(1, { send: { 8: "<0.2 0.6>", 9: 0.3 } })
+mix(2, { send: { 9: 0.4 } })
+mix(8, { delay: 1, delaysync: "3/16", pingpong: 1, send: { 9: 0.4 } })
+mix(9, { room: 1, roomtype: "ir", roomir: "standrews", comp: -30, ratio: 3 })`
+    const plan = planLive(code, { seconds: 6 })
+    const node = await renderEvents(plan.events, { seconds: 6, cps: plan.cps, seed: 1, mix: plan.mix, browser: await sharedBrowser() })
+    const b = await buildIn(code, 6)
+    expect([b.error, b.failed, b.missing]).toEqual([undefined, [], []])
+    expect(asked.some((x) => /standrews/i.test(x)), 'the room is fetched').toBe(true)
+    expect(diffDb([f32(b.mix[0]), f32(b.mix[1])], node.audio)).toBeLessThan(-100)
+  }, 600_000)
+
   test('a build that is stopped ends, and hands over nothing more', async () => {
     const b = await buildIn(codeOf('x8-disco-funk'), 24, 3)
     expect(b.error).toBe('AbortError')

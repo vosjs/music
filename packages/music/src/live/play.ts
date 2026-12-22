@@ -157,18 +157,18 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     return f
   }
   /** a plan's events as the engine plays them, and its sound files in hand (once a plan) */
-  const sounds = new WeakMap<LivePlan, Promise<{ play: EngineInput['events']; bounces: EngineInput['bounces']; buffers: (AudioBuffer | null)[] } & LiveLoaded>>()
+  const sounds = new WeakMap<LivePlan, Promise<{ play: EngineInput['events']; bounces: EngineInput['bounces']; rooms: EngineInput['rooms']; buffers: (AudioBuffer | null)[] } & LiveLoaded>>()
   const load = (plan: LivePlan) => {
     let l = sounds.get(plan)
     if (!l) {
       l = (async () => {
         if (plan.packs.length) throw new PieceError(`The piece loads sounds from outside the sound set (${plan.packs.join(', ')}), which a page does not fetch.`)
         const t0 = performance.now()
-        const { play, bounces, urls, missing } = resolveEvents(plan.events, hostedMap(), { seed, split: plan.rowOf, bounces: plan.bounces })
+        const { play, bounces, rooms, urls, missing } = resolveEvents(plan.events, hostedMap(), { seed, split: plan.rowOf, bounces: plan.bounces, buses: plan.mix?.buses })
         let done = 0
         opts.onSounds?.(0, urls.length)
         const buffers = await Promise.all(urls.map((u) => file(u).then((b) => { opts.onSounds?.(++done, urls.length); return b })))
-        return { play, bounces: bounces.length ? bounces : undefined, buffers, loadMs: Math.round(performance.now() - t0), missing: [...missing], failed: urls.filter((_, i) => !buffers[i]) }
+        return { play, bounces: bounces.length ? bounces : undefined, rooms, buffers, loadMs: Math.round(performance.now() - t0), missing: [...missing], failed: urls.filter((_, i) => !buffers[i]) }
       })()
       sounds.set(plan, l)
       l.catch(() => sounds.delete(plan))
@@ -246,7 +246,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
       gate: (row, g) => { g.gain.value = open(row) ? 1 : 0; gates.set(g, row) },
       ungate: (nodes) => { for (const n of nodes) gates.delete(n as GainNode) },
     }
-    const input: EngineInput = { seconds: plan.seconds, sampleRate: ctx.sampleRate, events: l.play, bounces: l.bounces, cps: plan.cps, seed, mix: plan.mix, voicing: 'vos', compiled: opts.compiled !== false }
+    const input: EngineInput = { seconds: plan.seconds, sampleRate: ctx.sampleRate, events: l.play, bounces: l.bounces, cps: plan.cps, seed, mix: plan.mix, rooms: l.rooms, voicing: 'vos', compiled: opts.compiled !== false }
     await renderEngine(input, l.buffers, undefined, pass.run)
     building = (performance.now() - began) / 1000
     plans = plan

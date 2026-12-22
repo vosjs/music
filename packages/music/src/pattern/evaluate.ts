@@ -81,6 +81,8 @@ function rewrite(code: string, tag: boolean): { code: string; statements: PartIn
       const name = node.callee.type === 'Identifier' ? node.callee.name : node.callee.type === 'MemberExpression' && !node.callee.computed ? node.callee.property.name : ''
       if (WHOLE_FRACTION.has(name) && ONE_FRACTION.test(node.arguments[0].value)) whole.add(node.arguments[0])
     }
+    // the same as a bus setting: mix(8, { delaysync: "3/16" })
+    if (node.type === 'Property' && node.value?.type === 'Literal' && typeof node.value.value === 'string' && WHOLE_FRACTION.has(node.key.name ?? node.key.value) && ONE_FRACTION.test(node.value.value)) whole.add(node.value)
     if (node.type === 'LabeledStatement' && (node.label.name === '$' || node.label.name === '_$') && node.body.type === 'ExpressionStatement') {
       const fn = node.label.name === '$' ? '__part' : '__mute'
       edits.push({ start: node.start, end: node.body.expression.start, text: `${fn}(` })

@@ -126,7 +126,7 @@ describe.skipIf(!files.length)('skills/vos-compose', () => {
   test('every name in a code span exists: controls, functions, bus parameters, sounds', () => {
     const methods = new Set<string>([...Object.getOwnPropertyNames(Pattern.prototype), ...Object.keys(CONTROL_NAMES)])
     const scope = new Set<string>([...Object.keys(library), 'mix', 'bus', 'master', 'setcpm', 'setcps', 'samples', 'hush', 'bounce'])
-    const known = (name: string) => methods.has(name) || scope.has(name) || BUS_SETTINGS.has(name) || MASTER_SETTINGS.has(name) || licenseOf({ s: name }) !== null
+    const known = (name: string) => methods.has(name) || scope.has(name) || BUS_SETTINGS.has(name) || MASTER_SETTINGS.has(name) || name === 'send' || licenseOf({ s: name }) !== null
     // words that are values, flags, field names or plain JavaScript, not names the engine must know
     const WORDS = new Set(readFileSync(join(SKILL, 'references/words.txt'), 'utf8').split(/\s+/).filter(Boolean))
     const unknown: string[] = []

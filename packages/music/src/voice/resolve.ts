@@ -28,11 +28,15 @@ export interface ResolveOptions {
   /** a split render: the stem event i belongs to */
   split?: (number | null | undefined)[]
   bounces?: BounceRequest[]
+  /** the bus settings: a return may play a recorded room (`mix(9, { room: 1, roomtype: 'ir' })`) */
+  buses?: Record<number, Record<string, any>>
 }
 export interface Resolved {
   /** the piece's events as the engine plays them, `sample` an index into `urls` */
   play: PlayEvent[]
   bounces: BounceInput[]
+  /** the recorded room of a bus that plays one, an index into `urls` */
+  rooms: Record<number, number>
   /** every sound file to fetch, as the sound map addresses it, in the order the events first name them */
   urls: string[]
   /** what each of `urls` is: its sound, licence and credit */
@@ -205,6 +209,11 @@ export function resolveEvents(events: VoiceEvent[], map: SampleMap, opts: Resolv
   }
   // (the piece's events first, then the bounces': the round robins advance in that order)
   resolveList(events, play, (i) => !!opts.mute?.[i], undefined, opts.split ? (i) => opts.split![i] : undefined)
+  const rooms: Record<number, number> = {}
+  for (const [n, P] of Object.entries(opts.buses ?? {})) {
+    const ir = irFor(P, false)
+    if (typeof ir === 'number') rooms[Number(n)] = ir
+  }
   const bounces: BounceInput[] = (opts.bounces ?? []).map((b) => {
     const pl: PlayEvent[] = [], used: Used = { urls: new Set(), bounces: new Set(), refused: new Map() }
     resolveList(b.events, pl, () => false, used)
@@ -221,5 +230,5 @@ export function resolveEvents(events: VoiceEvent[], map: SampleMap, opts: Resolv
     for (const [k, r] of bounceRefused.get(b.name)!) refused.set(k, r)
     for (const n of bounceUses.get(b.name)!) bouncesHeard.add(n)
   }
-  return { play, bounces, urls, refs, heard, refused: [...refused.values()], missing, sampleWarnings }
+  return { play, bounces, rooms, urls, refs, heard, refused: [...refused.values()], missing, sampleWarnings }
 }

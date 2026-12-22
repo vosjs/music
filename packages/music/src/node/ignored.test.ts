@@ -40,7 +40,7 @@ test('the list of bus settings is the one the chain reads', () => {
 
 test('a setting the chain does not have is named, and one it has is not', () => {
   expect(of(`${part}mix(1, { drumbuss: 3, hpf: 72 })`)).toEqual(['mix(1) drumbuss'])
-  expect(of(`${part}mix(2, { room: 0.3 })`)).toEqual(['mix(2) room (a control of a note: write .room() on the part)'])
+  expect(of(`${part}mix(2, { room: 0.3 })`)).toEqual(['mix(2) room (nothing sends to this bus; on a note it is .room())'])
   expect(of(`${part}mix(1, { lufs: -14 })\nmaster({ lufs: -14, sidechain: 1, ceiling: -1 })`)).toEqual(['mix(1) lufs', 'master sidechain'])
   expect(of(`${part}mix(1, { drumbuss: null })`)).toEqual([])
   expect(of(`${part}mix(1, { lpf: "<200 400>", stutter: [0, 0.1, 2], sattype: 'tube', sat: 0.2 })`)).toEqual([])

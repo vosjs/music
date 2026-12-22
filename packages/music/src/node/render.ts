@@ -132,7 +132,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
   const asked = (opts.packs ?? []).map((p) => ('from' in p ? p.from : p.base ?? 'a map in the piece'))
   if (opts.sounds && asked.length) throw new SoundSetError(opts.sounds, [], asked)
   const map = sampleMap(dir).withPacks(await loadPacks(opts.packs ?? [], opts.packsDir))
-  const { play, bounces, urls, refs, heard, refused, missing, sampleWarnings } = resolveEvents(events, map, { seed: opts.seed, sounds: opts.sounds, mute: opts.mute, split: opts.split, bounces: opts.bounces })
+  const { play, bounces, rooms, urls, refs, heard, refused, missing, sampleWarnings } = resolveEvents(events, map, { seed: opts.seed, sounds: opts.sounds, mute: opts.mute, split: opts.split, bounces: opts.bounces, buses: opts.mix?.buses })
   const urlIndex = new Map(urls.map((u, i) => [u, i]))
   if (refused.length) throw new SoundSetError(opts.sounds!, refused)
   const packBytes = new Map<string, Buffer>()
@@ -186,7 +186,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
   try {
     await page.goto(`${ORIGIN}/voice.html`)
     const stemCount = opts.split ? Math.max(0, ...opts.split.map((x) => (typeof x === 'number' ? x + 1 : 0))) : 0
-    const input = { seconds: opts.seconds, sampleRate: sr, events: play, bounces: bounces.length ? bounces : undefined, cps: opts.cps ?? 0.5, seed: opts.seed ?? 1, cal: opts.cal, mix: opts.mix, voicing: opts.voicing ?? 'vos', compiled: opts.compiled ?? !!process.env.VOICE_COMPILED, quietBefore: opts.quietBefore ?? !!process.env.VOICE_QUIET_BEFORE, urls: urls.map((u) => ORIGIN + u), split: stemCount || undefined }
+    const input = { seconds: opts.seconds, sampleRate: sr, events: play, bounces: bounces.length ? bounces : undefined, cps: opts.cps ?? 0.5, seed: opts.seed ?? 1, cal: opts.cal, mix: opts.mix, rooms, voicing: opts.voicing ?? 'vos', compiled: opts.compiled ?? !!process.env.VOICE_COMPILED, quietBefore: opts.quietBefore ?? !!process.env.VOICE_QUIET_BEFORE, urls: urls.map((u) => ORIGIN + u), split: stemCount || undefined }
     dbg('page ready')
     const info = await page.evaluate((inp) => (window as any).__voice.render(inp), input as any)
     dbg(`rendered (${info.renderMs} ms in page)`)
