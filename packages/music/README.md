@@ -32,6 +32,7 @@ asks for Chrome.
 ```js
 import { evaluate } from '@vosjs/music' // the notation: code to events, no browser
 import { renderPiece } from '@vosjs/music/node' // events to audio, through Playwright
+import { planLive, playLive } from '@vosjs/music/live' // a piece played in a page, as it is read
 ```
 
 A piece's code is JavaScript and a render runs it. Render only code you would
