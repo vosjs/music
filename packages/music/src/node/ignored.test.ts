@@ -26,6 +26,7 @@ test('the list of bus settings is the one the chain reads', () => {
     ...['eqStages', 'saturation', 'compressor', 'tremolo', 'phaser', 'chorus', 'bbdChorus', 'autopan', 'width', 'wowFlutter'].map((f) => body('fx.ts', f)),
     ...['ott', 'clipper'].map((f) => body('dub.ts', f)),
     ...['comb', 'flanger', 'phaserN', 'transient', 'widthAbove', 'msTools', 'wshaper'].map((f) => body('fx2.ts', f)),
+    ...['drumbus', 'boomOf'].map((f) => body('drumbus.ts', f)),
     ...['wah', 'rotary', 'vocoder'].map((f) => body('funk.ts', f)),
   ].join('\n')
   const read = new Set([...code.matchAll(/\bP\.([a-z][a-z0-9]*)/g)].map((m) => m[1]))

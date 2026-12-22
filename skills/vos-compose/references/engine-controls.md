@@ -50,7 +50,7 @@ $: note("a4 ~ e4 ~").s("sine").gain(ramp(0, 0.5, 's')).bend(ramp(-2, 0, 'exp', 0
 Repeated calls for one bus merge. A bus processes the sum of its parts plus their reverb and delay returns.
 
 Chain order: vocoder, EQ (low shelf, peak, peak 2, high shelf, notch), high-pass, low-pass, band-pass, wah,
-saturation, waveshaper, OTT, transient shaper, compressor, tremolo, auto-pan, phaser, comb, flanger, chorus, width and
+saturation, waveshaper, OTT, transient shaper, drum bus, compressor, tremolo, auto-pan, phaser, comb, flanger, chorus, width and
 mono bass, monobelow / widthabove, rotary speaker, tape stop and stutter, clipper, `gain`.
 `wet` and `dry` scale the two paths before the chain. Ducking acts on the bus output, after `gain`.
 
@@ -112,6 +112,7 @@ the filters. The slopes are bus keys only.
 | `clipper`, `clipdb`, `clipceil`, `clipknee` | a 4x oversampled soft or hard clipper, the last stage before `gain` (section 11) | soft or hard; dB | off |
 | `monobelow`, `widthabove` (+ `width`) | phase-matched mid/side: mono below a frequency, width only above one (section 12) | Hz | off |
 | `tattack`, `tsustain` | transient shaper, after OTT, before the compressor (section 12) | dB | 0 |
+| `drumbus` and its partners | drum bus: drive, crunch, damping, punch, body and boom for a group of drums, after the transient shaper, before the compressor (section 12) | see section 12 | off |
 | `wshape` and its partners | waveshaper menu (fold, diode, asym, ...), after `sat` (section 12) | see section 12 | off |
 | `comb`, `flanger`, `phaserstages`, `phaserfb` and partners | comb filter, flanger, multi-stage phaser, after the phaser stage (section 12) | see section 12 | off |
 | `autowah`, `wah`, `rotary`, `rotaryspeed`, `vocoder` and their partners | envelope filter / wah pedal, rotary speaker, vocoder (another bus the modulator) on the whole bus (section 14) | see section 14 | off |
@@ -828,6 +829,39 @@ sweeps between centre - sweep/2 and centre + sweep/2). Without `phaserstages`/`p
 
 Both mid/side controls keep mono signals exactly mono and at their level. `mix(3, { monobelow: 150, widthabove: 300,
 width: 1.6 })` is the research's bass-bus recipe.
+
+### Drum bus (on a bus, on the master)
+
+One effect for a group of drums, on `mix()` and `master()`. Any of the stages (all but `drumtype`, `drumboomhz`,
+`drumboomdecay` and `drummix`) switches it on. It runs in the order of the table.
+
+| name | what it does | unit and useful range | default |
+|---|---|---|---|
+| `drumcomp` | a fast compressor laid beside the drums: brings up what is between the hits | 0 to 1, try 0.3 to 0.6 | off |
+| `drumbus` | drive. A hit that peaks at half scale keeps its peak; what is under it comes up, what is over it is held | 0 to 1, try 0.1 to 0.4 | 0 |
+| `drumtype` | the drive's curve: "soft", "medium" (a limiter) or "hard" (a clip) | | soft |
+| `drumcrunch` | grit above 500 Hz; the low end stays clean | 0 to 1, try 0.1 to 0.5 | off |
+| `drumdamp` | low-pass after the drive and the crunch, against fizz | Hz, try 8000 to 14000 | off |
+| `drumpunch` | more (+) or less (-) of each onset, above 100 Hz | dB, try 2 to 6 | 0 |
+| `drumbody` | more (+) or less (-) of what follows the onset, above 100 Hz. Below 0 tightens a roomy kit | dB, try -6 to 6 | 0 |
+| `drumboom` | a low ring after each hit | 0 to 1, try 0.2 to 0.5 | off |
+| `drumboomhz` | its pitch: tune it to the key | Hz, 20 to 200 | 50 |
+| `drumboomdecay` | seconds it takes to die away | 0.05 to 4 | 0.4 |
+| `drummix` | the effect against the dry drums, in phase with them | 0 to 1 | 1 |
+
+`drumtype`, `drumboomhz` and `drumboomdecay` are fixed for the piece; the others can be patterns. The drive adds
+level, so set the bus `gain` after it and compare at equal loudness. The kick and the snare can each have a bus of
+their own: a boom tuned for the kick is mud on a snare. Like OTT, the drive answers to everything on its bus, so in
+per-part stems a bus shared by several parts does not add up to the mix exactly. It plays on the grid.
+`sat` on a bus plays 4 ms late, so drums moved from `sat` to a drum bus land that much earlier.
+
+```js
+setcpm(174 / 4)
+$: s("bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~").bank("RolandTR909").orbit(1)
+$: s("~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~").bank("RolandTR909").orbit(2)
+mix(1, { drumbus: 0.2, drumpunch: 4, drumboom: 0.3, drumboomhz: 52 })
+mix(2, { drumbus: 0.2, drumpunch: 4, drumbody: 4, drumcrunch: 0.15, drumdamp: 12000 })
+```
 
 ### Wavetable oscillator: `s("wt")` (per note)
 
