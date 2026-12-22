@@ -314,7 +314,8 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     const now = ctx.currentTime - (ctx.outputLatency || 0)
     // a round that waits for the one before it: that one is still the one heard
     const p = now < cur.at && ending ? ending : cur
-    return Math.max(0, Math.min(p.until ?? p.seconds, p.from + (now - p.at)))
+    // (a pass that has not sounded yet rests where it will start)
+    return Math.max(p.from, Math.min(p.until ?? p.seconds, p.from + (now - p.at)))
   }
 
   const loaded = await load(plan)
