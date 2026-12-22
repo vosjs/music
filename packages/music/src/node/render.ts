@@ -69,6 +69,8 @@ export interface RenderEventsResult {
   sampleWarnings?: string[]
   /** sound files the page could not fetch or decode */
   failedUrls: string[]
+  /** the same files by the names they have in the sounds directory or in their pack */
+  failedFiles: string[]
   /** every sound file this render played, sorted by path */
   played: PlayedFile[]
   /** the sound set the render was made with and the version of its files */
@@ -345,6 +347,10 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
     if (!file.startsWith(dir + sep) || !existsSync(file) || !statSync(file).isFile()) return route.fulfill({ status: 404, body: 'not found' })
     return route.fulfill({ path: file })
   })
+  const fileName = (address: string) => {
+    const path = decodeURIComponent(new URL(address, ORIGIN).pathname)
+    return map.packFile(path)?.file ?? (path.startsWith(SOUNDS_PATH) ? path.slice(SOUNDS_PATH.length) : address)
+  }
   try {
     await page.goto(`${ORIGIN}/voice.html`)
     const input = { seconds: opts.seconds, sampleRate: sr, events: play, bounces: bounces.length ? bounces : undefined, cps: opts.cps ?? 0.5, seed: opts.seed ?? 1, cal: opts.cal, mix: opts.mix, voicing: opts.voicing ?? 'vos', urls: urls.map((u) => ORIGIN + u) }
@@ -361,7 +367,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
       }
     }
     dbg('read back')
-    return { audio, sampleRate: sr, renderMs: info.renderMs, missing: [...missing], sampleWarnings: [...sampleWarnings], failedUrls: info.failed, played, sounds: { set: opts.sounds ?? null, version: SOUNDS_VERSION }, browser: browser.version() }
+    return { audio, sampleRate: sr, renderMs: info.renderMs, missing: [...missing], sampleWarnings: [...sampleWarnings], failedUrls: info.failed, failedFiles: (info.failed as string[]).map(fileName), played, sounds: { set: opts.sounds ?? null, version: SOUNDS_VERSION }, browser: browser.version() }
   } catch (e) {
     throw new Error(`voice render failed: ${(e as Error).message}${errors.length ? `\npage errors:\n${errors.join('\n')}` : ''}`)
   } finally {

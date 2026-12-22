@@ -522,6 +522,9 @@ function approachPattern(src: Pattern, kinds: any, o: ApproachOptions = {}): Pat
 
 export type LineEvent = [bar: number, step: number, len: number, notes: string | number | (string | number)[], velocity?: number]
 
+/** a note as the engine reads it: a MIDI number, or a letter with its accidentals and octave */
+const LINE_NOTE = /^(?:[a-g](?:#|s|b|f)*(?:-?\d+)?|-?\d+(?:\.\d+)?)$/i
+
 /**
  * line(events, { bars, grid }): a part written as events [bar (from 1), step, length in steps, notes,
  * velocity]. grid = steps per bar (default 16); bars = loop length (default: up to the last event's
@@ -530,9 +533,14 @@ export type LineEvent = [bar: number, step: number, len: number, notes: string |
  */
 export function line(events: LineEvent[], opts: { bars?: number; grid?: number } = {}): Pattern {
   const grid = F(opts.grid ?? 16)
-  const evs = events.map(([bar, step, len, notes, vel]) => {
+  const evs = events.map(([bar, step, len, notes, vel], i) => {
     const b = F(bar - 1).add(F(step).div(grid))
     const list = Array.isArray(notes) ? notes : typeof notes === 'number' ? [notes] : String(notes).trim().split(/[\s,]+/)
+    for (const n of Array.isArray(notes) ? notes : [notes]) {
+      if ((n as unknown) instanceof Pattern) throw new Error(`line(): event ${i + 1} (bar ${bar}, step ${step}) has its notes in double quotes, which make a pattern. Write them in single quotes: 'c4 e4'`)
+    }
+    const odd = list.find((n) => (typeof n === 'number' ? !Number.isFinite(n) : !LINE_NOTE.test(String(n).trim())))
+    if (odd !== undefined) throw new Error(`line(): event ${i + 1} (bar ${bar}, step ${step}) has "${String(odd)}" where a note belongs: a name like c4 or eb3, or a MIDI number`)
     return { b, e: b.add(F(len).div(grid)), notes: list, vel: vel ?? 1 }
   })
   const lastEnd = evs.reduce((a, e) => (e.e.gt(a) ? e.e : a), F(0))

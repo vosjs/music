@@ -8,8 +8,10 @@ Rules that hold for the whole page:
 
 - A control is per note and is written on a part: `.lpf(800)`. A bus or master parameter is a key of `mix()` or
   `master()`. The sends (`room`, `delay`, `duck`) are per note, never bus keys.
+- A key `mix()` or `master()` does not have changes nothing. The render lists it under "settings with no effect" and
+  exits with an error, as it does for a slope that is not 12 or 24.
 - A double-quoted string in a piece is mini-notation. Value words work in double quotes: `.roomtype("plate")`.
-  Arguments of the plain functions `lead()` and `line()` take single quotes.
+  Arguments of the plain functions `lead()` and `line()` take single quotes: `line()` stops on a double-quoted note.
 - Parts are `$:` statements. `_$:` mutes one.
 
 ## 1. Values that move while a note sounds
@@ -832,7 +834,7 @@ width: 1.6 })` is the research's bass-bus recipe.
 | name | what it does | unit and useful range | default |
 |---|---|---|---|
 | `wtsrc` | the table: `fm` (FM spectra at rising index: a growl table), `saw2sq` (saw -> square -> vowel-shaped saw), `basic` (sine -> tri -> saw -> square) | a word | `fm` |
-| `wtframes` | frames from code: a list of harmonic-amplitude lists, `[[1], [1, 0.5, 0.33]]` | list | none |
+| `wtframes` | frames from code: a list of harmonic-amplitude lists, `[[1], [1, 0.5, 0.33]]`. One frame, `[[1, 0.5, 0.33]]`, is a wave that stands still | list | none |
 | `wtwaves` | frames from code as single cycles (lists of samples) | list | none |
 | `wtpos` | position in the table. A ramp moves it | 0 to 1 | 0 |
 | `lfowt` | per-note LFO depth on the position (`lfosync`, `lfoshape` of section 11) | 0 to 1 | none |
