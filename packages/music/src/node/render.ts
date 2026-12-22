@@ -41,6 +41,11 @@ export interface RenderEventsOptions {
   mix?: MixInput
   /** synth voicing: 'vos' (default: the voice-core defaults) or 'plain' (every default off: the base law) */
   voicing?: VoicingName
+  /** play the notes the voice kernel can play as compiled voices (src/voice/compiled). Off by default; the
+   *  environment's VOICE_COMPILED=1 turns it on for a render that does not say. */
+  compiled?: boolean
+  /** keep a voice silent until its note starts (EngineInput.quietBefore). Off by default; VOICE_QUIET_BEFORE=1 */
+  quietBefore?: boolean
   /** A stem render: `mute[i]` true leaves event i unheard. The event is still built and still takes its turn
    *  in everything the events share (round robins, random draws, choke groups, the ducks it keys), so the
    *  events that are heard sound as they do in the full render. `played` then lists the files that were heard. */
@@ -175,7 +180,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
   try {
     await page.goto(`${ORIGIN}/voice.html`)
     const stemCount = opts.split ? Math.max(0, ...opts.split.map((x) => (typeof x === 'number' ? x + 1 : 0))) : 0
-    const input = { seconds: opts.seconds, sampleRate: sr, events: play, bounces: bounces.length ? bounces : undefined, cps: opts.cps ?? 0.5, seed: opts.seed ?? 1, cal: opts.cal, mix: opts.mix, voicing: opts.voicing ?? 'vos', urls: urls.map((u) => ORIGIN + u), split: stemCount || undefined }
+    const input = { seconds: opts.seconds, sampleRate: sr, events: play, bounces: bounces.length ? bounces : undefined, cps: opts.cps ?? 0.5, seed: opts.seed ?? 1, cal: opts.cal, mix: opts.mix, voicing: opts.voicing ?? 'vos', compiled: opts.compiled ?? !!process.env.VOICE_COMPILED, quietBefore: opts.quietBefore ?? !!process.env.VOICE_QUIET_BEFORE, urls: urls.map((u) => ORIGIN + u), split: stemCount || undefined }
     dbg('page ready')
     const info = await page.evaluate((inp) => (window as any).__voice.render(inp), input as any)
     dbg(`rendered (${info.renderMs} ms in page)`)

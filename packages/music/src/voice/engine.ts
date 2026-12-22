@@ -21,6 +21,8 @@
 import { autopan, BUTTERWORTH_Q, chorus, OS_LATENCY, compressor, edits, energy, eqStages, first, isLane, phaser, saturation, scheduleEnvShaped, setParam, softClip, tremolo, typedIR, width, WORKLETS, wowFlutter } from './fx.ts'
 import { clipper, curveOn, DUB_WORKLETS, FORMANT_DB, FORMANT_GAIN, FORMANT_Q, formantAt, formantSeq, makeLfo, ott, valueFn, type Lfo } from './dub.ts'
 import { collectAnchors } from './junction.ts'
+import { compilable, groupKey, sawScale, VoiceBatch, type CompiledHost } from './compiled/voice.ts'
+import { COMPILED_MODULE } from './compiled/worklet.ts'
 import { delaySyncSeconds } from './delaysync.ts'
 import { formantShift } from './psola.ts'
 import { duckCurveOf, duckHoldSeconds, duckSegments, perTarget, type DuckCurve } from './duck.ts'
@@ -80,6 +82,15 @@ export interface EngineInput {
   voicing?: VoicingName
   /** resampling: rendered in order before the piece; a bounce may play earlier bounces */
   bounces?: BounceInput[]
+  /** play the notes the voice kernel can play (compiled/voice.ts: the supersaw) as compiled voices, one worklet
+   *  node for a window of a bus, in place of a graph of nodes a note. Off by default: the node graph is the
+   *  reference the goldens hold. */
+  compiled?: boolean
+  /** Keep a voice silent until its note starts. As the graph stands, a voice's envelope gain is 1 until the note's
+   *  start sets it to 0, and a free-running oscillator (the vos voicing) starts up to a period before that, so every
+   *  such note is preceded by up to a period of its oscillators at full level. Off by default: the goldens hold
+   *  the graph as it is, and closing this is a change of its own. */
+  quietBefore?: boolean
 }
 export interface MixInput { buses?: Record<number, Record<string, any>>; master?: Record<string, any> }
 
@@ -572,10 +583,10 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     }
     placed.push({ buf, whole: !held ? undefined : sub === whole ? buf : reversed(whole), stems, at: target - (whole.length - lead) / sr, orbit: Number(first(g[0].value.orbit ?? 1)) })
   }
-  return renderPass(input.seconds, evs, { windows: true, seed: input.seed, mix: input.mix, placed, held, split })
+  return renderPass(input.seconds, evs, { windows: true, seed: input.seed, mix: input.mix, placed, held, split, compiled: input.compiled })
 
   // ------------------------------------------------------------------------------------------------
-  async function renderPass(seconds: number, evs: Ev[], opts: { windows: boolean; seed: number; mix?: MixInput; placed?: typeof placed; held?: boolean; split?: Split }): Promise<AudioBuffer> {
+  async function renderPass(seconds: number, evs: Ev[], opts: { windows: boolean; seed: number; mix?: MixInput; placed?: typeof placed; held?: boolean; split?: Split; compiled?: boolean }): Promise<AudioBuffer> {
     const length = Math.max(1, Math.ceil(seconds * sr))
     // A split render is read out every SPLIT_FRAMES while it is stopped, so it runs on to the first such
     // frame at or past its end (and a quantum more: a render cannot stop on its last frame), and is cut back.
@@ -626,6 +637,9 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     for (const e of evs) { const m = e.value.ftype !== undefined ? FILTER_MODELS.get(String(e.value.ftype)) : undefined; if (m?.module) modules.add(m.module) }
     for (const e of evs) { const m = OSC_MODELS.length ? oscModel(e.value, String(e.value.s ?? 'triangle')) : undefined; if (m?.module) modules.add(m.module) }
     for (const e of evs) { const m = e.model !== undefined ? SOURCE_MODELS.get(e.model) : undefined; if (m) modules.add(m.module) }
+    // compiled voices (compiled/voice.ts): the piece's own pass only, and only the notes the kernel plays whole
+    const compiles = (e: Ev) => !!opts.compiled && opts.windows && compilable(e, vname, (f) => FILTER_MODELS.has(f))
+    if (evs.some(compiles)) modules.add(COMPILED_MODULE)
     for (const src of modules) {
       const url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }))
       await ctx.audioWorklet.addModule(url)
@@ -674,8 +688,8 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     }
 
     // ---- saw PeriodicWaves with random start phases (supersaw voices)
-    const sawWaves: PeriodicWave[] = []
-    const sawWave = () => {
+    const sawWaves: PeriodicWave[] = [], sawPhases: number[] = [], sawLevels: number[] = []
+    const sawPick = () => {
       if (sawWaves.length < 16) {
         const N = 2048, ph = rand() * 2 * Math.PI
         const re = new Float32Array(N), im = new Float32Array(N)
@@ -685,9 +699,11 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           im[k] = b * Math.cos(k * ph)
         }
         sawWaves.push(ctx.createPeriodicWave(re, im))
+        sawPhases.push(ph)
       }
-      return sawWaves[Math.floor(rand() * sawWaves.length)]
+      return Math.floor(rand() * sawWaves.length)
     }
+    const sawWave = () => sawWaves[sawPick()]
     const partialWaves = new Map<string, PeriodicWave>()
     const reversed = new Map<AudioBuffer, AudioBuffer>()
     const stretched = new Map<string, AudioBuffer>()
@@ -967,6 +983,50 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         hold: holds[i] ?? holds[0] ?? 0, curve: curves[i] ?? curves[0] ?? 'exp' }))
     }
 
+    /** a voice's way into its orbit: the dry path and the reverb and delay sends, and what the note sets on its
+     *  delay line. Without a head (a note whose voice already has its sends: compiled voices share them) only the
+     *  delay line is set. `outs` takes every node made here that feeds a shared node. */
+    const toOrbit = (head: AudioNode | null, e: Ev, t0: number, outs: AudioNode[]) => {
+      const v = e.value, on = Number(v.orbit ?? 1)
+      // A muted event (a stem render) reaches no bus that is heard: there it only sets what a heard event
+      // would set on the delay line. In a held render it still reaches layer 0, where the compressors listen.
+      // (outs: every node of this voice that feeds a shared node, disconnected when the voice is done; head last)
+      for (const [L, o] of orbitLayers(on)) {
+        const sent = !!head && (SPLIT ? L === 0 || e.stem === L - 1 : !e.mute || L !== HEARD)
+        if (!sent) { /* not connected */ }
+        else if (v.dry !== undefined) { const dg = ctx.createGain(); setParam(dg.gain, v.dry, t0); head!.connect(dg); dg.connect(o.dry); outs.push(dg) }
+        else head!.connect(o.dry)
+        const room = Number(first(v.room ?? 0))
+        if (sent && (room > 0 || isLane(v.room)) && cal.reverb) {
+          const send = ctx.createGain()
+          setParam(send.gain, v.room, t0)
+          head!.connect(send)
+          send.connect(reverbIn(o, v, e.ir))
+          outs.push(send)
+        }
+        const dl = Number(first(v.delay ?? 0))
+        if (dl > 0 || isLane(v.delay)) {
+          const line = delayIn(o, on, String(v.dline ?? 0))
+          if (sent) {
+            const send = ctx.createGain()
+            setParam(send.gain, v.delay, t0)
+            head!.connect(send)
+            send.connect(line.inp)
+            outs.push(send)
+          }
+          // delaysync (a note value at the tempo) wins over delaytime when it is set
+          const synced = v.delaysync !== undefined ? delaySyncSeconds(v.delaysync, input.cps) : NaN
+          const dtime = Number.isFinite(synced) ? Math.min(9.99, synced) : Number(v.delaytime ?? cal.delaytime)
+          for (const d of line.delays) d.delayTime.setValueAtTime(dtime, t0)
+          for (const fb of line.fbs) fb.gain.setValueAtTime(Math.min(0.995, Number(v.delayfeedback ?? cal.delayfeedback)), t0)
+          for (const f of line.filters) {
+            const x = f.type === 'lowpass' ? v.delaylp : v.delayhp
+            if (x !== undefined) f.frequency.setValueAtTime(Math.min(sr / 2, Math.max(10, Number(first(x)))), t0)
+          }
+        }
+      }
+    }
+
     /** build one event's voice; returns when it ends and the node(s) to disconnect afterwards */
     /** samples of latency the voice's oversampled shapers add (drive, VCA saturation, ship-set shape/distort) */
     const voiceLatency = (e: Ev): number => {
@@ -1092,6 +1152,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
 
       // ---- amplitude envelope (peak 1) on a gain node
       const envG = ctx.createGain()
+      if (input.quietBefore) envG.gain.value = 0
       if (curves.some((c) => c !== 0)) scheduleEnvShaped(envG.gain, t0, hold, env, 1, curves)
       else if (rcEnv) scheduleEnvRC(envG.gain, t0, hold, env, 1, e.fromLevel ?? 0)
       else scheduleEnv(envG.gain, t0, hold, env, 1)
@@ -1681,45 +1742,8 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       }
 
       // ---- orbit
-      const on = Number(v.orbit ?? 1)
-      // A muted event (a stem render) reaches no bus that is heard: there it only sets what a heard event
-      // would set on the delay line. In a held render it still reaches layer 0, where the compressors listen.
-      // (outs: every node of this voice that feeds a shared node, disconnected when the voice is done; head last)
       const outs: AudioNode[] = []
-      for (const [L, o] of orbitLayers(on)) {
-        const sent = SPLIT ? L === 0 || e.stem === L - 1 : !e.mute || L !== HEARD
-        if (!sent) { /* not connected */ }
-        else if (v.dry !== undefined) { const dg = ctx.createGain(); setParam(dg.gain, v.dry, t0); head.connect(dg); dg.connect(o.dry); outs.push(dg) }
-        else head.connect(o.dry)
-        const room = Number(first(v.room ?? 0))
-        if (sent && (room > 0 || isLane(v.room)) && cal.reverb) {
-          const send = ctx.createGain()
-          setParam(send.gain, v.room, t0)
-          head.connect(send)
-          send.connect(reverbIn(o, v, e.ir))
-          outs.push(send)
-        }
-        const dl = Number(first(v.delay ?? 0))
-        if (dl > 0 || isLane(v.delay)) {
-          const line = delayIn(o, on, String(v.dline ?? 0))
-          if (sent) {
-            const send = ctx.createGain()
-            setParam(send.gain, v.delay, t0)
-            head.connect(send)
-            send.connect(line.inp)
-            outs.push(send)
-          }
-          // delaysync (a note value at the tempo) wins over delaytime when it is set
-          const synced = v.delaysync !== undefined ? delaySyncSeconds(v.delaysync, input.cps) : NaN
-          const dtime = Number.isFinite(synced) ? Math.min(9.99, synced) : Number(v.delaytime ?? cal.delaytime)
-          for (const d of line.delays) d.delayTime.setValueAtTime(dtime, t0)
-          for (const fb of line.fbs) fb.gain.setValueAtTime(Math.min(0.995, Number(v.delayfeedback ?? cal.delayfeedback)), t0)
-          for (const f of line.filters) {
-            const x = f.type === 'lowpass' ? v.delaylp : v.delayhp
-            if (x !== undefined) f.frequency.setValueAtTime(Math.min(sr / 2, Math.max(10, Number(first(x)))), t0)
-          }
-        }
-      }
+      toOrbit(head, e, t0, outs)
       return { stopAt: Math.max(stopAt, tailEnd), outs: [...outs, head] }
     }
 
@@ -1787,6 +1811,44 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       }
       return { start, frames, layers }
     }
+    // ---- compiled voices (compiled/voice.ts): the notes of a window that share what comes after the voice are one
+    // record each in one batch, played by one worklet node, which then goes the way a voice's last node goes
+    const compiledHost: CompiledHost = {
+      sr, vname, seed: opts.seed, cal,
+      downstream: (orbit) => busLat(orbit) + masterLat,
+      saw: () => { const i = sawPick(); return { phase: sawPhases[i], level: (sawLevels[i] ??= sawScale(sawPhases[i])) } },
+      phase: rand3,
+      tolerance: (part, voice, analog) => voiceTol(opts.seed, part, voice, analog),
+      drift: driftAt,
+      side: (i, n, even) => sawSide(i, n, even),
+      filterCurve: (base, depth, env, hold, rc) => filterEnvCurve(base, depth, env, hold, rc, sr / 2),
+    }
+    const compile = (e: Ev, now: number, batches: Map<string, { batch: VoiceBatch; first: Ev; t0: number }>) => {
+      const key = groupKey(e)
+      const t0 = e.t - Math.min(busLat(Number(e.value.orbit ?? 1)) + masterLat, Math.max(0, e.t - now))
+      let b = batches.get(key)
+      if (!b) batches.set(key, (b = { batch: new VoiceBatch(), first: e, t0 }))
+      // (every note sets what it sets on its delay line, at its own time, as a voice of the graph does)
+      else toOrbit(null, e, t0, [])
+      b.batch.add(e, now, compiledHost)
+    }
+    const playBatch = (b: { batch: VoiceBatch; first: Ev; t0: number }): { stopAt: number; outs: AudioNode[] } => {
+      const e = b.first, v = e.value
+      let head: AudioNode = new AudioWorkletNode(ctx, 'vos-compiled', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: b.batch.options() })
+      if (v.pan !== undefined) {
+        const pn = ctx.createStereoPanner()
+        pn.pan.value = Math.max(-1, Math.min(1, Number(v.pan) * 2 - 1))
+        head.connect(pn); head = pn
+      }
+      if (v.postgain !== undefined) {
+        const pg = ctx.createGain()
+        pg.gain.value = Number(v.postgain)
+        head.connect(pg); head = pg
+      }
+      const outs: AudioNode[] = []
+      toOrbit(head, e, b.t0, outs)
+      return { stopAt: b.batch.stopAt, outs: [...outs, head] }
+    }
 
     // Voices are built window by window while the offline render runs (ctx.suspend), and finished voices
     // are disconnected: a graph holding every voice of a long piece made Chrome's render cost grow with
@@ -1802,7 +1864,13 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           // (outs from the shared nodes first, so the voice is detached before its anchors go: src/voice/junction.ts)
           if (live[i].stopAt + 0.5 < now) { for (const n of live[i].outs) n.disconnect(); live[i].release(); live.splice(i, 1) }
         }
-        for (const e of windows.get(k) ?? []) { const [r, release] = collectAnchors(() => playEvent(e, now)); if (r) live.push({ ...r, release }) }
+        const batches = new Map<string, { batch: VoiceBatch; first: Ev; t0: number }>()
+        for (const e of windows.get(k) ?? []) {
+          // a compiled voice takes its turn in the window's order (its random draws are the ones its graph would take)
+          if (compiles(e)) { compile(e, now, batches); continue }
+          const [r, release] = collectAnchors(() => playEvent(e, now)); if (r) live.push({ ...r, release })
+        }
+        for (const b of batches.values()) { const [r, release] = collectAnchors(() => playBatch(b)); live.push({ ...r, release }) }
       }
       build(0, 0)
       const q = 128 / sr
@@ -1931,6 +1999,13 @@ export function scheduleEnv(p: AudioParam, t0: number, hold: number, [a, d, s, r
  * f1 = cutoff. The sustain level is linear in Hz between them: fs = f0 + (f1 - f0) * sustain.
  */
 function filterEnv(p: AudioParam, base: number, depth: number, env: [number, number, number, number], t0: number, hold: number, rc = false) {
+  const { curve, len } = filterEnvCurve(base, depth, env, hold, rc, p.maxValue || 22050)
+  p.setValueAtTime(curve[0], t0)
+  p.setValueCurveAtTime(curve, t0, len)
+}
+
+/** the cutoff a filter envelope writes, 500 points a second (16 to 4000 of them), and the seconds it lasts */
+function filterEnvCurve(base: number, depth: number, env: [number, number, number, number], hold: number, rc: boolean, nyq: number): { curve: Float32Array<ArrayBuffer>; len: number } {
   const [a, d, s, r] = env
   const f0 = depth >= 0 ? base : base * 2 ** -depth
   const ratio = 2 ** depth
@@ -1939,14 +2014,12 @@ function filterEnv(p: AudioParam, base: number, depth: number, env: [number, num
   const len = hold + r + 0.001
   const n = Math.max(16, Math.min(4000, Math.ceil(len * 500)))
   const curve = new Float32Array(n)
-  const nyq = p.maxValue || 22050
   for (let i = 0; i < n; i++) {
     const x = (i / (n - 1)) * len
     const e = rc ? rcEnvAt(x, [a, d, ls, r], hold) : envVal(x, [a, d, ls, r], hold)
     curve[i] = Math.min(nyq, Math.max(10, f0 * ratio ** e))
   }
-  p.setValueAtTime(curve[0], t0)
-  p.setValueCurveAtTime(curve, t0, len)
+  return { curve, len }
 }
 
 /** the same filter envelope as a function of x seconds after the onset (for the LFO's combined curve) */
