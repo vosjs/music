@@ -30,6 +30,9 @@ export interface Row {
   stem: string | null
   /** the stem's sample peak before the limiter, dBFS; null: silent */
   peakDb: number | null
+  /** the row is turned down in time with others (a duck): the ids of the rows it gives way to (none when nothing that
+   *  sounds plays that rhythm) and by how much at the most, dB */
+  dips?: { with: string[]; db: number }
 }
 
 /** a note of a pitched row: start and length in seconds, MIDI pitch, level 0..1, statement (part number) */
