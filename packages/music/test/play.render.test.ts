@@ -249,4 +249,42 @@ describe.skipIf(!SOUNDS)('a piece played live in a page', () => {
     expect(h.soundedAfterMs).toBeGreaterThan(0)
     expect(Math.abs(h.clock - 1)).toBeLessThan(0.1)
   }, 120_000)
+
+  test('a page whose thread was held plays on', async () => {
+    // A mono line of short notes with a long release: every note takes over a voice that still sounds, so its
+    // envelope opens with a short curve. Built late, with its time already past, such a note used to have two
+    // steps of that envelope land on one instant, which a browser refuses, and the pass built nothing after it.
+    const code = `setcpm(120 / 4)
+$: note("a2 c3 e3 a3 c3 e3 a3 c4").fast(2).s("sawtooth").mono(1).clip(0.4).attack(0.005).decay(0.1).sustain(0.6).release(0.5).lpf(2000).gain(0.5)
+$: s("hh*16").bank("vosclean").gain(0.3)`
+    const errors: string[] = []
+    const onError = (e: Error) => errors.push(String(e))
+    page.on('pageerror', onError)
+    try {
+      for (const compiled of [true, false]) {
+        await play(code, { seconds: 4, loop: true, compiled }, 0.5)
+        const after = await page.evaluate(async () => {
+          const w = window as any
+          const ctx: AudioContext = w.__ctx
+          // hold the thread for longer than a stretch is built ahead, twice, at two places in the bar
+          const hold = (ms: number) => { const end = performance.now() + ms; while (performance.now() < end); }
+          hold(450)
+          await new Promise((r) => setTimeout(r, 330))
+          hold(450)
+          // what was sounding has rung out a second on: anything heard then was built after the holds
+          await new Promise((r) => setTimeout(r, 1000))
+          const at = w.__player.position()
+          let quiet = 0, reads = 0
+          const t0 = ctx.currentTime
+          while (ctx.currentTime < t0 + 1) { await new Promise((r) => setTimeout(r, 15)); reads++; if (w.__peak() < 1e-4) quiet++ }
+          return { quiet, reads, moved: w.__player.position() !== at, playing: w.__player.playing }
+        })
+        expect(errors, compiled ? 'with the kernel' : 'with the graph alone').toEqual([])
+        expect(after.playing).toBe(true)
+        expect(after.reads).toBeGreaterThan(20)
+        // (a line of notes with a hat on every sixteenth is never silent for long)
+        expect(after.quiet / after.reads, 'the share of the next second that was silent').toBeLessThan(0.2)
+      }
+    } finally { page.off('pageerror', onError) }
+  }, 120_000)
 })

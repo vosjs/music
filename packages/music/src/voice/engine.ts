@@ -128,6 +128,8 @@ export interface LiveRun {
 /** how long a stretch of a live pass is, and how far ahead of the clock a stretch is built, seconds */
 export const LIVE_WINDOW = 0.125
 export const LIVE_AHEAD = 0.2
+/** how far ahead of the clock a note of a live pass is set when its own time has passed, seconds */
+export const LATE_LEAD = 0.02
 
 /** A stretch of a split render, handed over while the render runs: `frames` frames from frame `start`, for
  *  every layer that sounded in it. Layer 0 is the whole mix; layer k is stem k - 1. A layer left out was
@@ -1992,12 +1994,30 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           if (live[i].stopAt + 0.5 < now) { for (const n of live[i].outs) n.disconnect(); run?.ungate?.(live[i].outs); live[i].release(); live.splice(i, 1) }
         }
         const batches = new Map<string, { batch: VoiceBatch; first: Ev; t0: number }>()
-        for (const e of windows.get(k) ?? []) {
-          // a compiled voice takes its turn in the window's order (its random draws are the ones its graph would take)
-          if (compiles(e)) { compile(e, now, batches); continue }
-          const [r, release] = collectAnchors(() => playEvent(e, now)); if (r) live.push({ ...r, release })
+        for (const e0 of windows.get(k) ?? []) {
+          let e = e0
+          if (run) {
+            // A stretch built late (the page's thread was held past LIVE_AHEAD) holds notes whose time has
+            // passed. A browser moves every step set in the past to the present, so the steps of such a note's
+            // envelope would land on one instant, and two of them there are refused: the note is moved whole
+            // to just ahead of the clock, its own steps as far apart as they were. One that would be over by
+            // now is not played at all, so what was missed does not sound in a heap when the thread is back.
+            const at = ctx.currentTime + LATE_LEAD
+            if (e.t < at) {
+              if (e.t + e.dur <= at) continue
+              e = shiftEv(e, at - e.t)
+            }
+          }
+          // (a voice that cannot be built is one voice lost, in a live pass: the pass goes on to the next)
+          try {
+            // a compiled voice takes its turn in the window's order (its random draws are the ones its graph would take)
+            if (compiles(e)) { compile(e, now, batches); continue }
+            const [r, release] = collectAnchors(() => playEvent(e, now)); if (r) live.push({ ...r, release })
+          } catch (err) { if (!run) throw err }
         }
-        for (const b of batches.values()) { const [r, release] = collectAnchors(() => playBatch(b)); live.push({ ...r, release }) }
+        for (const b of batches.values()) {
+          try { const [r, release] = collectAnchors(() => playBatch(b)); live.push({ ...r, release }) } catch (err) { if (!run) throw err }
+        }
       }
       if (run) {
         // A live pass: a stretch is built once the clock is within LIVE_AHEAD of it, on a timer. A timer that
