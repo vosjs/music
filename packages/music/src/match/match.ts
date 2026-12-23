@@ -9,7 +9,7 @@ import type { Stereo } from '../master/loudness.ts'
 import { launchBrowser } from '../node/launch.ts'
 import { renderEvents } from '../node/render.ts'
 import { evaluate } from '../pattern/index.ts'
-import { choiceAt, choiceCount, choicesOf, hintsOf, KINDS, lanesOf, pointFrom, settingsOf, type Kind, type Table } from './patch.ts'
+import { choiceAt, choiceCount, choicesOf, extrasOf, hintsOf, KINDS, lanesOf, pointFrom, settingsOf, type Kind, type Table } from './patch.ts'
 import { distance, fingerprint, harmonicsOf, verdictOf, type Distance, type Fingerprint } from './score.ts'
 import { randomFrom, Search } from './search.ts'
 
@@ -25,16 +25,18 @@ const AGAIN = 12, STRIKES = 4
 const LAST = 16
 /** rounds without getting nearer before a search is left for another */
 const PATIENCE = 14
+/** a kind this many dB behind the nearest is left out when a search that found nothing close starts again */
+const BEHIND = 4
 
 /** a note: when it starts and how long it is held, seconds; its MIDI number; its velocity, 0 to 1 */
 export type MatchNote = [start: number, length: number, midi: number, velocity?: number]
 /** a recording cut to the stretch that is matched, with what is played in it */
 export interface Heard { audio: Stereo; notes: MatchNote[] }
 export type Effort = 'quick' | 'normal' | 'thorough'
-export const EFFORTS: Record<Effort, { draw: number; starts: number; look: number; settle: number; refine: number }> = {
-  quick: { draw: 48, starts: 2, look: 4, settle: 6, refine: 16 },
-  normal: { draw: 72, starts: 3, look: 6, settle: 12, refine: 60 },
-  thorough: { draw: 96, starts: 3, look: 16, settle: 24, refine: 160 },
+export const EFFORTS: Record<Effort, { draw: number; starts: number; look: number; settle: number; refine: number; tries: number }> = {
+  quick: { draw: 48, starts: 2, look: 4, settle: 6, refine: 16, tries: 1 },
+  normal: { draw: 72, starts: 3, look: 6, settle: 12, refine: 60, tries: 3 },
+  thorough: { draw: 96, starts: 3, look: 16, settle: 24, refine: 160, tries: 2 },
 }
 
 export interface MatchOptions {
@@ -61,6 +63,8 @@ export interface Match {
   /** how it sounds: the notes it was fitted to, and those it was checked on */
   audio: { fitted: Stereo; checked?: Stereo }
   patches: number
+  /** how many times the search was started: again, from somewhere else, while nothing close was found */
+  tries: number
   seconds: number
 }
 
@@ -132,7 +136,9 @@ export async function matchSound(heard: Heard, opts: MatchOptions = {}): Promise
   const bench = await Bench.open(opts.browsers ?? Math.min(6, Math.max(1, Math.floor(availableParallelism() / 3))))
   try {
     let patches = 0
-    const nearest = new Map<Kind, number>()
+    // the nearest of each kind: as one strike measured it, and over several
+    const nearest = new Map<Kind, number>(), steady = new Map<Kind, number>()
+    // the nearest points of this try
     const pool = new Map<Kind, { cost: number; at: number[] }[]>()
     const measure = (kind: Kind) => async (points: number[][]) => {
       const found = (await bench.play(points.map((p) => lanesOf(kind, p, table)), heard.notes, seconds)).map((a) => distance(wanted, fingerprint(a, SAMPLE_RATE)))
@@ -142,14 +148,15 @@ export async function matchSound(heard: Heard, opts: MatchOptions = {}): Promise
       opts.onProgress?.({ patches, kind, tone: nearest.get(kind)! })
       return found.map((d) => d.cost)
     }
-    // each kind: points drawn across its settings, the best few followed a little way, then the best one further
-    const runs: { kind: Kind; searches: Search[] }[] = []
-    for (const kind of kinds) {
+    /** points drawn across a kind's settings, the best few followed a little way, then the best one further */
+    const explore = async (kind: Kind, plain: boolean) => {
+      const extras = plain ? extrasOf(kind) : []
       const score = measure(kind), choices = choicesOf(kind), count = choiceCount(kind)
       const points = Array.from({ length: effort.draw }, (_, i) => {
         const p = i % 3 ? pointFrom(kind, hints, random) : settingsOf(kind).map(() => random())
         // every choice gets its share of the draw
         if (choices.length) p[choices[0]] = ((i % count) + 0.5) / count
+        for (const e of extras) p[e] = 0
         return p
       })
       const costs = await score(points), starts: Search[] = [], had = new Set<number>()
@@ -157,13 +164,13 @@ export async function matchSound(heard: Heard, opts: MatchOptions = {}): Promise
         const choice = choices.length ? choiceAt(kind, points[i]) : starts.length
         if (had.has(choice)) continue
         had.add(choice)
-        starts.push(new Search({ cost: costs[i], at: points[i] }, choices, random))
+        starts.push(new Search({ cost: costs[i], at: points[i] }, [...choices, ...extras], random))
         if (starts.length === effort.starts) break
       }
       for (const s of starts) for (let k = 0; k < effort.look; k++) await s.round(score)
       starts.sort((a, b) => a.best.cost - b.best.cost)
       for (let k = 0; k < effort.settle; k++) await starts[0].round(score)
-      runs.push({ kind, searches: starts })
+      return starts
     }
     /** a patch heard over several strikes of itself */
     const judge = async (patchesOf: string[][], h: Heard, want: Fingerprint, strikes = STRIKES) => {
@@ -175,31 +182,49 @@ export async function matchSound(heard: Heard, opts: MatchOptions = {}): Promise
       const again = await judge(pool.get(kind)!.map((p) => lanesOf(kind, p.at, table)), heard, wanted)
       patches += again.length * STRIKES
       const best = again.reduce((x, y) => (y.d.cost < x.d.cost ? y : x))
-      nearest.set(kind, best.d.tone)
-      return { kind, ...best }
+      steady.set(kind, Math.min(steady.get(kind) ?? Infinity, best.d.tone))
+      return { ...best, kind }
     }
-    const tried = []
-    for (const r of runs) tried.push(await settled(r.kind))
-    const low = Math.min(...tried.map((r) => r.d.cost))
-    const { kind } = tried.find((r) => r.kind === 'synth' && r.d.cost <= low + EASIER) ?? tried.find((r) => r.d.cost === low)!
-    // one that has stopped getting nearer gives its rounds to the next start, and then to a new walk, drawn wide,
-    // from the nearest patch of all
-    const [first, ...others] = runs.find((r) => r.kind === kind)!.searches
-    let search = first
-    for (let k = 0; k < effort.refine; k++) {
-      if (search.still >= PATIENCE) search = others.shift() ?? new Search(pool.get(kind)![0], choicesOf(kind), random, 0.3)
-      await search.round(measure(kind))
+    /** one whole search: every kind explored, and the nearest followed until its rounds are spent */
+    const attempt = async (from: readonly Kind[], plain: boolean) => {
+      pool.clear()
+      const starts = new Map<Kind, Search[]>(), tried = []
+      for (const kind of from) starts.set(kind, await explore(kind, plain))
+      for (const kind of from) tried.push(await settled(kind))
+      const low = Math.min(...tried.map((r) => r.d.cost))
+      const { kind } = tried.find((r) => r.kind === 'synth' && r.d.cost <= low + EASIER) ?? tried.find((r) => r.d.cost === low)!
+      // one that has stopped getting nearer gives its rounds to the next start, and then to a new walk, drawn wide,
+      // from the nearest patch of all
+      const [first, ...others] = starts.get(kind)!
+      let search = first
+      for (let k = 0; k < effort.refine; k++) {
+        // the plain sound is found: now what a part added to it is worth
+        const bare = plain && k < effort.refine >> 1, held = [...choicesOf(kind), ...(bare ? extrasOf(kind) : [])]
+        if (plain && k === effort.refine >> 1) { search = new Search(pool.get(kind)![0], held, random); others.length = 0 }
+        if (search.still >= PATIENCE) search = others.shift() ?? new Search(pool.get(kind)![0], held, random, 0.3)
+        await search.round(measure(kind))
+      }
+      const { lanes } = await settled(kind)
+      return { kind, ...(await judge([lanes], heard, wanted, LAST))[0] }
     }
-    const { lanes } = await settled(kind), [fitted] = await judge([lanes], heard, wanted, LAST)
+    // A search can stop a long way from a patch that is there to be found: a part added early hides what is wrong with
+    // the tone under it. One that ends on nothing close is started again, with every such part left out until the
+    // tone is found. Only the notes it is fitted to say so: the ones it is checked on have no part in it.
+    let fitted = await attempt(kinds, false), tries = 1
+    for (; tries < effort.tries && verdictOf(fitted.d.tone) !== 'close'; tries++) {
+      const top = Math.min(...steady.values()), next = await attempt(kinds.filter((k) => steady.get(k)! <= top + BEHIND), true)
+      if (next.d.cost < fitted.d.cost) fitted = next
+    }
+    const { kind, lanes } = fitted
     const checked = opts.check ? (await judge([lanes], opts.check, fingerprint(opts.check.audio, SAMPLE_RATE), LAST))[0] : undefined
     const level = `.postgain(${Number((10 ** (fitted.d.gainDb / 20)).toPrecision(3))})`
     const turned = (a: Stereo): Stereo => a.map((ch) => ch.map((x) => x * 10 ** (fitted.d.gainDb / 20))) as Stereo
     return {
       kind, lanes: lanes.map((l) => l + level), fitted: fitted.d, checked: checked?.d,
       verdict: verdictOf((checked ?? fitted).d.tone),
-      tried: runs.map((r) => ({ kind: r.kind, tone: nearest.get(r.kind)! })),
+      tried: kinds.map((k) => ({ kind: k, tone: steady.get(k)! })),
       audio: { fitted: turned(fitted.audio), checked: checked && turned(checked.audio) },
-      patches, seconds: (Date.now() - T0) / 1000,
+      patches, tries, seconds: (Date.now() - T0) / 1000,
     }
   } finally {
     await bench.close()
