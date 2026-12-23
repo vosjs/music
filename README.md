@@ -128,6 +128,9 @@ render does.
 whole mix and every row alone from one pass, handed over stretch by stretch.
 The mix is the audio `vos-music render` gives before the end of the master
 chain.
+`{ rows: false }` builds the mix alone, about twice as quick on a piece of many
+rows: its stretches come once the render is done, and `onProgress` says how
+far it has got meanwhile.
 
 A live player holds the sound under the piece's ceiling with the limiter a
 file gets, 3 ms late, so a loud piece does not clip. It cannot give the piece
