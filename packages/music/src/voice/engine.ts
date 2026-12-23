@@ -113,8 +113,9 @@ export interface LiveRun {
   /** called once, when every module is in and with nothing awaited after it: piece time `from` sounds at
    *  context time `at`, and nothing at or after piece time `until` is played (the piece's end when not given).
    *  `chase`: a note that began before `from` and still sounds there is picked up part way through (late.ts), and
-   *  it, and any note held past `until`, ends at `until`, where the next round begins */
-  begin: () => { at: number; from: number; until?: number; chase?: boolean }
+   *  it, and any note held past `until`, ends at `until`, where the next round begins. A set of stems in place
+   *  of true picks up the held notes of those stems alone (the pass takes them over from one that still rings). */
+  begin: () => { at: number; from: number; until?: number; chase?: boolean | Set<number> }
   /** A voice's way into its buses passes through `gate`, a gain of the caller's to hold open or shut: `stem`
    *  is the stem its event belongs to. `ungate` is told the nodes of a voice that is let go. */
   gate?: (stem: number | undefined, gate: GainNode) => void
@@ -714,8 +715,9 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         const endAt = until === undefined ? undefined : until + shift
         // (which of these still sound is known where a voice's own end is: playEvent leaves the others out. A struck or
         // plucked model starts its string from rest, so it is not picked up.)
-        late = evs.filter((e) => e.t < from - 1e-9 && e.t > from - LATE_MAX && e.model === undefined).map((e) => ({ ...shiftEv(e, shift), lateAt: at, endAt }))
-        if (until !== undefined) evs = evs.map((e) => (Math.max(e.t + e.dur, e.chainEnd ?? 0) > until + 0.1 ? { ...e, endAt } : e))
+        const picked = (e: Ev) => chase === true || (e.stem !== undefined && chase.has(e.stem))
+        late = evs.filter((e) => e.t < from - 1e-9 && e.t > from - LATE_MAX && e.model === undefined && picked(e)).map((e) => ({ ...shiftEv(e, shift), lateAt: at, endAt }))
+        if (chase === true && until !== undefined) evs = evs.map((e) => (Math.max(e.t + e.dur, e.chainEnd ?? 0) > until + 0.1 ? { ...e, endAt } : e))
       }
       evs = evs.filter((e) => e.t >= from - 1e-9 && (until === undefined || e.t < until - 1e-9)).map((e) => shiftEv(e, shift))
       placedAt = placedAt.map((p) => ({ ...p, at: p.at + shift }))

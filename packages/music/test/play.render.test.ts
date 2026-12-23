@@ -3,7 +3,8 @@
 //
 // What is held here: a player sounds a moment after it is asked, and keeps the context's time; a second plan
 // takes over ahead of the clock, on a boundary, at the piece time that falls there, with no gap in the sound;
-// a looped piece comes round; notes the compiled kernel plays and notes the graph plays sound together.
+// a looped piece comes round; notes the compiled kernel plays and notes the graph plays sound together; a row
+// is given a level on what already sounds; a row that is cut is heard changed where the new plan takes over.
 // The sound host is answered from the sounds directory, so nothing here reaches the network.
 //
 // Needs a browser and the sounds directory ($VOS_MUSIC_SOUNDS); without the sounds the file is skipped.
@@ -223,6 +224,60 @@ describe.skipIf(!SOUNDS)('a piece played live in a page', () => {
     expect(r.chord).toBeLessThan(r.all)
     expect(r.back).toBeGreaterThan(r.chord)
     expect(r.moved, 'the music went on meanwhile').toBeGreaterThan(1)
+  }, 120_000)
+
+  test('a row is given a level on what already sounds', async () => {
+    await play(piece(1800, ''), { seconds: 4 }, 0.5)
+    const r = await page.evaluate(async () => {
+      const w = window as any
+      const listen = async (ms: number) => { let m = 0; const end = performance.now() + ms; while (performance.now() < end) { await new Promise((res) => setTimeout(res, 12)); m = Math.max(m, w.__peak()) } return m }
+      // the chord alone (row 0), so that its level is what is read
+      w.__player.hear([0])
+      await new Promise((res) => setTimeout(res, 100))
+      const written = await listen(250)
+      const before = w.__player.position()
+      w.__player.setLevels({ 0: 0.1 })
+      await new Promise((res) => setTimeout(res, 150))
+      const lowered = await listen(250)
+      w.__player.setLevels(null)
+      await new Promise((res) => setTimeout(res, 150))
+      const back = await listen(250)
+      return { written, lowered, back, moved: w.__player.position() - before }
+    })
+    expect(r.written).toBeGreaterThan(0.005)
+    expect(r.lowered, 'a tenth of the level, within a sixth of a second of asking').toBeLessThan(r.written * 0.3)
+    expect(r.lowered).toBeGreaterThan(r.written * 0.02)
+    expect(r.back).toBeGreaterThan(r.written * 0.5)
+    expect(r.moved, 'the music went on meanwhile').toBeGreaterThan(0.5)
+  }, 120_000)
+
+  test('a row that is cut is heard changed where the new plan takes over, and one that is not rings out', async () => {
+    // one chord held for a whole four-second bar, and the same chord far quieter
+    const held = (gain: number) => `setcpm(60 / 4)
+$: note("[a2,e3,a3,c4]").s("supersaw").unison(7).attack(0.05).release(0.3).lpf(1800).gain(${gain})
+$: s("bd*4").bank("vosclean").gain(0.8)`
+    const over = async (cut: boolean) => {
+      await play(held(0.5), { seconds: 8 }, 0.5)
+      return page.evaluate(async ([code, cut]) => {
+        const w = window as any
+        const ctx: AudioContext = w.__ctx
+        const listen = async (ms: number) => { let m = 0; const end = performance.now() + ms; while (performance.now() < end) { await new Promise((res) => setTimeout(res, 12)); m = Math.max(m, w.__peak()) } return m }
+        w.__player.hear([0])
+        await new Promise((res) => setTimeout(res, 100))
+        const before = await listen(200)
+        const s = await w.__player.swap(w.__live.planLive(code, { seconds: 8 }), cut ? { cut: [0] } : undefined)
+        while (ctx.currentTime < s.at + 0.3) await new Promise((res) => setTimeout(res, 15))
+        const after = await listen(200)
+        return { before, after, from: s.from, position: w.__player.position() }
+      }, [held(0.005), cut] as const)
+    }
+    const rung = await over(false)
+    expect(rung.position, 'still inside the held chord').toBeLessThan(3.5)
+    expect(rung.after, 'the chord that was sounding rings on at its old level').toBeGreaterThan(rung.before * 0.4)
+    const cutOver = await over(true)
+    expect(cutOver.position).toBeLessThan(3.5)
+    expect(cutOver.after, 'the old chord is shut').toBeLessThan(cutOver.before * 0.1)
+    expect(cutOver.after, 'and the new one is picked up part way through its note').toBeGreaterThan(cutOver.before * 0.001)
   }, 120_000)
 
   test('a stretch goes round', async () => {

@@ -96,13 +96,19 @@ export interface LivePlayer {
   play(from?: number, loop?: LiveLoop): Promise<LiveStarted>
   /** Stop the sound where it is. */
   pause(): Promise<void>
-  /** Play another plan from the next stretch on, what is sounding left to ring out. A player at rest keeps
+  /** Play another plan from the next stretch on, what is sounding left to ring out. The rows named in `cut` are
+   *  the exception: what they are sounding is shut where the new plan takes over, and the new plan picks their
+   *  held notes up part way through, so a row whose sound or notes changed is heard changed at once and not
+   *  at its next note. A player at rest keeps
    *  the plan for its next play and answers null. Changes asked for while one is under way are taken in order. */
-  swap(plan: LivePlan): Promise<LiveStarted | null>
+  swap(plan: LivePlan, how?: { cut?: number[] }): Promise<LiveStarted | null>
   /** the stretch that goes round, from the next stretch on */
   setLoop(loop: LiveLoop): Promise<void>
   /** the rows that are heard (every row when null): the others' voices go on, silent */
   hear(rows: number[] | null): void
+  /** A level a row, as a gain (1: as written; rows not named are as written; null: every row as written). It is
+   *  a level on voices that are already sounding, so it is heard at once, with no new pass. */
+  setLevels(levels: Record<number, number> | null): void
   /** the level the piece is played at, dB, before the limiter (see PlayOptions.trim) */
   setTrim(db: number): void
   /** stop the sound for good (and close the context, when it is the player's own) */
@@ -166,6 +172,11 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
   let heard: Set<number> | null = null
   const gates = new Map<GainNode, number | undefined>()
   const open = (row: number | undefined) => !heard || (row !== undefined && heard.has(row))
+  // a level a row beside it (see setLevels): what a gate lets through when it is open
+  let levels: Record<number, number> | null = null
+  const through = (row: number | undefined) => (!open(row) ? 0 : row === undefined ? 1 : Math.max(0, Math.min(4, levels?.[row] ?? 1)))
+  /** how fast a row's level is moved: slower than a gate, so a dragged level does not zipper */
+  const LEVEL_TC = 0.02
 
   const range = (p: LivePlan): [number, number] | null => (loop === true ? [0, p.seconds] : Array.isArray(loop) && loop[1] - loop[0] > 0.01 ? [Math.max(0, loop[0]), Math.min(p.seconds, loop[1])] : null)
   const endOf = (p: Pass) => p.at + ((p.until ?? p.seconds) - p.from)
@@ -227,7 +238,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
   }
 
   /** start a pass of `plan`: taking over from the pass playing now, or at a place of its own */
-  const start = async (plan: LivePlan, take: Take): Promise<LiveStarted> => {
+  const start = async (plan: LivePlan, take: Take, cutRows?: Set<number>): Promise<LiveStarted> => {
     const l = await load(plan)
     const t1 = performance.now()
     if (stopped) throw new DOMException('The player was stopped', 'AbortError')
@@ -271,9 +282,19 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
         cur = pass
         limits(plan, pass.at)
         // (a pass that takes over has the one before it ringing out the notes that are held)
-        return { at: pass.at, from: pass.from, until: pass.until, chase: take !== 'over' }
+        // (the gates that stand now are all of passes before this one: those of the rows that are cut shut where
+        // this pass takes over, and are no longer anyone's to open)
+        if (take === 'over' && cutRows?.size) {
+          for (const [g, row] of gates) {
+            if (row === undefined || !cutRows.has(row)) continue
+            g.gain.cancelScheduledValues(pass.at)
+            g.gain.setTargetAtTime(0, pass.at, GATE_TC)
+            gates.delete(g)
+          }
+        }
+        return { at: pass.at, from: pass.from, until: pass.until, chase: take !== 'over' ? true : cutRows?.size ? cutRows : false }
       },
-      gate: (row, g) => { g.gain.value = open(row) ? 1 : 0; gates.set(g, row) },
+      gate: (row, g) => { g.gain.value = through(row); gates.set(g, row) },
       ungate: (nodes) => { for (const n of nodes) gates.delete(n as GainNode) },
     }
     const input: EngineInput = { seconds: plan.seconds, sampleRate: ctx.sampleRate, events: l.play, bounces: l.bounces, cps: plan.cps, seed, mix: plan.mix, rooms: l.rooms, voicing: 'vos', compiled: opts.compiled !== false }
@@ -366,9 +387,9 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
       playing = false
       rest = at
     }),
-    swap: (plan) => next(async () => {
+    swap: (plan, how) => next(async () => {
       if (!playing) { await load(plan); plans = plan; rest = Math.min(rest, Math.max(0, plan.seconds - 0.01)); return null }
-      return start(plan, 'over')
+      return start(plan, 'over', how?.cut?.length ? new Set(how.cut) : undefined)
     }),
     setLoop: (l) => next(async () => {
       loop = l
@@ -377,7 +398,12 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     hear(rows) {
       heard = rows ? new Set(rows) : null
       const now = ctx.currentTime
-      for (const [g, row] of gates) g.gain.setTargetAtTime(open(row) ? 1 : 0, now, GATE_TC)
+      for (const [g, row] of gates) g.gain.setTargetAtTime(through(row), now, GATE_TC)
+    },
+    setLevels(l) {
+      levels = l ? { ...l } : null
+      const now = ctx.currentTime
+      for (const [g, row] of gates) g.gain.setTargetAtTime(through(row), now, LEVEL_TC)
     },
     setTrim(db) { if (!stopped) master.gain.setTargetAtTime(linear(db), ctx.currentTime, 0.015) },
     async stop() {
