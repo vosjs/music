@@ -27,7 +27,7 @@ A render runs in that Chromium, or in the installed Google Chrome where it is
 missing. `--pinned` holds a render to Chromium, and `VOS_MUSIC_BROWSER=chrome`
 asks for Chrome.
 `npx vos-music --help` lists the other commands: `check`, `sounds`,
-`tempo`, `notes-check`, `arrangement-check` and `clarity-check`.
+`tempo`, `notes-check`, `arrangement-check`, `clarity-check` and `match`.
 
 ```js
 import { evaluate } from '@vosjs/music' // the notation: code to events, no browser

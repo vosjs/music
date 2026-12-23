@@ -4,13 +4,14 @@ import { arrangementCheck } from './arrangement-check.ts'
 import { check } from './check.ts'
 import { clarityCheck } from './clarity-check.ts'
 import { helpOf, wantsHelp, type Command } from './command.ts'
+import { match } from './match.ts'
 import { notesCheck } from './notes-check.ts'
 import { render } from './render.ts'
 import { sounds } from './sounds.ts'
 import { tempo } from './tempo.ts'
 
 export const NAME = 'vos-music'
-export const COMMANDS: readonly Command[] = [render, check, sounds, tempo, notesCheck, arrangementCheck, clarityCheck]
+export const COMMANDS: readonly Command[] = [render, check, sounds, tempo, notesCheck, arrangementCheck, clarityCheck, match]
 
 /** the list of commands, as the program `name` (another command line that hosts these says its own) */
 export const overview = (name: string = NAME) => `${name} ${pkg.version}: music written as code, rendered to a mastered WAV
