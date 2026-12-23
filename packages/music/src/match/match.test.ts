@@ -5,7 +5,7 @@ import { main } from '../cli/main.ts'
 import type { Stereo } from '../master/loudness.ts'
 import { evaluate } from '../pattern/index.ts'
 import { pieceOf, type MatchNote } from './match.ts'
-import { choiceAt, choiceCount, hintsOf, KINDS, lanesOf, pointFrom, settingsOf, type Table } from './patch.ts'
+import { choiceAt, choiceCount, extrasOf, hintsOf, KINDS, lanesOf, pointFrom, settingsOf, type Table } from './patch.ts'
 import { midiOf, parseNotes, stretchOf } from './recording.ts'
 import { distance, fingerprint, harmonicsOf, verdictOf } from './score.ts'
 import { eigen, randomFrom, Search } from './search.ts'
@@ -100,6 +100,17 @@ describe('a patch', () => {
       expect(events).toHaveLength(lanes.length * 2)
       expect([...new Set(events.map((e) => e.t))]).toEqual([0, 1.25])
     }
+  })
+})
+
+describe('the parts a patch can do without', () => {
+  test.each([['synth', 1], ['fm', 1], ['wavetable', 1]] as const)('left out, a %s is %i lane with no noise and no space', (kind, count) => {
+    const point = settingsOf(kind).map(() => 0.9)
+    expect(lanesOf(kind, point, table).join()).toMatch(/pink.*room|room.*pink/)
+    for (const e of extrasOf(kind)) point[e] = 0
+    const lanes = lanesOf(kind, point, table)
+    expect(lanes).toHaveLength(count)
+    expect(lanes[0]).not.toMatch(/pink|room|chorus|\.pan\(/)
   })
 })
 

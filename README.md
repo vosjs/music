@@ -243,10 +243,11 @@ npx vos-music match pad.wav pad.js --notes "c3 eb3 g3" --check pad-higher.wav --
 `match` takes a recording of one sound and the notes in it, renders patches by the hundred, and writes the one
 that measures nearest as a piece that plays the same notes: a synth voice, FM, or a wavetable read out of the
 recording. It says how far off the patch is, on `--check` notes the search never heard where you hand it some,
-and exits 1 when nothing it can play is near. It suits pads, stabs, keys and plucks. It does not suit a mix, a
+and exits 1 when it finds nothing near. A search that ends on nothing close starts again by itself, up to three searches in all;
+after that `--effort thorough` looks longer and another `--seed` starts elsewhere. It suits pads, stabs, keys and plucks. It does not suit a mix, a
 drum, a voice, or a sound whose overtones are not multiples of its note. It measures and does not hear, so listen
 to `--compare` (the recording, then the match, at one level) before you keep a patch. A match takes from two to ten
-minutes, a run of chords longest (`--effort quick`, about one), and needs no sound files. `matchSound` from `@vosjs/music/match` does the
+minutes, longer for a run of chords or a sound it has to start again on (`--effort quick`, about one), and needs no sound files. `matchSound` from `@vosjs/music/match` does the
 same from code.
 
 Match sounds you may copy: the patch is code the engine wrote, and what the recording is stays its maker's.

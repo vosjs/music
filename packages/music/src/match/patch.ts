@@ -32,6 +32,8 @@ const RATIOS = [0.5, 1, 2, 3, 3.5, 4, 5, 7, 14] as const
 export const settingsOf = (kind: Kind) => Object.keys(RANGES[kind])
 /** the places of a point that are a choice and not an amount, the one that matters most first */
 export const choicesOf = (kind: Kind) => settingsOf(kind).flatMap((k, i) => (RANGES[kind][k][2] === 'pick' ? [i] : []))
+/** the places of a point that are a part a patch can do without (a second copy, a strike, noise, space): at 0 it does */
+export const extrasOf = (kind: Kind) => settingsOf(kind).flatMap((k, i) => (RANGES[kind][k][0] < 0 ? [i] : []))
 /** the main choice of a point (its wave, its ratio) as a whole number: 0 where the kind has none */
 export function choiceAt(kind: Kind, point: number[]): number {
   const [i] = choicesOf(kind)

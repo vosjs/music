@@ -61,7 +61,7 @@ describe.skipIf(!SOUNDS)('a matched patch', () => {
       writeFileSync(join(dir, 'b.wav'), encodeWav24(noise, SR))
       say.length = 0
       expect(await main(['match', 'b.wav', 'b.js', '--notes', 'c4', '--kind', 'fm', '--effort', 'quick', '--seconds', '0.5'], dir)).toBe(1)
-      expect(say.join('\n')).toContain('not a match')
+      expect(say.join('\n')).toContain('no match found')
       writeFileSync(join(dir, 'c.wav'), 'not sound')
       expect(await main(['match', 'c.wav', 'c.js', '--notes', 'c4'], dir)).toBe(1)
       expect(err.mock.calls.flat().join('\n')).toContain('is not a sound file the browser can read')

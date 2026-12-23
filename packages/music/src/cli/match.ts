@@ -7,7 +7,7 @@ import { EFFORTS, KINDS, matchSound, pieceOf, readRecording, SAMPLE_RATE, type E
 import { read, typed, usage, type Command } from './command.ts'
 
 const VALUED = ['--notes', '--length', '--seconds', '--kind', '--effort', '--check', '--check-notes', '--compare', '--seed']
-const SAYS = { close: 'close', near: 'near, and not the same sound', poor: 'not a match: this sound is outside what these patches reach' } as const
+const SAYS = { close: 'close', near: 'near, and not the same sound', poor: 'no match found: the nearest patch is another sound' } as const
 
 const NAMED = { synth: 'A synth patch', fm: 'An FM patch', wavetable: 'A wavetable patch' } as const
 
@@ -49,14 +49,15 @@ It measures and does not hear: listen to --compare before you keep a patch. No s
 --kind    try one kind of patch only. synth: a wave through a filter, the easiest to edit, and preferred when
           another is hardly nearer. fm: bells and electric pianos. wavetable: the tone is read out of the
           recording, so it is often the nearest and is a table of numbers and not settings.
---effort  how long to look. normal is the default; thorough looks several times as long.
+--effort  how long to look. normal is the default; thorough looks several times as long, and quick once. A search
+          that ends on nothing close starts again, up to three searches in all, and the nearest is kept.
 --compare writes the recording and then the match (and the same for --check), at one level.
 --seconds how much of the recording is matched, from 0.2 to 10 (default 3). The search takes as much longer.
 
 How near is the mean difference of the spectra over time, in dB: up to 5.5 is close, up to 8 is near. The same
 electric piano struck harder is about 4 away, two different instruments 15 to 19.
 
-Exits 1 when the nearest patch is not a match (it is written all the same).`,
+Exits 1 when no match was found (the nearest patch is written all the same).`,
   async run(argv, at) {
     const { opt, positional } = read(argv, VALUED), [from, to] = positional
     const notes = opt('--notes'), checkFile = opt('--check'), checkNotes = opt('--check-notes'), compare = opt('--compare')
@@ -88,7 +89,8 @@ Exits 1 when the nearest patch is not a match (it is written all the same).`,
     }
     console.log(`${to}: ${m.kind}, ${judged}`)
     console.log(SAYS[m.verdict])
-    console.log(`tried ${m.tried.map((t) => `${t.kind} ${t.tone.toFixed(1)}`).join(', ')}: ${m.patches} patches in ${Math.round(m.seconds)} s`)
+    console.log(`tried ${m.tried.map((t) => `${t.kind} ${t.tone.toFixed(1)}`).join(', ')}: ${m.patches} patches in ${Math.round(m.seconds)} s${m.tries > 1 ? `, ${m.tries} searches` : ''}`)
+    if (m.verdict === 'poor') console.log(`a search can miss a patch that is there: ${effort === 'thorough' ? 'another --seed starts it elsewhere' : '--effort thorough looks longer, and another --seed starts elsewhere'}`)
     if (!check) console.log('judged on what it was fitted to: --check with the same sound on other notes says how it plays the rest')
     return m.verdict === 'poor' ? 1 : 0
   },
