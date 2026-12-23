@@ -279,19 +279,22 @@ describe.skipIf(!SOUNDS)('a piece played live in a page', () => {
       const w = window as any, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
       const level = async () => { const x = new Float32Array(2048); let top = 0; for (let i = 0; i < 10; i++) { await wait(25); w.__an.getFloatTimeDomainData(x); for (const v of x) top = Math.max(top, Math.abs(v)) } return top }
       const make = AudioContext.prototype.createBufferSource
-      let broken = false
       AudioContext.prototype.createBufferSource = function () {
         const n = make.call(this), start = n.start.bind(n)
-        n.start = (...a: any[]) => { if (broken) throw new Error('no start'); start(...a) }
+        n.start = (...a: any[]) => start(...a)
         return n
       }
       await w.__player.play(2, null); await wait(200)
       const wrapped = await level()
-      broken = true
+      AudioContext.prototype.createBufferSource = make
+      // (the pass being started cannot build its notes' gains: the start is refused whole)
+      const gain = AudioContext.prototype.createGain
+      let left = 1
+      AudioContext.prototype.createGain = function () { if (left-- <= 0) throw new Error('no gain'); return gain.call(this) }
       const threw = await w.__player.play(0, null).then(() => false, () => true)
       await wait(500)
       const after = await level()
-      AudioContext.prototype.createBufferSource = make
+      AudioContext.prototype.createGain = gain
       return { wrapped, threw, after, playing: w.__player.playing }
     })
     expect(said.wrapped).toBeGreaterThan(0.02)
