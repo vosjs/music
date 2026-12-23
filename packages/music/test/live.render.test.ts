@@ -61,7 +61,7 @@ describe.skipIf(!SOUNDS)('a piece built in a page', () => {
   }, 120_000)
   afterAll(closeBrowser)
 
-  const buildIn = (code: string, seconds: number, stopAfter = 0) => page.evaluate(async ([code, seconds, stopAfter]) => {
+  const buildIn = (code: string, seconds: number, stopAfter = 0, mixAlone = false) => page.evaluate(async ([code, seconds, stopAfter, mixAlone]) => {
     const live = (window as any).__live
     const plan = live.planLive(code, { seconds })
     const frames = Math.ceil(plan.seconds * 48000)
@@ -70,10 +70,13 @@ describe.skipIf(!SOUNDS)('a piece built in a page', () => {
     const b64 = (a: Float32Array) => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s) }
     const stop = new AbortController()
     let chunks = 0, expected = 0
+    const progress: number[] = []
+    const began = performance.now()
     let built: any
     try {
       built = await live.buildLive(plan, {
         signal: stop.signal,
+        ...(mixAlone ? { rows: false, onProgress: (s: number) => { progress.push(s) } } : {}),
         onChunk: (c: any) => {
           if (c.start !== expected) throw new Error(`a stretch out of order: ${c.start}, expected ${expected}`)
           expected = c.start + c.frames
@@ -89,8 +92,8 @@ describe.skipIf(!SOUNDS)('a piece built in a page', () => {
     } catch (e) {
       return { error: (e as Error).name, chunks, expected }
     }
-    return { seconds: plan.seconds, rows: plan.view.rows.length, frames: built.frames, covered: expected, chunks, mix: [b64(mix[0]), b64(mix[1])], rowPeaks, missing: built.missing, failed: built.failed }
-  }, [code, seconds, stopAfter] as const) as unknown as Promise<Built & { error?: string; covered: number }>
+    return { seconds: plan.seconds, rows: plan.view.rows.length, frames: built.frames, covered: expected, chunks, mix: [b64(mix[0]), b64(mix[1])], rowPeaks, missing: built.missing, failed: built.failed, progress, ms: Math.round(performance.now() - began) }
+  }, [code, seconds, stopAfter, mixAlone] as const) as unknown as Promise<Built & { error?: string; covered: number; progress: number[]; ms: number }>
 
   test('its mix is the audio the Node renderer gives, in order and whole', async () => {
     const code = codeOf('x8-disco-funk'), seconds = 24
@@ -106,6 +109,37 @@ describe.skipIf(!SOUNDS)('a piece built in a page', () => {
     expect(diffDb(mix, [new Float32Array(0), new Float32Array(0)]), 'the mix sounds').toBeGreaterThan(-20)
     expect(diffDb(mix, node.audio), 'the page\'s mix against the Node render').toBeLessThan(-100)
     expect(b.rowPeaks.filter((p) => p > 0).length, 'rows that sound').toBeGreaterThan(1)
+  }, 600_000)
+
+  test('the mix alone is the same mix, with no rows, and says how far it has got', async () => {
+    const code = codeOf('x8-disco-funk'), seconds = 24
+    const plan = planLive(code, { seconds })
+    const node = await renderEvents(plan.events, { seconds, cps: plan.cps, seed: 1, mix: plan.mix, browser: await sharedBrowser(), ...(plan.bounces.length ? { bounces: plan.bounces } : {}) })
+    const b = await buildIn(code, seconds, 0, true)
+    expect(b.error).toBeUndefined()
+    expect(b.failed).toEqual([])
+    expect(b.covered, 'the stretches cover the piece exactly').toBe(b.frames)
+    expect(b.rowPeaks.every((p) => p === 0), 'no row is handed over').toBe(true)
+    expect(diffDb([f32(b.mix[0]), f32(b.mix[1])], node.audio), 'the mix alone against the Node render').toBeLessThan(-100)
+    // (told as the render goes, in order, and never past the piece)
+    expect(b.progress.length).toBeGreaterThan(10)
+    expect(b.progress.every((s, i) => s > 0 && s <= seconds && (i === 0 || s > b.progress[i - 1]))).toBe(true)
+  }, 600_000)
+
+  test('the mix alone, stopped, ends at once', async () => {
+    const r = await page.evaluate(async (code) => {
+      const live = (window as any).__live
+      const plan = live.planLive(code, { seconds: 24 })
+      const stop = new AbortController()
+      const began = performance.now()
+      let chunks = 0
+      try {
+        await live.buildLive(plan, { rows: false, signal: stop.signal, onChunk: () => { chunks++ }, onProgress: (s: number) => { if (s > 2) stop.abort() } })
+        return { error: 'none', chunks, ms: 0 }
+      } catch (e) { return { error: (e as Error).name, chunks, ms: Math.round(performance.now() - began) } }
+    }, codeOf('x8-disco-funk'))
+    expect(r.error).toBe('AbortError')
+    expect(r.chunks).toBe(0)
   }, 600_000)
 
   test('shared returns are the render\'s too, a recorded room among them', async () => {

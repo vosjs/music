@@ -531,7 +531,9 @@ function prepare(evs: Ev[], vname: VoicingName = 'plain'): Ev[] {
   return out
 }
 
-export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | null)[], splitInto?: Split, run?: LiveRun): Promise<AudioBuffer> {
+/** `onProgress` is told how far a render that is not split has got, in seconds of the piece, as it goes (a split
+ *  render says it by its stretches). */
+export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | null)[], splitInto?: Split, run?: LiveRun, onProgress?: (seconds: number) => void): Promise<AudioBuffer> {
   const split = splitInto && splitInto.stems > 0 ? splitInto : undefined
   const cal = { ...CAL, ...(input.cal ?? {}) }
   const sr = input.sampleRate
@@ -626,10 +628,10 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       // (the stem a swell belongs to, when it is one stem's: a live pass gates it with that stem's voices)
       stem: g.every((e) => e.stem === g[0].stem) ? g[0].stem : undefined })
   }
-  return renderPass(input.seconds, evs, { windows: true, seed: input.seed, mix: input.mix, placed, held, split, compiled: input.compiled, run })
+  return renderPass(input.seconds, evs, { windows: true, seed: input.seed, mix: input.mix, placed, held, split, compiled: input.compiled, run, progress: onProgress })
 
   // ------------------------------------------------------------------------------------------------
-  async function renderPass(seconds: number, evs: Ev[], opts: { windows: boolean; seed: number; mix?: MixInput; placed?: typeof placed; held?: boolean; split?: Split; compiled?: boolean; run?: LiveRun }): Promise<AudioBuffer> {
+  async function renderPass(seconds: number, evs: Ev[], opts: { windows: boolean; seed: number; mix?: MixInput; placed?: typeof placed; held?: boolean; split?: Split; compiled?: boolean; run?: LiveRun; progress?: (seconds: number) => void }): Promise<AudioBuffer> {
     const length = Math.max(1, Math.ceil(seconds * sr))
     // A split render is read out every SPLIT_FRAMES while it is stopped, so it runs on to the first such
     // frame at or past its end (and a quantum more: a render cannot stop on its last frame), and is cut back.
@@ -2049,7 +2051,8 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       else if (!SPLIT) {
         for (let k = 1; k * WIN < seconds; k++) {
           const at = Math.floor((k * WIN - (vname === 'vos' ? 0.1 : 0.02)) / q) * q
-          off!.suspend(at).then(() => { build(k, at); off!.resume() })
+          // (what the listener throws is its own: the render goes on)
+          off!.suspend(at).then(() => { build(k, at); try { opts.progress?.(at) } catch { /* the listener's */ } off!.resume() })
         }
       } else {
         // A split render stops for two things, a window's build and a read of what was rendered since the last

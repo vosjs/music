@@ -11,7 +11,7 @@
 import { soundFile, SOUNDS_VERSION } from '../sounds/files.ts'
 import { hostedSoundUrl, SOUNDS_HOST } from '../sounds/hosted.ts'
 import { SampleMap, SOUNDS_PATH } from '../sounds/samples.ts'
-import { type EngineInput, renderEngine } from '../voice/engine.ts'
+import { type EngineInput, renderEngine, SPLIT_FRAMES } from '../voice/engine.ts'
 import { installDeterministicSumming } from '../voice/junction.ts'
 import { resolveEvents } from '../voice/resolve.ts'
 import '../voice/worklets/vcf.ts'
@@ -29,6 +29,12 @@ export interface BuildOptions {
   onChunk: (chunk: LiveChunk) => void | Promise<void>
   /** how many of the piece's sound files have arrived */
   onSounds?: (done: number, total: number) => void
+  /** The rows too, each alone (on unless false). Without them the build is the mix alone, the render a file
+   *  gets: several times quicker on a piece of many rows, since no row is rendered beside the mix. Its
+   *  stretches are handed over once the render is done, in the same order and lengths, with no rows. */
+  rows?: boolean
+  /** how far a build of the mix alone has got, in seconds of the piece (its stretches come at the end) */
+  onProgress?: (seconds: number) => void
   /** where the sound set is published (the set's own host when not given) */
   base?: string
   sampleRate?: number
@@ -71,7 +77,7 @@ export async function buildLive(plan: LivePlan, opts: BuildOptions): Promise<Liv
   const get = opts.fetch ?? fetch
   const { signal } = opts
   const rows = plan.view.rows.length
-  const { play, bounces, rooms, urls, missing } = resolveEvents(plan.events, hostedMap(), { seed, split: plan.rowOf, bounces: plan.bounces, buses: plan.mix?.buses })
+  const { play, bounces, rooms, urls, missing } = resolveEvents(plan.events, hostedMap(), { seed, split: opts.rows === false ? undefined : plan.rowOf, bounces: plan.bounces, buses: plan.mix?.buses })
 
   // ---- the sound files, a few at a time
   const t0 = performance.now()
@@ -105,6 +111,20 @@ export async function buildLive(plan: LivePlan, opts: BuildOptions): Promise<Liv
   const t1 = performance.now()
   const input: EngineInput = { seconds: plan.seconds, sampleRate, events: play, bounces: bounces.length ? bounces : undefined, cps: plan.cps, seed, mix: plan.mix, rooms, voicing: 'vos' }
   const frames = Math.max(1, Math.ceil(plan.seconds * sampleRate))
+  if (opts.rows === false) {
+    // The mix alone: the engine's plain render, whole, then handed over in the stretches a split render reads.
+    // (A render cannot be stopped part-way: a build that is stopped ends here, and its render is let run out.)
+    const stopped = new Promise<never>((_, rej) => signal?.addEventListener('abort', () => rej(aborted()), { once: true }))
+    const audio = await Promise.race([renderEngine(input, buffers, undefined, undefined, opts.onProgress), stopped])
+    const left = audio.getChannelData(0), right = audio.getChannelData(1)
+    for (let start = 0; start < frames; start += SPLIT_FRAMES) {
+      if (signal?.aborted) throw aborted()
+      const end = Math.min(frames, start + SPLIT_FRAMES, left.length)
+      if (end <= start) break
+      await opts.onChunk({ start, frames: end - start, mix: [left.slice(start, end), right.slice(start, end)], rows: [] })
+    }
+    return { seconds: plan.seconds, sampleRate, frames, sounds: SOUNDS_VERSION, loadMs, renderMs: Math.round(performance.now() - t1), missing: [...missing], failed }
+  }
   await renderEngine(input, buffers, {
     stems: rows,
     onChunk: async (c) => {
