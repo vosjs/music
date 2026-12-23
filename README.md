@@ -100,6 +100,23 @@ checks behind `vos-music check`); `@vosjs/music/cli` is the command line, for
 another one to host; `@vosjs/music/live` is a piece in a page (below), and
 `@vosjs/music/view` the rows and lanes it is drawn from.
 
+#### Instruments by name
+
+A synth sound that holds up in a mix is several layers, an effect chain and a room. Six are ready to play:
+
+```js
+setcpm(116 / 4)
+const chords = note("<[c4,e4,b4] [a3,c4,g4]>")
+$: instrument('glass-keys', chords, { orbit: 5 })
+$: instrument('round-bass', note("a1 ~ a1 e2"), { orbit: 2 })
+mix(5, { gain: 0.7, hshelfdb: 0 })                // any setting of its bus can be changed
+```
+
+`round-bass`, `warm-strings`, `glass-keys`, `chord-stab`, `pluck` and `lead` each play at about -21 LUFS alone, on a bus of
+their own (`orbit`), and share one plate and one hall; `space` (1 as made, 0 dry) is how much of the reverb and echo they
+use. All their recordings are CC0. In a blind test of eight, each of these six was picked over the patch the composing
+guide had for the same job.
+
 ### In a page
 
 `@vosjs/music/live` reads, plays and builds a piece in a browser, with no
