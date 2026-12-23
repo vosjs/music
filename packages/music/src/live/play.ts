@@ -12,7 +12,8 @@
 // A change of plan (swap) is a second pass in the same context, taking over on a stretch boundary: the pass
 // that was playing builds nothing from there on and what it has sounding rings out through its own buses,
 // and the new pass plays from that piece time on. Nothing is cut and nothing is crossfaded. A move to another
-// place (play, pause) is the other kind of change: what is sounding is cut, and a new pass starts there.
+// place (play, pause) is the other kind of change: what is sounding is cut, and a new pass starts there, with the
+// notes that are held at that place picked up part way through (src/voice/late.ts).
 //
 // A row is heard or not through a gate on each of its voices (hear): the voices go on, so a row comes back
 // mid-note, and what a row sends to a reverb or a delay goes with it.
@@ -269,7 +270,8 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
         pass.until = r && pass.from < r[1] - 1e-6 ? r[1] : undefined
         cur = pass
         limits(plan, pass.at)
-        return { at: pass.at, from: pass.from, until: pass.until }
+        // (a pass that takes over has the one before it ringing out the notes that are held)
+        return { at: pass.at, from: pass.from, until: pass.until, chase: take !== 'over' }
       },
       gate: (row, g) => { g.gain.value = open(row) ? 1 : 0; gates.set(g, row) },
       ungate: (nodes) => { for (const n of nodes) gates.delete(n as GainNode) },
@@ -333,7 +335,8 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     const at = Math.max(0, Math.min(from, Math.max(0, plans.seconds - 0.01)))
     rest = at
     playing = true
-    try { return await start(plans, { from: at }) } catch (e) { playing = false; throw e }
+    // (a pass that could not be started may already be sounding: it is let go, or no pause would reach it)
+    try { return await start(plans, { from: at }) } catch (e) { cut(); playing = false; throw e }
   }
 
   const position = (): number => {

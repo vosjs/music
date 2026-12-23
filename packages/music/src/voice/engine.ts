@@ -22,6 +22,7 @@
 import { autopan, BUTTERWORTH_Q, chorus, OS_LATENCY, compressor, edits, energy, eqStages, first, isLane, phaser, saturation, scheduleEnvShaped, setParam, softClip, tremolo, typedIR, width, WORKLETS, wowFlutter } from './fx.ts'
 import { clipper, curveOn, DUB_WORKLETS, FORMANT_DB, FORMANT_GAIN, FORMANT_Q, formantAt, formantSeq, makeLfo, ott, valueFn, type Lfo } from './dub.ts'
 import { collectAnchors } from './junction.ts'
+import { fromMidway } from './late.ts'
 import { compilable, groupKey, sawScale, VoiceBatch, type CompiledHost } from './compiled/voice.ts'
 import { COMPILED_MODULE } from './compiled/worklet.ts'
 import { delaySyncSeconds } from './delaysync.ts'
@@ -102,7 +103,7 @@ export interface MixInput { buses?: Record<number, Record<string, any>>; master?
 /** A piece played in a running context instead of rendered (src/live/play.ts). The pass builds its buses and
  *  its master in `ctx`, ends on `out`, and builds its voices a stretch ahead of the context's clock, on a timer.
  *  Piece time is shifted: `begin` says the context time at which a piece time sounds, and nothing before that
- *  piece time is played. */
+ *  piece time is played but the notes that are still sounding there, picked up where they are (`chase`). */
 export interface LiveRun {
   ctx: AudioContext
   /** where the pass's master ends */
@@ -110,8 +111,10 @@ export interface LiveRun {
   /** the worklet modules `ctx` already has (one set for the context: a module is added once) */
   modules: Set<string>
   /** called once, when every module is in and with nothing awaited after it: piece time `from` sounds at
-   *  context time `at`, and nothing at or after piece time `until` is played (the piece's end when not given) */
-  begin: () => { at: number; from: number; until?: number }
+   *  context time `at`, and nothing at or after piece time `until` is played (the piece's end when not given).
+   *  `chase`: a note that began before `from` and still sounds there is picked up part way through (late.ts), and
+   *  it, and any note held past `until`, ends at `until`, where the next round begins */
+  begin: () => { at: number; from: number; until?: number; chase?: boolean }
   /** A voice's way into its buses passes through `gate`, a gain of the caller's to hold open or shut: `stem`
    *  is the stem its event belongs to. `ungate` is told the nodes of a voice that is let go. */
   gate?: (stem: number | undefined, gate: GainNode) => void
@@ -130,6 +133,9 @@ export const LIVE_WINDOW = 0.125
 export const LIVE_AHEAD = 0.2
 /** how far ahead of the clock a note of a live pass is set when its own time has passed, seconds */
 export const LATE_LEAD = 0.02
+/** the oldest note a live pass picks up part way through, seconds, and how long it and a note let go take to open
+ *  or shut */
+const LATE_MAX = 60, LATE_FADE = 0.012
 
 /** A stretch of a split render, handed over while the render runs: `frames` frames from frame `start`, for
  *  every layer that sounded in it. Layer 0 is the whole mix; layer k is stem k - 1. A layer left out was
@@ -427,6 +433,9 @@ type Ev = PlayEvent & {
   voice?: number
   /** vos voicing, mono groups: the envelope starts from this level (the stolen voice's level) */
   fromLevel?: number
+  /** a live pass: the context time a note already under way is picked up at, and the one a note is let go at */
+  lateAt?: number
+  endAt?: number
   /** vos voicing, mono groups: the next note steals this voice here (raised-cosine fade over RC_XFADE) */
   stealAt?: number
 }
@@ -688,7 +697,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     for (const e of evs) { const m = OSC_MODELS.length ? oscModel(e.value, String(e.value.s ?? 'triangle')) : undefined; if (m?.module) modules.add(m.module) }
     for (const e of evs) { const m = e.model !== undefined ? SOURCE_MODELS.get(e.model) : undefined; if (m) modules.add(m.module) }
     // compiled voices (compiled/voice.ts): the piece's own pass only, and only the notes the kernel plays whole
-    const compiles = (e: Ev) => !!opts.compiled && opts.windows && compilable(e, vname, (f) => FILTER_MODELS.has(f))
+    const compiles = (e: Ev) => e.endAt === undefined && !!opts.compiled && opts.windows && compilable(e, vname, (f) => FILTER_MODELS.has(f))
     if (evs.some(compiles)) modules.add(COMPILED_MODULE)
     for (const src of modules) await addModule(src)
 
@@ -696,10 +705,18 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     // The events, the swells and the mix's automation are moved there, and what lies before `from` is left out.
     let placedAt = opts.placed ?? []
     let liveAt = 0
+    let late: Ev[] = []
     if (run) {
-      const { at, from, until } = run.begin()
+      const { at, from, until, chase } = run.begin()
       const shift = at - from
       liveAt = at
+      if (chase) {
+        const endAt = until === undefined ? undefined : until + shift
+        // (which of these still sound is known where a voice's own end is: playEvent leaves the others out. A struck or
+        // plucked model starts its string from rest, so it is not picked up.)
+        late = evs.filter((e) => e.t < from - 1e-9 && e.t > from - LATE_MAX && e.model === undefined).map((e) => ({ ...shiftEv(e, shift), lateAt: at, endAt }))
+        if (until !== undefined) evs = evs.map((e) => (Math.max(e.t + e.dur, e.chainEnd ?? 0) > until + 0.1 ? { ...e, endAt } : e))
+      }
       evs = evs.filter((e) => e.t >= from - 1e-9 && (until === undefined || e.t < until - 1e-9)).map((e) => shiftEv(e, shift))
       placedAt = placedAt.map((p) => ({ ...p, at: p.at + shift }))
       // (a lane set at a time already past starts now, so each lane is cut to start at the piece time that
@@ -1105,6 +1122,14 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     const toOrbit = (head: AudioNode | null, e: Ev, t0: number, outs: AudioNode[]) => {
       const v = e.value, on = Number(v.orbit ?? 1)
       // (a live pass: a gain between the voice and everything it feeds, the caller's to open and shut)
+      if (head && (e.lateAt !== undefined || e.endAt !== undefined)) {
+        const g = ctx.createGain()
+        if (e.lateAt !== undefined) { g.gain.setValueAtTime(0, e.lateAt); g.gain.linearRampToValueAtTime(1, e.lateAt + LATE_FADE) }
+        if (e.endAt !== undefined) { g.gain.setValueAtTime(1, Math.max(e.endAt, (e.lateAt ?? 0) + LATE_FADE)); g.gain.linearRampToValueAtTime(0, Math.max(e.endAt, (e.lateAt ?? 0) + LATE_FADE) + LATE_FADE) }
+        head.connect(g)
+        outs.push(g)
+        head = g
+      }
       if (head && run?.gate) {
         const g = ctx.createGain()
         run.gate(e.stem, g)
@@ -1273,6 +1298,9 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       if (moves?.ends) stopAt = Math.min(stopAt, t0 + moves.end + 0.01)
       if (e.cutAt !== undefined) stopAt = Math.min(stopAt, e.cutAt + 0.006)
       if (e.stealAt !== undefined) stopAt = Math.min(stopAt, e.stealAt + RC_XFADE + 0.002)
+
+      // (a note from before a live pass's start that no longer sounds there)
+      if (e.lateAt !== undefined && stopAt < e.lateAt + 0.03) return null
 
       // ---- amplitude envelope (peak 1) on a gain node
       const envG = ctx.createGain()
@@ -1996,6 +2024,9 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
           if (live[i].stopAt + 0.5 < now) { for (const n of live[i].outs) n.disconnect(); run?.ungate?.(live[i].outs); live[i].release(); live.splice(i, 1) }
         }
         const batches = new Map<string, { batch: VoiceBatch; first: Ev; t0: number }>()
+        for (const e of late.splice(0)) {
+          try { const [r, release] = collectAnchors(() => fromMidway(e.lateAt!, () => playEvent(e, now))); if (r) live.push({ ...r, release }) } catch (err) { if (!run) throw err }
+        }
         for (const e0 of windows.get(k) ?? []) {
           let e = e0
           if (run) {

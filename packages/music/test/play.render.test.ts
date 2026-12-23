@@ -244,6 +244,64 @@ describe.skipIf(!SOUNDS)('a piece played live in a page', () => {
     expect(r.after, 'with the loop let go it runs past the stretch').toBeGreaterThan(1.5)
   }, 120_000)
 
+  test('a note that is held where the player starts is heard from there, and does not pile up in a loop', async () => {
+    // one long note of each kind: noise under a swelling gain, the kernel's supersaw, a recording; and nothing else
+    const held = (s: string) => `setcpm(15)\n$: ${s}\n`
+    const level = (from: number, loop: [number, number] | null, wait: number) => page.evaluate(async ([from, loop, wait]) => {
+      const w = window as any
+      await w.__player.play(from, loop)
+      await new Promise((r) => setTimeout(r, (wait as number) * 1000))
+      const x = new Float32Array(2048)
+      let e = 0, n = 0
+      for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 40)); w.__an.getFloatTimeDomainData(x); for (const v of x) { e += v * v; n++ } }
+      return 10 * Math.log10(e / n + 1e-10)
+    }, [from, loop, wait] as const)
+    for (const code of [held('s("white").attack(0.2).sustain(1).release(0.05).gain(0.3)'), held('note("a2").s("supersaw").attack(0.05).release(0.05).gain(0.4)')]) {
+      const h = await play(code, { seconds: 4 }, 1.6)
+      expect(h.started.failed).toEqual([])
+      const whole = await level(0, null, 2), midway = await level(2, null, 0.3)
+      expect(whole).toBeGreaterThan(-50)
+      expect(Math.abs(midway - whole), 'the held note from half way, against the note played through').toBeLessThan(2)
+      // five rounds of a loop inside the note: as loud as one note (a stack of saws beats, so its level moves by a
+      // couple of decibels from moment to moment; five notes on top of each other are 7 dB up)
+      expect(Math.abs((await level(2, [2, 2.6], 3)) - whole), 'a loop inside the note').toBeLessThan(4)
+    }
+    // its sweep goes on from where it is, and a note that is over stays over
+    await play(held('s("white").attack(0.01).sustain(1).release(0.02).gain(0.4).bpf(saw.range(300, 9000).segment(64))'), { seconds: 4 }, 0.2)
+    await play(`setcpm(15)\n$: note("a2 ~ ~ ~").s("triangle").release(0.05)\n`, { seconds: 4 }, 0.2)
+    expect(await level(2, null, 0.3)).toBeLessThan(-90)
+  }, 120_000)
+
+  test('a page that wraps what a source is started with hears a held note too, and a start that fails leaves nothing sounding', async () => {
+    const code = `setcpm(15)\n$: s("white").attack(0.01).sustain(1).release(0.05).gain(0.4)\n$: s("bd*4").bank("vosclean")\n`
+    await play(code, { seconds: 4 }, 0.2)
+    const said = await page.evaluate(async () => {
+      const w = window as any, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+      const level = async () => { const x = new Float32Array(2048); let top = 0; for (let i = 0; i < 10; i++) { await wait(25); w.__an.getFloatTimeDomainData(x); for (const v of x) top = Math.max(top, Math.abs(v)) } return top }
+      const make = AudioContext.prototype.createBufferSource
+      AudioContext.prototype.createBufferSource = function () {
+        const n = make.call(this), start = n.start.bind(n)
+        n.start = (...a: any[]) => start(...a)
+        return n
+      }
+      await w.__player.play(2, null); await wait(200)
+      const wrapped = await level()
+      AudioContext.prototype.createBufferSource = make
+      // (the pass being started cannot build its notes' gains: the start is refused whole)
+      const gain = AudioContext.prototype.createGain
+      let left = 1
+      AudioContext.prototype.createGain = function () { if (left-- <= 0) throw new Error('no gain'); return gain.call(this) }
+      const threw = await w.__player.play(0, null).then(() => false, () => true)
+      await wait(500)
+      const after = await level()
+      AudioContext.prototype.createGain = gain
+      return { wrapped, threw, after, playing: w.__player.playing }
+    })
+    expect(said.wrapped).toBeGreaterThan(0.02)
+    expect(said).toMatchObject({ threw: true, playing: false })
+    expect(said.after).toBeLessThan(1e-4)
+  }, 60_000)
+
   test('with the kernel off the graph plays every note', async () => {
     const h = await play(piece(1800), { seconds: 4, compiled: false }, 0.8)
     expect(h.soundedAfterMs).toBeGreaterThan(0)

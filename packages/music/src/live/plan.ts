@@ -10,6 +10,7 @@ import { evaluate, type PatternEvent } from '../pattern/index.ts'
 import type { MixInput } from '../voice/engine.ts'
 import { noteToMidi } from '../voice/params.ts'
 import type { BounceRequest } from '../voice/resolve.ts'
+import { dipsOf } from '../view/dips.ts'
 import { buildView, type MapPart } from '../view/map.ts'
 import type { Statement, View } from '../view/types.ts'
 
@@ -179,10 +180,12 @@ export function planLive(code: string, opts: { seconds?: number | null; defaultS
   const view = buildView({ events: plan.events, partOf, parts, cps: piece.cps, seconds, pitchOf })
   const rowOfPart = new Map<number, number>()
   view.rows.forEach((row, r) => row.statements.forEach((s) => rowOfPart.set(s.part, r)))
+  const rowOf = partOf.map((p) => rowOfPart.get(p) ?? null)
+  dipsOf(view.rows, plan.events, rowOf).forEach((d, r) => { if (d) view.rows[r].dips = d })
   return {
     seconds, length, cps: piece.cps, view,
     events: plan.events as LivePlan['events'],
-    rowOf: partOf.map((p) => rowOfPart.get(p) ?? null),
+    rowOf,
     mix: piece.automation(seconds) as MixInput | undefined,
     bounces: piece.bounces() as BounceRequest[],
     packs: piece.packs.map((p) => ('from' in p ? String(p.from) : String(p.base ?? 'a map in the piece'))),
