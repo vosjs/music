@@ -15,12 +15,16 @@ import { randomFrom, Search } from './search.ts'
 
 export const SAMPLE_RATE = 48000
 /** patches rendered in one pass. Fixed, so the answer does not depend on how many browsers this machine runs */
-const GROUP = 4
+const GROUP = 2
 /** how much nearer another kind must be before it is preferred to a synth patch, whose settings a person knows */
 const EASIER = 1
 /** how many of a kind's nearest patches are played again before one is chosen, and how many strikes each gets.
  *  An oscillator starts where it happens to be, so one strike of a patch can measure nearer than the patch is. */
 const AGAIN = 12, STRIKES = 4
+/** strikes the chosen patch is measured over: detuned oscillators beat, so each strike has a level of its own */
+const LAST = 16
+/** rounds without getting nearer before a search is left for another */
+const PATIENCE = 14
 
 /** a note: when it starts and how long it is held, seconds; its MIDI number; its velocity, 0 to 1 */
 export type MatchNote = [start: number, length: number, midi: number, velocity?: number]
@@ -28,9 +32,9 @@ export type MatchNote = [start: number, length: number, midi: number, velocity?:
 export interface Heard { audio: Stereo; notes: MatchNote[] }
 export type Effort = 'quick' | 'normal' | 'thorough'
 export const EFFORTS: Record<Effort, { draw: number; starts: number; look: number; settle: number; refine: number }> = {
-  quick: { draw: 48, starts: 2, look: 2, settle: 3, refine: 8 },
-  normal: { draw: 72, starts: 3, look: 3, settle: 6, refine: 24 },
-  thorough: { draw: 96, starts: 3, look: 8, settle: 12, refine: 60 },
+  quick: { draw: 48, starts: 2, look: 4, settle: 6, refine: 16 },
+  normal: { draw: 72, starts: 3, look: 6, settle: 12, refine: 60 },
+  thorough: { draw: 96, starts: 3, look: 16, settle: 24, refine: 160 },
 }
 
 export interface MatchOptions {
@@ -85,7 +89,9 @@ class Bench {
   }
   async close() { await Promise.all(this.browsers.map((b) => b.close())); rmSync(this.dir, { recursive: true, force: true }) }
 
-  async play(patches: string[][], notes: MatchNote[], seconds: number): Promise<Stereo[]> {
+  /** `strikes`: every pass has a seed of its own, so a patch handed in many times is heard as many strikes of it. In
+   *  a search they share one, and two patches differ by what they are more than by where their oscillators start. */
+  async play(patches: string[][], notes: MatchNote[], seconds: number, strikes = false): Promise<Stereo[]> {
     const groups = Array.from({ length: Math.ceil(patches.length / GROUP) }, (_, i) => patches.slice(i * GROUP, (i + 1) * GROUP))
     const out: Stereo[][] = []
     let next = 0
@@ -93,16 +99,16 @@ class Bench {
       for (;;) {
         const i = next++
         if (i >= groups.length) return
-        out[i] = await this.group(browser, groups[i], notes, seconds)
+        out[i] = await this.group(browser, groups[i], notes, seconds, strikes ? i + 1 : 1)
       }
     }))
     return out.flat()
   }
   /** one pass: every patch on a bus of its own, all at once, each handed back alone */
-  private async group(browser: Browser, patches: string[][], notes: MatchNote[], seconds: number): Promise<Stereo[]> {
+  private async group(browser: Browser, patches: string[][], notes: MatchNote[], seconds: number, seed: number): Promise<Stereo[]> {
     const code = ['setcpm(60)', `const notes = ${lineOf(notes, Math.ceil(seconds + 1))}`, ...patches.flatMap((lanes, i) => lanes.map((l) => `$: notes${l}.orbit(${i + 1})`))].join('\n')
     const piece = evaluate(code), events = piece.events(seconds)
-    const r = await renderEvents(events, { seconds, cps: piece.cps, sampleRate: SAMPLE_RATE, soundsDir: this.dir, browser, seed: 1, split: events.map((e) => Number(e.value.orbit) - 1) })
+    const r = await renderEvents(events, { seconds, cps: piece.cps, sampleRate: SAMPLE_RATE, soundsDir: this.dir, browser, seed, split: events.map((e) => Number(e.value.orbit) - 1) })
     return patches.map((_, i) => r.stems?.[i] ?? [new Float32Array(r.audio[0].length), new Float32Array(r.audio[0].length)])
   }
 }
@@ -137,7 +143,7 @@ export async function matchSound(heard: Heard, opts: MatchOptions = {}): Promise
       return found.map((d) => d.cost)
     }
     // each kind: points drawn across its settings, the best few followed a little way, then the best one further
-    const runs: { kind: Kind; search: Search }[] = []
+    const runs: { kind: Kind; searches: Search[] }[] = []
     for (const kind of kinds) {
       const score = measure(kind), choices = choicesOf(kind), count = choiceCount(kind)
       const points = Array.from({ length: effort.draw }, (_, i) => {
@@ -155,15 +161,15 @@ export async function matchSound(heard: Heard, opts: MatchOptions = {}): Promise
         if (starts.length === effort.starts) break
       }
       for (const s of starts) for (let k = 0; k < effort.look; k++) await s.round(score)
-      const search = starts.reduce((a, b) => (b.best.cost < a.best.cost ? b : a))
-      for (let k = 0; k < effort.settle; k++) await search.round(score)
-      runs.push({ kind, search })
+      starts.sort((a, b) => a.best.cost - b.best.cost)
+      for (let k = 0; k < effort.settle; k++) await starts[0].round(score)
+      runs.push({ kind, searches: starts })
     }
     /** a patch heard over several strikes of itself */
-    const judge = async (patchesOf: string[][], h: Heard, want: Fingerprint) => {
-      const audio = await bench.play(patchesOf.flatMap((l) => Array.from({ length: STRIKES }, () => l)), h.notes, h.audio[0].length / SAMPLE_RATE)
+    const judge = async (patchesOf: string[][], h: Heard, want: Fingerprint, strikes = STRIKES) => {
+      const audio = await bench.play(patchesOf.flatMap((l) => Array.from({ length: strikes }, () => l)), h.notes, h.audio[0].length / SAMPLE_RATE, true)
       const each = audio.map((x) => distance(want, fingerprint(x, SAMPLE_RATE)))
-      return patchesOf.map((lanes, i) => ({ lanes, audio: audio[i * STRIKES], d: mean(each.slice(i * STRIKES, (i + 1) * STRIKES)) }))
+      return patchesOf.map((lanes, i) => ({ lanes, audio: audio[i * strikes], d: mean(each.slice(i * strikes, (i + 1) * strikes)) }))
     }
     const settled = async (kind: Kind) => {
       const again = await judge(pool.get(kind)!.map((p) => lanesOf(kind, p.at, table)), heard, wanted)
@@ -176,10 +182,16 @@ export async function matchSound(heard: Heard, opts: MatchOptions = {}): Promise
     for (const r of runs) tried.push(await settled(r.kind))
     const low = Math.min(...tried.map((r) => r.d.cost))
     const { kind } = tried.find((r) => r.kind === 'synth' && r.d.cost <= low + EASIER) ?? tried.find((r) => r.d.cost === low)!
-    const { search } = runs.find((r) => r.kind === kind)!
-    for (let k = 0; k < effort.refine && search.still < 10; k++) await search.round(measure(kind))
-    const fitted = await settled(kind), { lanes } = fitted
-    const checked = opts.check ? (await judge([lanes], opts.check, fingerprint(opts.check.audio, SAMPLE_RATE)))[0] : undefined
+    // one that has stopped getting nearer gives its rounds to the next start, and then to a new walk, drawn wide,
+    // from the nearest patch of all
+    const [first, ...others] = runs.find((r) => r.kind === kind)!.searches
+    let search = first
+    for (let k = 0; k < effort.refine; k++) {
+      if (search.still >= PATIENCE) search = others.shift() ?? new Search(pool.get(kind)![0], choicesOf(kind), random, 0.3)
+      await search.round(measure(kind))
+    }
+    const { lanes } = await settled(kind), [fitted] = await judge([lanes], heard, wanted, LAST)
+    const checked = opts.check ? (await judge([lanes], opts.check, fingerprint(opts.check.audio, SAMPLE_RATE), LAST))[0] : undefined
     const level = `.postgain(${Number((10 ** (fitted.d.gainDb / 20)).toPrecision(3))})`
     const turned = (a: Stereo): Stereo => a.map((ch) => ch.map((x) => x * 10 ** (fitted.d.gainDb / 20))) as Stereo
     return {

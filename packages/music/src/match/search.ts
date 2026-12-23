@@ -45,7 +45,7 @@ export class Search {
   private mark: number
 
   /** `held`: the places that keep the value they start with (a choice, not an amount) */
-  constructor(start: { cost: number; at: number[] }, held: number[], private readonly random: () => number, private sigma = 0.2, readonly size = 24) {
+  constructor(start: { cost: number; at: number[] }, held: number[], private readonly random: () => number, private sigma = 0.2, readonly size = 12) {
     this.best = { cost: start.cost, at: [...start.at] }
     this.mark = start.cost
     this.free = start.at.map((_, i) => i).filter((i) => !held.includes(i))

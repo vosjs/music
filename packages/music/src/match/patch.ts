@@ -72,10 +72,12 @@ export function hintsOf(f: Fingerprint, held: number, step = 0.005): Hints {
   const lpf = 700 * (10 ** ((mel(30) + ((mel(17000) - mel(30)) * (edge + 1)) / (bands + 1)) / 2595) - 1)
   return { attack: Math.max(0.001, (reach - start) * step), decay: Math.max(0.03, (fall - at) * step), sustain: Math.min(1, 10 ** ((late - top) / 20)), release: Math.max(0.02, (gone - end) * step), lpf }
 }
-/** a point that starts from the hints, moved about by up to `loose`; the rest is drawn */
+/** a point that starts from the hints, moved about by up to `loose`; the rest is drawn, and a part that can be left
+ *  out is, more often than not: most sounds are plain, and a part added to one only hides what is wrong with it */
 export function pointFrom(kind: Kind, hints: Hints, random: () => number, loose = 0.15): number[] {
   return Object.entries(RANGES[kind]).map(([name, range]) => {
     const said = hints[name as keyof Hints] as number | undefined
+    if (said === undefined && range[0] < 0 && random() < 0.6) return placeOf(range, range[0] / 2)
     return said === undefined ? random() : Math.min(1, Math.max(0, placeOf(range, said) + (random() - 0.5) * 2 * loose))
   })
 }
