@@ -1,5 +1,15 @@
 # @vosjs/music
 
+## 0.20.0
+
+### Minor Changes
+
+- e953fee: `instrument('glass-keys', notes, { orbit: 5 })` plays a finished sound by name: its layers, the chain of its bus, and its share of one plate, one hall and an echo. Six are in: `round-bass`, `warm-strings`, `glass-keys`, `chord-stab`, `pluck` and `lead`, each picked blind over the patch the composing guide had for the same job. `mix()` on its bus changes any of its settings.
+
+### Patch Changes
+
+- 66a5ed8: `vos-music match` finds a patch it used to miss: a search that ends on nothing close starts again, up to three searches in all, fitting the plain tone before any part is added to it, and keeps the nearest. When it still finds none it says that no match was found and how to look again, where it said the sound was out of reach.
+
 ## 0.19.0
 
 ### Minor Changes
