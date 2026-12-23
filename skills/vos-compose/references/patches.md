@@ -26,6 +26,11 @@ dry. Pass the same sound on other notes with `--check`, and keep the patch only 
   with tremolo, chorus and saturation added it was "fine". The designed keys in 3.9, `felt_piano`, a soft
   `grand_pedal` and `vibraphone` were all kept. Heard blind in a drum and bass piece with only the chord sound
   changed, the listener picked out the `epiano_fm` version and heard the other four as alike.
+- Eight layered instruments were heard blind, each beside this page's patch for the job, on one phrase at one loudness, alone
+  and then with drums. Six were picked over the patch and can be played by name (3.10). Two were not: for a
+  sustained drum and bass line the sine sub and ladder saw of 3.2 (its `lpf` at 600) was picked over a detuned pair of saws with a moving
+  filter, a phaser and drive, and the bed of 3.1 was picked over the same bed with strings and piano layered in. More layers
+  helped a bass line, a stab, a pluck, a lead, keys and strings, and did not help a bed or a sub.
 - Patches do not rescue a weak composition. A chill house piece whose hook and pad were moved to recorded guitar
   and strings was still "clearly AI ... terrible"; a synth-funk piece kept its good patches through an over-filled
   rewrite and fell to 2.
@@ -353,6 +358,40 @@ $: keys(comp.s("sine").add(note(12))).gain(0.08)
 
 Start with: `lpf` and `lpenv` together (a lower `lpf` with more `lpenv` plucks; a higher `lpf` with less holds
 open), `decay` (0.4 a stab to 1.5 a held chord), `chorus` (0.3 to 0.6).
+
+### 3.10 Six instruments by name
+
+`instrument(name, notes, { orbit, space })` plays a finished sound: its layers, the chain of its bus, and its share of a
+plate, a hall and an echo. Each was picked blind over the patch of this page that is named beside it, by one listener on one phrase. None has
+sat in a piece that was judged as a whole.
+
+| name | what it is | picked over | range it was heard in |
+|---|---|---|---|
+| `round-bass` | sine, filtered triangle and a finger bass | the ladder mono bass of 3.7 | F1 to A2 |
+| `warm-strings` | two drifting saws under recorded strings, violins an octave up | 3.8 | A2 to F4 |
+| `glass-keys` | FM body and a glass partial over soft vibraphone and felt piano | the electric piano of 3.9 with the glassier tine | G3 to G5 |
+| `chord-stab` | two saws and a low pulse through a ladder, a hard piano on the front | the poly stab of 3.7 | A3 to B4 |
+| `pluck` | saw and narrow pulse with a short filter envelope, marimba and kalimba | 3.5 | D4 to E5 |
+| `lead` | gliding saw and pulse, late vibrato, a triangle below and a flute | the mono lead of 3.7 | A4 to F5 |
+
+```js
+setcpm(116 / 4)
+$: s("bd*4").bank("RolandTR909").gain(0.55).orbit(1)
+$: note("c6*4").s("sine").attack(0.001).decay(0.08).sustain(0).release(0.01).orbit(10)   // silent sidechain key
+$: instrument('round-bass', line([[1, 0, 5, 'a1', 1], [1, 6, 3, 'a1', 0.5], [1, 10, 4, 'a2', 0.8], [2, 0, 6, 'f1', 1], [2, 12, 5, 'c2', 0.8]], { bars: 2 }), { orbit: 2 })
+$: instrument('warm-strings', line([[1, 0, 30, 'd3 a3 c4 f4', 0.85], [2, 0, 30, 'b2 a3 d4 f4', 0.85]], { bars: 2 }), { orbit: 5 })
+$: instrument('pluck', note("e4 c5 b4 g4").velocity("1 0.7 0.85 0.6"), { orbit: 6, space: 0.7 })
+mix(5, { comp: -24, ratio: 2, sidechain: 10, compattack: 0.004, comprelease: 0.16, gain: 0.6 })   // the strings breathe with the kick
+mix(6, { gain: 0.8 })
+mix(10, { gain: 0 })
+```
+
+- Each needs an `orbit` of its own. They all play at about -21 LUFS alone, so `gain` in `mix()` is the balance between them.
+- Velocity opens the filters, so write it. The strings and the keys play their recorded layers at one strength.
+- `mix()` changes any value of the bus and keeps the rest. The shared plate is bus 901 and the hall 902: `mix(902, { roomsize: 4 })`
+  is a longer hall for all of them. `.duck(5)` on a kick ducks the instrument on orbit 5 and leaves its tail.
+- Controls written after `instrument(...)` reach every layer: `.late()` and `.mask()` are safe, `.lpf()` or `.gain()` replaces each layer's own.
+- One lead and one or two others a piece. The same six in every piece will be heard as the same piece.
 
 ## 4. Not recommended: the chillwave Juno pad
 

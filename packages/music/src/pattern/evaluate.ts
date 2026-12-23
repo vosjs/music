@@ -8,6 +8,7 @@ import { F, Fraction } from './fraction.ts'
 import { Pattern, reify, setCps } from './pattern.ts'
 import { TimeSpan } from './span.ts'
 import { library } from './library.ts'
+import { instrumentsOf } from './instruments.ts'
 import { type Automation, Mixer, resolveLanes } from './automation.ts'
 
 export type PatternEvent = { t: number; dur: number; value: any }
@@ -130,6 +131,7 @@ export function evaluate(code: string): Piece {
     mix: (orbit: number, params: Record<string, any>) => mixer.mix(orbit, params ?? {}),
     bus: (orbit: number, params: Record<string, any>) => mixer.mix(orbit, params ?? {}),
     master: (params: Record<string, any>) => mixer.setMaster(params ?? {}),
+    instrument: instrumentsOf((orbit, params) => mixer.setUnder(orbit, params), () => cps),
     bounce: (name: string, pat: any, o: Record<string, any> = {}) => {
       // option values written in double quotes arrive as patterns: take their first value
       const val = (x: any) => (x instanceof Pattern ? x.query(new TimeSpan(F(0), F(1)))[0]?.value : x)

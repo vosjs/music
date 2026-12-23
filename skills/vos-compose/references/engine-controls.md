@@ -671,6 +671,19 @@ $: line([
 ], { bars: 4 }).s("felt_piano")
 ```
 
+### A finished sound by name: `instrument()`
+
+`instrument(name, notes, { orbit, space })` plays layers, a bus chain and shared reverbs as one sound: `round-bass`,
+`warm-strings`, `glass-keys`, `chord-stab`, `pluck`, `lead`. `orbit` is a bus of its own and has to be given. `space` scales its
+reverb and echo (1 as made, 0 dry). `mix()` on that bus changes any of its settings, before or after. What each is, and how it was
+heard: `patches.md` 3.10.
+
+```js
+setcpm(120 / 4)
+$: instrument('chord-stab', note("~ [c4,e4,g4,b4] ~ [a3,c4,f4,g4]"), { orbit: 5, space: 0.8 })
+mix(5, { gain: 0.8 })
+```
+
 ### Sections in order: `arrange()`
 
 `arrange([bars, pattern], [bars, pattern], ...)` plays each pattern for its number of cycles, one after another,

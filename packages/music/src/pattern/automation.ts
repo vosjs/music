@@ -128,10 +128,15 @@ const EDIT_KEYS = new Set(['tapestop', 'stutter'])
 
 export class Mixer {
   buses = new Map<number, MixParams>()
+  /** what an instrument sets on a bus: read below what the piece says of the same bus, whichever is written first */
+  under = new Map<number, MixParams>()
   master: MixParams = {}
   mix(orbit: number, params: MixParams) {
     const o = Number(orbit)
     this.buses.set(o, { ...(this.buses.get(o) ?? {}), ...spreadSends(o, params) })
+  }
+  setUnder(orbit: number, params: MixParams) {
+    this.under.set(orbit, spreadSends(orbit, params))
   }
   setMaster(params: MixParams) {
     // the file's level is one number, and a render is long: said before it, not after
@@ -142,7 +147,7 @@ export class Mixer {
     this.master = { ...this.master, ...params }
   }
   get empty() {
-    return this.buses.size === 0 && Object.keys(this.master).length === 0
+    return this.buses.size === 0 && this.under.size === 0 && Object.keys(this.master).length === 0
   }
   /** sample every parameter: numbers stay numbers, patterns become `{ lane, dt }` from t = 0 */
   automation(seconds: number, cps: number, mini: (s: string) => Pattern): Automation {
@@ -175,7 +180,7 @@ export class Mixer {
       return out
     }
     const buses: Record<number, any> = {}
-    for (const [o, p] of this.buses) buses[o] = conv(p)
+    for (const o of new Set([...this.buses.keys(), ...this.under.keys()])) buses[o] = conv({ ...this.under.get(o), ...this.buses.get(o) })
     checkSends(buses)
     return { buses, master: conv(this.master) }
   }
