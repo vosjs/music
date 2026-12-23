@@ -5,6 +5,11 @@ This page gives the rules the blind tests support, the patches that sat in piece
 that is not recommended, and the patches no listener has heard. Sampled sounds and their licences are on
 [sounds.md](sounds.md); every control is on [engine-controls.md](engine-controls.md).
 
+When there is a recording of the sound you want, start from it: `npx vos-music match <recording> patch.js --notes
+"c3 eb3 g3"` searches for the nearest patch and says how near it is. It suits pads, stabs, keys and plucks, alone and
+dry. Pass the same sound on other notes with `--check`, and keep the patch only if a person has listened to
+`--compare`: the distance is a measurement, and no listener has judged these patches.
+
 ## 1. What the blind tests found
 
 - A part made of one oscillator through one filter was heard as AI-made ("too simple, too cheap"; a static,

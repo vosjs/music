@@ -66,6 +66,10 @@
       "types": "./dist/live/index.d.ts",
       "import": "./dist/live/index.js"
     },
+    "./match": {
+      "types": "./dist/match/index.d.ts",
+      "import": "./dist/match/index.js"
+    },
     "./cli": {
       "types": "./dist/cli/index.d.ts",
       "import": "./dist/cli/index.js"
@@ -90,7 +94,8 @@
     "notes-check": "tsx scripts/notes-check.ts",
     "arrangement-check": "tsx scripts/arrangement-check.ts",
     "check": "tsx scripts/check.ts",
-    "clarity-check": "tsx scripts/clarity-check.ts"
+    "clarity-check": "tsx scripts/clarity-check.ts",
+    "match": "tsx scripts/match.ts"
   },
   "dependencies": {
     "acorn": "^8.15.0"
