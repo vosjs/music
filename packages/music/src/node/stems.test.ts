@@ -2,7 +2,7 @@
 // test/stems.render.test.ts.
 import { describe, expect, test } from 'vitest'
 import { evaluate } from '../pattern/index.ts'
-import { peakDb, planStems, pool, stemResidualDb, type StemPart } from './stems.ts'
+import { peakDb, planStems, pool, sideBySide, stemResidualDb, type StemPart } from './stems.ts'
 
 const CODE = `setcpm(120/4)
 // part: kick
@@ -133,5 +133,15 @@ describe('the renders of a stem run', () => {
     expect(out).toEqual([1, 2, 3, 4, 5])
     expect(most).toBe(2)
     expect(said).toEqual([[1, 5], [2, 5], [3, 5], [4, 5], [5, 5]])
+  })
+})
+
+describe('how many renders run at once', () => {
+  test('follows the cores: two left over, never fewer than 4 at once, never more than 16', () => {
+    expect([1, 4, 6, 8, 12, 18, 64].map((cores) => sideBySide(cores))).toEqual([4, 4, 4, 6, 10, 16, 16])
+  })
+  test('is a whole number on this machine', () => {
+    expect(Number.isInteger(sideBySide())).toBe(true)
+    expect(sideBySide()).toBeGreaterThanOrEqual(4)
   })
 })

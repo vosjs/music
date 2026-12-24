@@ -243,6 +243,11 @@ the limiter, so the stems add up to the mix as it stood there; a stem still
 ducks and compresses as it does in the mix. `stems.json` beside them says
 what each holds and which sound files are heard in it.
 
+A stem is one more render of the whole piece, and the renders run side by
+side: as many at once as the machine has cores for (its cores less two, at
+least 4 and at most 16). `--jobs <n>` sets the number. It changes how long
+the stems take and nothing in them.
+
 ```bash
 npx vos-music render piece.js 48 out.wav --stems groups
 npx vos-music clarity-check piece.js 48 --genre upbeat

@@ -61,9 +61,13 @@ describe('vos-music', () => {
   test('a command without its arguments prints its usage as vos-music and exits 2', async () => {
     expect(await main(['render', 'piece.js'])).toBe(2)
     expect(err).toEqual([
-      'usage: vos-music render <piece.js> <seconds> <out.wav> [--set cc0|cc-by] [--sounds <dir>] [--pinned] [--stems groups|parts|orbits] [--determinism]\n' +
+      'usage: vos-music render <piece.js> <seconds> <out.wav> [--set cc0|cc-by] [--sounds <dir>] [--pinned] [--stems groups|parts|orbits] [--jobs <n>] [--determinism]\n' +
       '       vos-music render <piece.js> <out.wav> --bars <a>..<b> [--times <n>] [the same flags]',
     ])
+  })
+
+  test('--jobs that is not a whole number of renders is a usage error, before anything is read', async () => {
+    for (const n of ['0', '2.5', 'many']) expect(await main(['render', 'piece.js', '8', 'out.wav', '--stems', 'parts', '--jobs', n])).toBe(2)
   })
 
   test('a command that fails says why in one line and exits 1', async () => {
