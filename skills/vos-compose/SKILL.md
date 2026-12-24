@@ -32,6 +32,7 @@ export VOS_MUSIC_SOUNDS=~/vos-music-sounds
 npx vos-music render /abs/piece.js 45 /abs/piece.wav --set cc0 --stems groups   # render; stops at a sound that is not CC0 (or Unlicense)
 npx vos-music render /abs/piece.js /abs/bars.wav --bars 9..12 --times 4 --set cc0  # some bars of the piece, looped
 npx vos-music check /abs/piece.js 45 --genre groove --set cc0    # the gate: render, clarity, note checks, arrangement
+npx vos-music levels /abs/piece.wav --marks 31                   # a render on disk as rows of level over time, with its stems
 npx vos-music notes-check /abs/piece.js 45                       # the note checks alone
 npx vos-music tempo 31:payoff!,12.5:cut --bpm 110-122            # a brief with cues: the tempos that put them on bar lines
 ```
@@ -97,6 +98,36 @@ it misleads), `references/brief.md`.
    the use, the harmony clock, each lane's grid, the ending), a table of measures per round against the genre's
    ranges, each number left outside its range with the reason, each place where a number and taste disagreed and
    what you chose, every doubt and the render that answered it, and what you are least sure about.
+
+## What a round costs
+
+Ask each question with the cheapest command that answers it. Measured on a 29 second piece of 16 parts, on a
+laptop with 18 cores; the times grow with the piece's length and its number of parts.
+
+| question | command | time |
+|---|---|---|
+| do the notes and the arrangement hold, is a bus setting wasted | `vos-music check <piece.js> <seconds> --no-render` | under 1 s |
+| what does one change do to the level and the peak | `vos-music render` with no stems | 10 s |
+| what do two bars do (a seam, a fill, the drop) | `vos-music render ... --bars 4..5` | 4 s |
+| which bus is too loud, where does each come in | `vos-music render ... --stems orbits`, then `vos-music levels <out.wav>` | 20 s |
+| which part is it | `vos-music render ... --stems parts`, then `vos-music levels <out.wav>` | 25 s |
+| every measured row, for a round | `vos-music check <piece.js> <seconds> --genre <group>` | 22 s |
+
+- A round that changes one setting does not need the stems or the whole check: render plain and read the line it
+  prints (loudness, peak, limiting). Keep the stems and the check for a round that moves the balance, and for the
+  rounds the workflow asks for.
+- Stems render side by side, as many at once as the machine has cores for, so `parts` costs little more than
+  `orbits` on a machine with many cores and several times more on one with four. `--jobs` sets the number.
+- Two versions of a part cost the same as one: render both at once (two commands side by side) and compare the
+  rows, where a second round would have cost the time again.
+- `vos-music levels` is how you look at a render: one row a stem, one character a stretch of time. Read it after
+  every render with stems. Zoom on each big moment with `--from` and `--to`, and mark the cues with `--marks`. A
+  swell must climb to its downbeat, a part must come in where the plan says, and the loudest row over the whole
+  piece is the part a listener will say is too much. It shows level only: it cannot tell you a sound is wrong.
+- Read every `advice:` line a render prints. Each names something that plays but probably not as it was meant.
+- When a person is waiting for the piece, hand over the first whole render as soon as it exists and say that it
+  is a first pass. One listen settles what rounds of measuring cannot, and every round made before it is a guess
+  at what that listener will say.
 
 ## Rules to hold in your head
 
