@@ -130,7 +130,9 @@ const plan = planLive(code) // its length, its rows, a lane of notes or hits a r
 const player = await playLive(plan) // from a press: a browser starts sound only then
 
 player.hear([0]) // one row alone; null gives the whole piece back
+player.setLevels({ 0: 0.5 }) // a level a row, heard as it is set; null gives every row its own back
 await player.swap(planLive(changed)) // a changed piece, taken over on the next stretch
+await player.swap(planLive(changed), { cut: [0] }) // and row 0 heard changed there, not at its next note
 await player.pause()
 ```
 
