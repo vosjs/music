@@ -69,3 +69,21 @@ describe('sounding groove', () => {
     expect(soundingEvents(code, 1)).not.toEqual(soundingEvents(code, 1, 2))
   })
 })
+
+describe('a reverse swell', () => {
+  // a bar is 2 s; the chord is written on bar 3 (4 s) and swells for 1.5 s, so it is heard from 2.5 s to 4 s
+  const code = 'setcps(0.5)\n$: s("bd*4").bank("vosclean")\n$: note("<~ ~ [c4,e4,g4] ~>").s("sawtooth").room(0.8).dry(0).swell(1.5)'
+  test('stands where it is heard: the seconds that end where its note is written', () => {
+    const s = soundingEvents(code, 8)
+    const layer = s.layers.findIndex((l) => l.sounds.includes('sawtooth'))
+    const chord = s.events.filter((e) => e[2] === layer)
+    expect(chord).toHaveLength(3)
+    for (const e of chord) { expect(e[0]).toBe(2.5); expect(e[1]).toBe(1.5) }
+  })
+  test('the notes that play forward are where they were', () => {
+    const plain = soundingEvents(code.replace('.swell(1.5)', ''), 8)
+    const s = soundingEvents(code, 8)
+    const kicks = (x: typeof s) => x.events.filter((e) => x.layers[e[2]].sounds.includes('bd')).map((e) => [e[0], e[1]])
+    expect(kicks(s)).toEqual(kicks(plain))
+  })
+})
