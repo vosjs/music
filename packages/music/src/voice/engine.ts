@@ -70,6 +70,10 @@ export interface PlayEvent {
 /** a bounce(): events rendered to a buffer before the piece, played by events whose `bounce` is its name */
 export interface BounceInput { name: string; seconds: number; events: PlayEvent[]; fx?: Record<string, any> }
 
+/** A reverse swell as it was rendered: where it lands (seconds), how long it sounds, and how far its level
+ *  rises from its first quarter to its last (dB: under 0 it falls). */
+export interface SwellHeard { at: number; seconds: number; riseDb: number }
+
 export interface EngineInput {
   seconds: number
   sampleRate: number
@@ -98,6 +102,8 @@ export interface EngineInput {
    *  such note is preceded by up to a period of its oscillators at full level. Off by default: the goldens hold
    *  the graph as it is, and closing this is a change of its own. */
   quietBefore?: boolean
+  /** told of each reverse swell as it is rendered. It measures and changes nothing. */
+  onSwell?: (swell: SwellHeard) => void
 }
 export interface MixInput { buses?: Record<number, Record<string, any>>; master?: Record<string, any> }
 
@@ -611,6 +617,13 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     lead = whole.length
     for (let c = 0; c < 2; c++) { const x = whole.getChannelData(c); for (let i = 0; i < lead; i++) if (Math.abs(x[i]) > pk * 1e-4) { lead = i; break } }
     if (lead >= whole.length) lead = 0
+    if (input.onSwell && pk > 0) {
+      // how far the swell rises: it is `whole` from `lead` on, played backwards, so its last quarter is the
+      // first of `whole` and its first quarter the last
+      const n = whole.length - lead, q = Math.max(1, Math.floor(n / 4))
+      const power = (from: number) => { let s = 0; for (let c = 0; c < 2; c++) { const x = whole.getChannelData(c); for (let i = from; i < from + q; i++) s += x[i] * x[i] } return s / (2 * q) + 1e-20 }
+      input.onSwell({ at: target, seconds: n / sr, riseDb: Math.max(-120, Math.min(120, 10 * Math.log10(power(lead) / power(whole.length - q)))) })
+    }
     const reversed = (sub: AudioBuffer) => {
       const rb = new AudioBuffer({ numberOfChannels: 2, length: sub.length, sampleRate: sr })
       const fade = Math.min(sub.length, Math.round(0.05 * sr))

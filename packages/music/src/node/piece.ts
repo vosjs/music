@@ -12,6 +12,7 @@ import { finishMaster, type MasterReport } from '../master/master.ts'
 import { evaluate, type Bounce, type PatternEvent } from '../pattern/index.ts'
 import { isPublicDomain, UNKNOWN, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
 import type { MixInput } from '../voice/engine.ts'
+import { adviceOf, type Advice } from './advice.ts'
 import { ignoredSettings } from './ignored.ts'
 import { renderEvents, type PlayedFile, type RenderEventsResult } from './render.ts'
 
@@ -90,6 +91,8 @@ export interface RenderPieceResult {
   failedFiles: string[]
   /** the settings that changed nothing: a key mix() or master() does not have, a slope the filters do not have */
   ignored: string[]
+  /** what plays, but probably not as it was meant: a swell that does not rise, a clipper with no ceiling of its own */
+  advice: Advice[]
   /** what made this render, to keep beside the audio */
   provenance: Provenance
   /** milliseconds: evaluating the code, and rendering in the page */
@@ -145,7 +148,7 @@ export function finishPiece(code: string, r: RenderEventsResult, p: { events: Pa
   const m = p.mix?.master ?? {}
   const master = finishMaster(r.audio, r.sampleRate, { lufs: m.lufs, loudness: m.loudness, ceiling: m.ceiling, maxgr: m.maxgr, release: m.limitrelease })
   const provenance: Provenance = { ...provenanceOf(code, r, p.seed, p.seconds, p.excerpt), master }
-  return { audio: r.audio, sampleRate: r.sampleRate, events, cps: p.cps, master, truePeakIn, missing: r.missing, sampleWarnings: r.sampleWarnings, failedUrls: r.failedUrls, failedFiles: r.failedFiles, ignored: ignoredSettings(p), provenance, evaluateMs: p.evaluateMs, renderMs: r.renderMs }
+  return { audio: r.audio, sampleRate: r.sampleRate, events, cps: p.cps, master, truePeakIn, missing: r.missing, sampleWarnings: r.sampleWarnings, failedUrls: r.failedUrls, failedFiles: r.failedFiles, ignored: ignoredSettings(p), advice: adviceOf({ mix: p.mix, swells: r.swells }), provenance, evaluateMs: p.evaluateMs, renderMs: r.renderMs }
 }
 
 /** what a render of the engine was made from: everything in a Provenance but the master */

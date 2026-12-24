@@ -5,5 +5,6 @@ export { barSpan, excerptEvents, excerptOf, parseBars, renderPiece, type Excerpt
 export { peakDb, planStems, renderStems, stemResidualDb, type RenderStemsOptions, type RenderStemsResult, type Stem, type StemBy, type StemPart, type StemProvenance } from './stems.ts'
 export { defaultSoundsDir, renderDiff, renderEvents, SoundSetError, type BounceRequest, type PlayedFile, type RenderEventsOptions, type RenderEventsResult, type VoiceEvent } from './render.ts'
 export { BUS_SETTINGS, ignoredSettings, lostFiles, MASTER_SETTINGS } from './ignored.ts'
+export { adviceLine, adviceOf, clipperAdvice, swellAdvice, SWELL_RISE_DB, type Advice } from './advice.ts'
 export { loadPacks, readPackFile } from './packs.ts'
 export { pieceForm, type PieceForm, type PieceFormOptions } from './form.ts'

@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 import { pieceFacts } from '../checks/facts.ts'
 import { soundingEvents } from '../checks/sounding.ts'
 import { encodeWav24, missedLoudness } from '../master/index.ts'
-import { barSpan, launchBrowser, lostFiles, parseBars, renderDiff, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
+import { adviceLine, barSpan, launchBrowser, lostFiles, parseBars, renderDiff, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
 import { SOUND_SETS, type SoundSet } from '../sounds/index.ts'
 import { typed, usage, type Command } from './command.ts'
 
@@ -47,6 +47,10 @@ a picture of the piece is drawn from.
 --determinism renders the piece a second time in its own browser launch and refuses (exits 3, writes
           nothing) when the two renders differ by more than -120 dBFS anywhere; the 100 ms windows that
           differ are listed. The engine renders bit-identically run to run, so any difference is a bug.
+
+A line that starts \`advice:\` names something that plays, but probably not as it was meant: a reverse swell
+that does not rise (measured as it is rendered), or a bus clipper driven by clipdb with no clipceil. It is
+advice: the audio is written as the piece says and the exit code is not changed.
 
 Exits 1 when a sound the piece names is missing, when a setting of mix() or master() changes nothing (a
 misspelt name, or one this engine does not have: the audio is written and the setting is named) or when a held
@@ -147,6 +151,7 @@ render is refused, 3 when --determinism finds two renders that differ.`,
     if (r.missing.length) console.log(`missing sounds (silent): ${r.missing.join(', ')}`)
     if (r.failedUrls.length) console.log(`sound files that did not load (silent): ${lostFiles(r.failedFiles)}`)
     if (r.ignored.length) console.log(`settings with no effect: ${r.ignored.join(', ')}`)
+    for (const a of r.advice) console.log(`advice: ${adviceLine(a)}`)
     return r.missing.length || r.failedUrls.length || r.ignored.length ? 1 : 0
   },
 }

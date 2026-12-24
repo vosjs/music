@@ -253,6 +253,13 @@ npx vos-music render piece.js 48 out.wav --stems groups
 npx vos-music clarity-check piece.js 48 --genre upbeat
 ```
 
+A render also says when something plays, but probably not as it was meant,
+on a line that starts `advice:`. A reverse swell is measured as it is made,
+and one that does not rise is named by where it lands. A bus clipper driven
+by `clipdb` with no `clipceil` is named too, since its ceiling is then full
+scale and a quieter bus is only made louder. Advice never changes the audio
+or the exit code.
+
 `clarity-check` renders the piece with its stems and measures how clear the
 mix is (how wet, how thick in the low mids, how crisp the drums, how clean
 between the hits, how wide), then its loudness and true peak. It is advice:

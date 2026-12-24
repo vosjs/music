@@ -1,6 +1,6 @@
 // The render page's script: the voice engine with its worklets, bundled for a headless browser
 // (src/node/bundle.ts). It decodes the sound files it is handed, renders, and gives the audio back in chunks.
-import { type EngineInput, renderEngine, type Split } from './engine.ts'
+import { type EngineInput, renderEngine, type Split, type SwellHeard } from './engine.ts'
 import { installDeterministicSumming } from './junction.ts'
 import './worklets/vcf.ts'
 import './worklets/vco.ts'
@@ -39,10 +39,11 @@ async function render(input: EngineInput & { urls: string[]; split?: number }) {
       }
     },
   } : undefined
-  const out = await renderEngine(input, buffers, split)
+  const swells: SwellHeard[] = []
+  const out = await renderEngine({ ...input, onSwell: (s) => swells.push(s) }, buffers, split)
   ;(window as any).__voiceOut = [out.getChannelData(0), out.getChannelData(1)]
   ;(window as any).__voiceLayers = layers
-  return { frames: out.length, sampleRate: out.sampleRate, renderMs: Math.round(performance.now() - started), failed, layers: split ? [...layers.keys()].sort((a, b) => a - b) : undefined }
+  return { frames: out.length, sampleRate: out.sampleRate, renderMs: Math.round(performance.now() - started), failed, swells, layers: split ? [...layers.keys()].sort((a, b) => a - b) : undefined }
 }
 
 /** a stretch of the render's audio (base64 float32), or with `layer` of that layer of a split render */

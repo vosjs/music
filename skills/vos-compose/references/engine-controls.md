@@ -377,7 +377,7 @@ $: note("<[d3,f3,a3] [c3,e3,g3]>").s("horn_stac").orbit(4).room(0.4).roomtype("i
 | `vibrise` | the vibrato fades in over this long | s | 0 |
 | `drift` | slow random pitch wander of the note | cents, try 2 to 6 | 0 |
 | `driftrate` | how fast the wander moves | Hz | 0.3 |
-| `swell` | reverse swell: the note is rendered alone with its sends, reversed, and placed so it ends on the target with a 50 ms fade-in. The forward note is not played | length in s | off |
+| `swell` | reverse swell: the first `swell` seconds of the note, rendered alone with its sends, are reversed and placed so they end on the target with a 50 ms fade-in. The forward note is not played. It rises only where the note dies away inside those seconds: a short note with a tail, not a held one (a render says when a swell does not rise) | length in s | off |
 | `swellat` | target of the swell. Notes with one target render together and end together | cycles | the note's own start |
 | `cut` | choke group: a new note in the group stops the ones sounding, with a 4 ms fade | any id | none |
 | `section` | one note played by this many players: copies a little apart in pitch, time and place, each at 1 over the square root of the count, so the part gets wider and not louder | 1 to 16 | 1 |
@@ -422,7 +422,7 @@ curved envelopes, a key-tracked filter and velocity-sensitive brightness. Each p
 | name | what it does | unit and useful range | default |
 |---|---|---|---|
 | `analog` | amount of analog behaviour. At 1: pitch offset about 1.5 cents per oscillator, about 1 cent of slow drift, cutoff 4 %, envelope times 5 %, level 0.3 dB, pulse width 0.015. 0 gives an exactly repeating voice | 0 to 1, more is allowed | 1 |
-| `oscphase` | pins the oscillator start phase, so every note hits the same way (basses, plucks) | 0 to 1 | free-running |
+| `oscphase` | pins the oscillator start phase, so every note starts at the same point of its wave (basses, plucks). The other tolerances of `analog` still vary each note: a hit that must be the same every time wants `analog(0)` (below) | 0 to 1 | free-running |
 | `envcurve` | rc: the attack takes `attack`, decay and release are exponential, and the release reaches -60 dB at 2.3 times `release`. linear: straight segments | a word | rc |
 | `acurve` | attack curvature. Above 0: slow start, then a bloom (4 is exponential). Below 0: fast then slow | number | 0 |
 | `dcurve` | decay curvature. Above 0: falls fast, then slowly | number | 0 |
@@ -439,6 +439,12 @@ curved envelopes, a key-tracked filter and velocity-sensitive brightness. Each p
 | `vcodrift` | random pitch wander inside the waveform | rms cents, try 1 to 3 | 0 |
 | `vcodriftrate` | speed of that wander: 0.5 is a slow wobble, 5 a nervous shimmer | Hz | 0.5 |
 | `vco` | 1: use the modelled oscillator with none of `sync`, `subosc` or `vcodrift` | 0 or 1 | 0 |
+
+Hit-to-hit level of a synthesized drum, measured on a sine body at G1 played sixteen times: its peak differs by
+about 1 dB from hit to hit at `analog` 1, with or without `oscphase(0)`, and by 0.05 dB at `analog(0)`. Layered
+under a drum sample the difference is 1.6 to 2.7 dB at `analog` 1 and 0.04 to 0.25 dB at `analog(0)`. That
+variation is the voicing working as meant on a lead or a pad. On a kick body or any layer whose peak feeds a
+clipper or the limiter, write `.analog(0)`.
 
 - Any non-zero `acurve`, `dcurve` or `rcurve` replaces the rc envelope with a straight one bent by those curves.
 - `sync`, `subosc`, `suboct`, `vcodrift` and `vco` work on `sawtooth`, `square`, `pulse` and `triangle`.
@@ -746,6 +752,11 @@ FM at index 3 or more, `drive`), or no vowel shows. Strudel's fixed `vowel` stay
 - Density comes from clipping layers (drum bus, bass bus) and then the master, with at most 2 to 3 dB of limiting
   after it: `master({ clipper: "soft", clipdb: 4, maxgr: 2 })`. Measured on a kick and saw loop: +6 dB into the
   soft clipper raised -14.6 to -9.9 LUFS with the peak held at 0 dBTP.
+- On a bus, set `clipceil` where the bus's own peaks are (read them from a `--stems orbits` render: a drum bus
+  peaking at -9 dBFS wants about -9.5). A soft clipper leaves everything further than `clipknee` under its ceiling
+  as it is, so with the default ceiling of 0 dBFS a bus that peaks under -6 dBFS is not clipped at all and `clipdb`
+  is only gain. A render says so: `advice: mix(1) clipper: no clipceil`. The master is where a mix arrives near
+  full scale, so its default ceiling works there.
 - The engine starts the voices that feed a clipper 4 ms early, so a clipped bus stays on time.
 
 ### Per-note LFO (per note)
