@@ -31,6 +31,9 @@ dry. Pass the same sound on other notes with `--check`, and keep the patch only 
   sustained drum and bass line the sine sub and ladder saw of 3.2 (its `lpf` at 600) was picked over a detuned pair of saws with a moving
   filter, a phaser and drive, and the bed of 3.1 was picked over the same bed with strings and piano layered in. More layers
   helped a bass line, a stab, a pluck, a lead, keys and strings, and did not help a bed or a sub.
+- A whole piece was then heard blind both ways: one minute of nu-disco with the same notes, drums and loudness, its bass, strings,
+  keys, pluck and lead on this page's patches in one version and on the named instruments in the other. The named
+  instruments were picked in the groove, in the quiet middle, with everything in, and as the piece to keep.
 - Patches do not rescue a weak composition. A chill house piece whose hook and pad were moved to recorded guitar
   and strings was still "clearly AI ... terrible"; a synth-funk piece kept its good patches through an over-filled
   rewrite and fell to 2.
@@ -362,8 +365,10 @@ open), `decay` (0.4 a stab to 1.5 a held chord), `chorus` (0.3 to 0.6).
 ### 3.10 Six instruments by name
 
 `instrument(name, notes, { orbit, space })` plays a finished sound: its layers, the chain of its bus, and its share of a
-plate, a hall and an echo. Each was picked blind over the patch of this page that is named beside it, by one listener on one phrase. None has
-sat in a piece that was judged as a whole.
+plate, a hall and an echo. Each was picked blind over the patch of this page that is named beside it, by one listener on one phrase.
+Five of them (all but `chord-stab`) then carried a one-minute nu-disco piece that the same listener picked, section by section and
+whole, over the same piece on the patches in that column. Try them first when a part is one of these jobs, and design a patch
+when the part asks for something else. One piece in one style is what is known: other genres are unheard.
 
 | name | what it is | picked over | range it was heard in |
 |---|---|---|---|
