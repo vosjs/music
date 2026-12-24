@@ -1,10 +1,12 @@
 // The command line as a person meets it: the list of commands, a command's own help, the version, and a
 // word it does not know.
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import pkg from '../../package.json' with { type: 'json' }
+import type { Stereo } from '../master/loudness.ts'
+import { encodeWav24 } from '../master/wav.ts'
 import { COMMANDS, main } from './main.ts'
 
 let out: string[], err: string[]
@@ -19,7 +21,7 @@ describe('vos-music', () => {
   test('the commands are the ones the repository scripts run', () => {
     const scripts = Object.keys(pkg.scripts)
     for (const c of COMMANDS) expect(scripts).toContain(c.name)
-    expect(COMMANDS.map((c) => c.name)).toEqual(['render', 'check', 'sounds', 'tempo', 'notes-check', 'arrangement-check', 'clarity-check', 'match'])
+    expect(COMMANDS.map((c) => c.name)).toEqual(['render', 'check', 'levels', 'sounds', 'tempo', 'notes-check', 'arrangement-check', 'clarity-check', 'match'])
   })
 
   test('--help lists every command and exits 0', async () => {
@@ -151,4 +153,51 @@ describe('vos-music tempo', () => {
     expect(err[0]).toContain('usage: vos-music tempo <cue>')
     expect(err.at(-1)).toContain('lowest, highest')
   })
+})
+
+describe('levels', () => {
+  const tone = (seconds: number, at: (t: number) => number): Stereo => {
+    const x = new Float32Array(Math.round(seconds * 8000))
+    for (let i = 0; i < x.length; i++) x[i] = Math.sin((2 * Math.PI * 220 * i) / 8000) * at(i / 8000)
+    return [x, x.slice()]
+  }
+  const withRender = async (run: (dir: string) => Promise<void>) => {
+    const dir = mkdtempSync(join(tmpdir(), 'vos-music-levels-'))
+    try {
+      writeFileSync(join(dir, 'out.wav'), encodeWav24(tone(8, () => 0.5), 8000))
+      mkdirSync(join(dir, 'out.wav.stems'))
+      writeFileSync(join(dir, 'out.wav.stems', '02-swell.wav'), encodeWav24(tone(8, (t) => (t >= 2 && t < 4 ? (t - 2) / 4 : 0)), 8000))
+      writeFileSync(join(dir, 'out.wav.stems', '01-drums.wav'), encodeWav24(tone(8, (t) => (t >= 4 ? 0.5 : 0)), 8000))
+      writeFileSync(join(dir, 'out.wav.facts.json'), JSON.stringify({ bar: 2, firstBar: 1 }))
+      await run(dir)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  test('a render on disk is read as the mix and its stems, with the bars of its facts', () => withRender(async (dir) => {
+    expect(await main(['levels', 'out.wav', '--step', '0.5', '--marks', '4'], dir)).toBe(0)
+    const rows = out[0].split('\n')
+    expect(rows[0]).toBe('     bar 1   2   |3  4')
+    expect(rows[1]).toMatch(/^     mix █{16}  peak -6\.0 dBFS, loudest at /)
+    expect(rows[2]).toMatch(/^01-drums {9}█{8}  peak -6\.0 dBFS/)
+    expect(rows[3]).toMatch(/^02-swell {5}▆▇██ {8}  peak -6\.0 dBFS, loudest at 3\.5 s$/)
+    expect(rows.at(-1)).toContain('| marks 4 s')
+  }))
+
+  test('--no-stems is the mix alone, and --json the numbers', () => withRender(async (dir) => {
+    expect(await main(['levels', 'out.wav', '--no-stems', '--from', '2', '--to', '4', '--step', '1', '--json'], dir)).toBe(0)
+    const l = JSON.parse(out[0])
+    expect(l.rows.map((r: { name: string }) => r.name)).toEqual(['mix'])
+    expect(l).toMatchObject({ from: 2, to: 4, step: 1, bar: 2 })
+    expect(l.rows[0].db).toEqual([-9, -9])
+  }))
+
+  test('what cannot be read exits 2 with a reason', () => withRender(async (dir) => {
+    expect(await main(['levels', 'none.wav'], dir)).toBe(2)
+    expect(err[0]).toMatch(/none\.wav: ENOENT/)
+    expect(await main(['levels', 'out.wav', '--from', '20'], dir)).toBe(2)
+    expect(err[1]).toBe('nothing to show between 20 and 8 s (the audio is 8.00 s long)')
+    for (const bad of [['--step', '0'], ['--range', '-3'], ['--marks', '1,x'], ['extra.wav']]) expect(await main(['levels', 'out.wav', ...bad], dir), bad.join(' ')).toBe(2)
+  }))
 })

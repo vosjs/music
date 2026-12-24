@@ -94,6 +94,7 @@
     "notes-check": "tsx scripts/notes-check.ts",
     "arrangement-check": "tsx scripts/arrangement-check.ts",
     "check": "tsx scripts/check.ts",
+    "levels": "tsx scripts/levels.ts",
     "clarity-check": "tsx scripts/clarity-check.ts",
     "match": "tsx scripts/match.ts"
   },
