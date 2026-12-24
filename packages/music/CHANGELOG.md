@@ -1,5 +1,17 @@
 # @vosjs/music
 
+## 0.22.0
+
+### Minor Changes
+
+- ebda075: `vos-music levels <out.wav>` prints the level of a render over time as rows of text: the mix and, when it was rendered with stems, each stem, one character a stretch of time, on one scale, under a ruler of the piece's bars. It reads the files a render wrote and renders nothing. `--from` and `--to` show a stretch (a shorter one is drawn finer), `--marks` puts a `|` at a moment in seconds, and `--json` gives every column in dBFS. It is for a reader that cannot hear: when each part sounds, how loud it is beside the others, and the shape of a moment such as a swell or a tail. `levelsOf` and `formatLevels` are exported from `@vosjs/music/checks`.
+- ebda075: A render says when a reverse swell does not rise, and when a bus clipper has no ceiling of its own. A swell is the first seconds of its note played backwards, so on a held note, or a sound that comes up slowly, it starts loud and falls into its target. Each swell is now measured as it is rendered, and one that rises by less than 3 dB is named by where it lands: `advice: swell into 11.21 s: falls 12.1 dB`. A bus clipper driven by `clipdb` with no `clipceil` is named as well: its ceiling is then 0 dBFS, and on a bus that peaks under the knee `clipdb` clips nothing and is only gain. `check` shows the same rows, the clipper's with `--no-render` too. Advice changes neither the audio nor the exit code; a render's result carries it as `advice`.
+- ebda075: Stems render as many at once as the machine has cores for. A stem is one more render of the whole piece, and four ran at a time whatever the machine: a piece of sixteen parts took 40 s to cut by part on an 18-core machine, and takes 19 s now. The number is the cores less two, at least 4 and at most 16; `render --jobs <n>` sets it, and `renderStems` takes it as `concurrency`. How many run at once changes how long the stems take and nothing in them: the samples are the same. `check` and `clarity-check`, which render five side by side, now run all five at once.
+
+### Patch Changes
+
+- ebda075: The composing guide says what each command costs and which is the cheapest that answers a question, so a round that changes one setting no longer pays for stems and the whole check. It teaches `vos-music levels` as the way to look at a render, and it carries three measured rules: a reverse swell wants a short note with a tail, a bus clipper wants `clipceil` at the bus's own peaks, and a synthesized drum that must hit the same every time wants `analog(0)` (pinning the phase alone leaves about 1 dB between hits).
+
 ## 0.21.1
 
 ### Patch Changes
