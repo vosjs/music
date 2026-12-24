@@ -3,6 +3,7 @@
 // visualiser that follows the playhead), and it comes from the events, so it is exact.
 //
 // `soundingEvents` RUNS the piece's code (it is JavaScript). Call it only with code you would run yourself.
+import { heardSpans } from '../pattern/swell.ts'
 import { applyGroove } from '../voice/funk.ts'
 import { build, ROLE_ORDER } from './arrangement.ts'
 import { pieceEvents, type ArrRole } from './arrangement-load.ts'
@@ -18,8 +19,9 @@ export interface SoundingLayer {
 }
 
 /** One event: [start in seconds, length in seconds, index into `layers`, MIDI pitch or null, level].
- *  The level is the event's gain times its velocity after groove scaling: it compares events within a
- *  piece and is not a loudness. */
+ *  The start and the length are when the event is heard: a reverse swell (`swell`) is the seconds that end
+ *  where its note is written. The level is the event's gain times its velocity after groove scaling: it
+ *  compares events within a piece and is not a loudness. */
 export type SoundingEvent = [number, number, number, number | null, number]
 
 export interface SoundingEvents {
@@ -43,9 +45,13 @@ export function soundingEvents(code: string, seconds: number, seed = 1): Soundin
   const piece = pieceEvents(code, seconds)
   if (!(piece.cps > 0)) throw new Error('soundingEvents: the piece sets no tempo')
   // Match the voice scheduler before grouping layered parts. Keep the score grid intact.
-  for (const part of piece.parts) {
-    part.events = applyGroove(part.events, piece.cps, seed).filter(e => e.t >= 0 && e.t < seconds)
-  }
+  for (const part of piece.parts) part.events = applyGroove(part.events, piece.cps, seed)
+  // an event stands where it is heard: a reverse swell ends where its note is written, and its group is read
+  // across the parts, as the engine reads it
+  const all = piece.parts.flatMap((part) => part.events)
+  const heard = heardSpans(all, piece.cps)
+  all.forEach((e, k) => { e.t = heard[k].t; e.dur = heard[k].dur })
+  for (const part of piece.parts) part.events = part.events.filter(e => e.t >= 0 && e.t < seconds)
   const { rows, roles } = build(piece)
   const order = (mp: number) => {
     const i = ROLE_ORDER.indexOf(roles.get(mp)!)

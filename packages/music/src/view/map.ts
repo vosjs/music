@@ -1,5 +1,6 @@
 // The map of a take, from its exact events: rows (the parts), bars, how much each row fills each bar, and a
 // lane of notes or hits per row. Pure: events in, a picture's numbers out. Nothing here is estimated from audio.
+import { heardSpans } from '../pattern/swell.ts'
 import type { HitMark, Lane, NoteMark, Row, Statement, View } from './types.ts'
 
 export interface MapEvent { t: number; dur: number; value: Record<string, unknown> | null | undefined }
@@ -71,6 +72,8 @@ export function buildView(input: MapInput): View {
   const { rows: bare, rowOfPart } = rowsOf(parts)
   const n = bare.length
   const mine: number[][] = Array.from({ length: n }, () => [])
+  // where each event is heard: its own start and length, except a reverse swell, which ends where it is written
+  const heard = heardSpans(events, cps)
   events.forEach((_, k) => { const r = rowOfPart[partOf[k]]; if (r !== undefined) mine[r].push(k) })
 
   const rows: Row[] = []
@@ -91,7 +94,7 @@ export function buildView(input: MapInput): View {
     const slots: Set<number>[] = Array.from({ length: bars }, () => new Set())
     const count = new Array<number>(bars).fill(0)
     ks.forEach((k) => {
-      const e = events[k]
+      const e = heard[k]
       const at = e.t / bar
       const b = Math.min(bars - 1, Math.floor(at + EPS))
       count[b]++
@@ -104,7 +107,7 @@ export function buildView(input: MapInput): View {
 
     if (kind === 'notes') {
       const notes: NoteMark[] = []
-      ks.forEach((k, i) => { const p = pitches[i]; if (p !== undefined) notes.push([events[k].t, events[k].dur, p, level(i), partOf[k]]) })
+      ks.forEach((k, i) => { const p = pitches[i]; if (p !== undefined) notes.push([heard[k].t, heard[k].dur, p, level(i), partOf[k]]) })
       const ps = notes.map((x) => x[2])
       lanes.push({ kind, notes, low: Math.floor(Math.min(...ps)), high: Math.ceil(Math.max(...ps)) })
     } else {
@@ -114,7 +117,7 @@ export function buildView(input: MapInput): View {
         const name = String(v.s ?? 'synth')
         let lane = sounds.indexOf(name)
         if (lane < 0) { lane = sounds.length; sounds.push(name) }
-        return [events[k].t, events[k].dur, lane, level(i), partOf[k]]
+        return [heard[k].t, heard[k].dur, lane, level(i), partOf[k]]
       })
       lanes.push({ kind, hits, sounds })
     }

@@ -27,6 +27,7 @@ import { compilable, groupKey, sawScale, VoiceBatch, type CompiledHost } from '.
 import { COMPILED_MODULE } from './compiled/worklet.ts'
 import { delaySyncSeconds } from './delaysync.ts'
 import { sendsOf } from '../pattern/sends.ts'
+import { swellKey, swellOf, swellPlace } from '../pattern/swell.ts'
 import { formantShift } from './psola.ts'
 import { duckCurveOf, duckHoldSeconds, duckSegments, perTarget, type DuckCurve } from './duck.ts'
 import { drumbus, drumbusComp, drumbusLatency, drumbusTransient, usesDrumbus } from './drumbus.ts'
@@ -588,17 +589,14 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
   const placed: { buf?: AudioBuffer; whole?: AudioBuffer; stems?: Map<number, AudioBuffer>; at: number; orbit: number; stem?: number }[] = []
   const swellGroups = new Map<string, Ev[]>()
   evs = evs.filter((e) => {
-    if (!(num(e.value.swell, 0) > 0)) return true
-    const at = e.value.swellat
-    const k = at !== undefined ? `at${Number(first(at))}` : `t${e.t.toFixed(6)}|${e.value.orbit ?? 1}`
+    if (!(swellOf(e) > 0)) return true
+    const k = swellKey(e)
     if (!swellGroups.has(k)) swellGroups.set(k, [])
     swellGroups.get(k)!.push(e)
     return false
   })
   for (const g of swellGroups.values()) {
-    const t0 = Math.min(...g.map((e) => e.t))
-    const len = Math.max(...g.map((e) => num(e.value.swell, 0)))
-    const target = g[0].value.swellat !== undefined ? Number(first(g[0].value.swellat)) / input.cps : t0
+    const { t0, len, target } = swellPlace(g, input.cps)
     // a stem render: a swell nobody hears is not rendered (a sub-pass has its own random streams), unless a
     // compressor has to hear it
     const silent = !split && g.every((e) => e.mute)
