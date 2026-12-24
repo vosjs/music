@@ -140,6 +140,19 @@ describe.skipIf(!SOUNDS)('stems', () => {
     expect(r.stems.filter((s) => s.name.endsWith('duckTrig'))).toHaveLength(2)
   }, 240_000)
 
+  // how many renders run side by side is how long the stems take, and nothing else: one at a time and eight
+  // at once give the same samples
+  test('the stems are the same samples however many render at once', async () => {
+    const code = 'setcps(0.5)\n$: s("bd*4").bank("vosclean")\n$: s("hh*8").bank("vosclean").gain(0.5)\n$: note("c2 c2 eb2 g2").s("sawtooth").lpf(400).orbit(2)\n$: note("<[c4,eb4,g4] [bb3,d4,f4]>").s("triangle").orbit(3).room(0.4)'
+    const browser = await sharedBrowser()
+    const [one, eight] = [await renderStems(code, { seconds: 4, sounds: 'cc0', by: 'parts', browser, concurrency: 1 }), await renderStems(code, { seconds: 4, sounds: 'cc0', by: 'parts', browser, concurrency: 8 })]
+    expect(eight.stems.map((s) => s.name)).toEqual(one.stems.map((s) => s.name))
+    expect(one.stems).toHaveLength(4)
+    const same = (a: Stereo, b: Stereo) => a.every((c, k) => c.length === b[k].length && c.every((x, i) => x === b[k][i]))
+    expect(same(one.piece.audio as Stereo, eight.piece.audio as Stereo), 'the mix').toBe(true)
+    one.stems.forEach((s, i) => expect(same(s.audio, eight.stems[i].audio), s.name).toBe(true))
+  }, 120_000)
+
   // x8-cinematic-hope compresses one bus: cut along the buses, every compressor hears all it ever hears
   test('cut by bus, the stems add up', async () => {
     const r = await renderStems(codeOf('x8-cinematic-hope'), { seconds: 50, sounds: 'cc0', by: 'orbits', browser: await sharedBrowser() })

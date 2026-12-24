@@ -70,6 +70,7 @@ Chrome where that build is missing. `--pinned` (or
 | --- | --- |
 | `vos-music render <piece.js> <seconds> <out.wav>` | the piece as a mastered 24-bit WAV, with what made it and what it is written beside it |
 | `vos-music check <piece.js> <seconds>` | everything that can be measured about a piece without ears, in one report |
+| `vos-music levels <out.wav>` | the level of a render over time as rows of text: the mix and each of its stems |
 | `vos-music sounds fetch <dir>`, `sounds verify` | download the sound files, or check an address that serves them |
 | `vos-music tempo <cues> --bpm <low>-<high>` | the tempos at which moments in seconds fall on bar lines |
 | `vos-music notes-check <piece.js> <seconds>` | the notes of a piece, checked from its events |
@@ -212,6 +213,13 @@ code, sounds and browser build. `--determinism` makes sure of it: the piece
 is rendered a second time in a browser of its own, and when the two differ
 by more than -120 dBFS anywhere nothing is written and the command exits 3.
 
+A render also says when something plays, but probably not as it was meant,
+on a line that starts `advice:`. A reverse swell is measured as it is made,
+and one that does not rise is named by where it lands. A bus clipper driven
+by `clipdb` with no `clipceil` is named too, since its ceiling is then full
+scale and a quieter bus is only made louder. Advice never changes the audio
+or the exit code.
+
 ### Music for a film
 
 A piece keeps one tempo and starts at zero, so its tempo decides where every
@@ -243,6 +251,11 @@ the limiter, so the stems add up to the mix as it stood there; a stem still
 ducks and compresses as it does in the mix. `stems.json` beside them says
 what each holds and which sound files are heard in it.
 
+A stem is one more render of the whole piece, and the renders run side by
+side: as many at once as the machine has cores for (its cores less two, at
+least 4 and at most 16). `--jobs <n>` sets the number. It changes how long
+the stems take and nothing in them.
+
 ```bash
 npx vos-music render piece.js 48 out.wav --stems groups
 npx vos-music clarity-check piece.js 48 --genre upbeat
@@ -252,6 +265,33 @@ npx vos-music clarity-check piece.js 48 --genre upbeat
 mix is (how wet, how thick in the low mids, how crisp the drums, how clean
 between the hits, how wide), then its loudness and true peak. It is advice:
 it never stops a render.
+
+### Level over time
+
+`levels` reads a render that is already on disk, with its stems when it has
+them, and prints the level of each over time: one row a track, one character
+a stretch of time, every row on one scale. It renders nothing and answers at
+once.
+
+```bash
+npx vos-music render piece.js 29 out.wav --stems orbits
+npx vos-music levels out.wav --from 9 --to 12.5 --marks 11.2
+```
+
+```text
+        bar                                             |5
+      drums                                             ██▅▄▄▂▁
+       bass                                             ▆▆▆▆▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇
+        pad ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▅▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▅▅▅▅▅▅▄▄▅▅▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆
+         fx                 ▁▂▃▃▃▃▃▄▄▄▄▅▅▅▅▅▅▆▆▆▆▇▇▇▇▇▇▇▆
+```
+
+It is a picture for a reader that cannot hear, such as a coding agent: when
+each part sounds, how loud it is beside the others, and the shape of a moment
+(here, a swell that rises into bar 5). The ruler numbers the bars from the
+render's facts, `--marks` puts a `|` at a moment in seconds, a shorter stretch
+is drawn finer, and `--json` gives every column in dBFS. It shows level and
+nothing else: not pitch, not tone, and not whether the piece sounds good.
 
 ### A patch from a recording
 

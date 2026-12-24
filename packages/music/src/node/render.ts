@@ -11,7 +11,7 @@ import type { PackRequest } from '../sounds/packs.ts'
 import { filesIn } from '../sounds/dir.ts'
 import { PACKS_PATH, SampleMap, SOUNDS_PATH, type SoundLicense, type SoundSet } from '../sounds/samples.ts'
 import { loadPacks, readPackFile } from './packs.ts'
-import type { CAL, MixInput } from '../voice/engine.ts'
+import type { CAL, MixInput, SwellHeard } from '../voice/engine.ts'
 import type { VoicingName } from '../voice/params.ts'
 import { resolveEvents, type BounceRequest, type VoiceEvent } from '../voice/resolve.ts'
 import { voiceBundle } from './bundle.ts'
@@ -66,6 +66,8 @@ export interface RenderEventsResult {
   missing: string[]
   /** Distinct out-of-range sample selections, for review without changing playback. */
   sampleWarnings?: string[]
+  /** every reverse swell the render played, measured as it was made: where it lands and how far it rises */
+  swells: SwellHeard[]
   /** sound files the page could not fetch or decode */
   failedUrls: string[]
   /** the same files by the names they have in the sounds directory or in their pack */
@@ -217,7 +219,7 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
       stems = []
       for (let k = 0; k < stemCount; k++) stems.push(await layer(k + 1))
     }
-    return { stems, mixRead, audio, sampleRate: sr, renderMs: info.renderMs, missing: [...missing], sampleWarnings: [...sampleWarnings], failedUrls: info.failed, failedFiles: (info.failed as string[]).map(fileName), played, sounds: { set: opts.sounds ?? null, version: SOUNDS_VERSION }, browser: browser.version() }
+    return { stems, mixRead, audio, sampleRate: sr, renderMs: info.renderMs, missing: [...missing], sampleWarnings: [...sampleWarnings], swells: (info.swells as SwellHeard[] | undefined) ?? [], failedUrls: info.failed, failedFiles: (info.failed as string[]).map(fileName), played, sounds: { set: opts.sounds ?? null, version: SOUNDS_VERSION }, browser: browser.version() }
   } catch (e) {
     throw new Error(`voice render failed: ${(e as Error).message}${errors.length ? `\npage errors:\n${errors.join('\n')}` : ''}`)
   } finally {

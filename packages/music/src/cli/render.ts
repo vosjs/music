@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 import { pieceFacts } from '../checks/facts.ts'
 import { soundingEvents } from '../checks/sounding.ts'
 import { encodeWav24, missedLoudness } from '../master/index.ts'
-import { barSpan, launchBrowser, lostFiles, parseBars, renderDiff, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
+import { adviceLine, barSpan, launchBrowser, lostFiles, parseBars, renderDiff, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
 import { SOUND_SETS, type SoundSet } from '../sounds/index.ts'
 import { typed, usage, type Command } from './command.ts'
 
@@ -12,7 +12,7 @@ export const render: Command = {
   name: 'render',
   summary: 'a piece to a mastered 24-bit WAV, with what made it and what it is written beside it',
   usage: [
-    '<piece.js> <seconds> <out.wav> [--set cc0|cc-by] [--sounds <dir>] [--pinned] [--stems groups|parts|orbits] [--determinism]',
+    '<piece.js> <seconds> <out.wav> [--set cc0|cc-by] [--sounds <dir>] [--pinned] [--stems groups|parts|orbits] [--jobs <n>] [--determinism]',
     '<piece.js> <out.wav> --bars <a>..<b> [--times <n>] [the same flags]',
   ],
   help: `A render plays whatever the piece names, sound packs it loads with samples() included (a relative pack is
@@ -41,9 +41,16 @@ a picture of the piece is drawn from.
           chain (no limiter), and every stem is written at one common gain, so the files add up to the mix
           as it stood before the limiter. <out.wav>.stems/stems.json says what each stem holds, the gain,
           how far the sum is from the mix, and each stem's own provenance.
+--jobs    how many of the stems' renders run at once. A stem is one more render of the whole piece. Left out,
+          it follows the machine: its cores less two, at least 4 and at most 16. It changes how long the
+          stems take and nothing in them.
 --determinism renders the piece a second time in its own browser launch and refuses (exits 3, writes
           nothing) when the two renders differ by more than -120 dBFS anywhere; the 100 ms windows that
           differ are listed. The engine renders bit-identically run to run, so any difference is a bug.
+
+A line that starts \`advice:\` names something that plays, but probably not as it was meant: a reverse swell
+that does not rise (measured as it is rendered), or a bus clipper driven by clipdb with no clipceil. It is
+advice: the audio is written as the piece says and the exit code is not changed.
 
 Exits 1 when a sound the piece names is missing, when a setting of mix() or master() changes nothing (a
 misspelt name, or one this engine does not have: the audio is written and the setting is named) or when a held
@@ -54,7 +61,8 @@ render is refused, 3 when --determinism finds two renders that differ.`,
     const soundsDir = flag('--sounds')
     const set = flag('--set') as SoundSet | undefined
     const by = flag('--stems') as 'groups' | 'parts' | 'orbits' | undefined
-    const barsArg = flag('--bars'), timesArg = flag('--times')
+    const barsArg = flag('--bars'), timesArg = flag('--times'), jobsArg = flag('--jobs')
+    const jobs = jobsArg === undefined ? undefined : Number(jobsArg)
     const pinned = args.includes('--pinned')
     if (pinned) args.splice(args.indexOf('--pinned'), 1)
     const determinism = args.includes('--determinism')
@@ -65,7 +73,7 @@ render is refused, 3 when --determinism finds two renders that differ.`,
     const [fileArg, secs, outArg] = bars && args.length === 2 ? [args[0], undefined, args[1]] : args
     const file = fileArg && typed(at, fileArg), out = outArg && typed(at, outArg)
     const badBars = (barsArg !== undefined && !bars) || (timesArg !== undefined && (!bars || !(Number.isInteger(times) && times >= 1)))
-    if (!file || (!secs && !bars) || !out || badBars || (set && !SOUND_SETS.includes(set)) || (by && !['groups', 'parts', 'orbits'].includes(by))) { console.error(usage(render, at)); return 2 }
+    if (!file || (!secs && !bars) || !out || badBars || (jobs !== undefined && !(Number.isInteger(jobs) && jobs >= 1)) || (set && !SOUND_SETS.includes(set)) || (by && !['groups', 'parts', 'orbits'].includes(by))) { console.error(usage(render, at)); return 2 }
     const code = readFileSync(file, 'utf8')
     const span = bars ? barSpan(code, bars[0], bars[1]) : null
     if (span && secs && span.to > Number(secs) + 1e-6) {
@@ -78,7 +86,7 @@ render is refused, 3 when --determinism finds two renders that differ.`,
     let r: RenderPieceResult
     try {
       const opts = { seconds, sounds: set, soundsDir, browser, packsDir: dirname(file), ...(span ? { excerpt: { from: span.from, times } } : {}) }
-      st = by ? await renderStems(code, { ...opts, by }) : null
+      st = by ? await renderStems(code, { ...opts, by, concurrency: jobs }) : null
       r = st ? st.piece : await renderPiece(code, opts)
     } catch (e) {
       if (!(e instanceof SoundSetError)) throw e
@@ -143,6 +151,7 @@ render is refused, 3 when --determinism finds two renders that differ.`,
     if (r.missing.length) console.log(`missing sounds (silent): ${r.missing.join(', ')}`)
     if (r.failedUrls.length) console.log(`sound files that did not load (silent): ${lostFiles(r.failedFiles)}`)
     if (r.ignored.length) console.log(`settings with no effect: ${r.ignored.join(', ')}`)
+    for (const a of r.advice) console.log(`advice: ${adviceLine(a)}`)
     return r.missing.length || r.failedUrls.length || r.ignored.length ? 1 : 0
   },
 }

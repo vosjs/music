@@ -5,7 +5,9 @@
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { ARRANGEMENT_TARGETS, checkArrangement, checkClarity, checkNotes, formatArrangementReport, formatClarityReport, formatNotesReport, STOCK_GROUPS, type StockGroup } from '../checks/index.ts'
-import { lostFiles, renderStems, SoundSetError } from '../node/index.ts'
+import { clipperAdvice, lostFiles, renderStems, SoundSetError, type Advice } from '../node/index.ts'
+import { evaluate } from '../pattern/index.ts'
+import type { MixInput } from '../voice/engine.ts'
 import { SOUND_SETS, type SoundSet } from '../sounds/index.ts'
 import { read, typed, usage, type Command } from './command.ts'
 
@@ -22,7 +24,8 @@ piece sounds good.
 --genre      names the stock group the clarity rows compare with. --noise-bed says the genre carries a
              noise bed on purpose.
 --set        holds the render to a sound set (a piece for a CC0 release is checked with --set cc0).
---no-render  skips the audio rows (no sounds directory needed).
+--no-render  skips the audio rows (no sounds directory needed). The settings, the notes and the arrangement
+             are still read, in well under a second.
 --drop       leaves out the targets measured on the named corpora (stock, id4, ours, gmd, rule).
 --md         the report as Markdown tables. --json: the report as data.
 
@@ -40,6 +43,9 @@ Exits 0 whatever the rows say.`,
     if (opt('--genre') && !genre) { console.error(`--genre is one of ${STOCK_GROUPS.join(', ')}`); return 2 }
 
     const audio: Row[] = []
+    const row = (a: Advice): Row => ({ item: a.item, measured: a.found, target: a.wants, result: 'advice', reason: a.why })
+    // what the settings say with no render: read from the piece's own mix()
+    const settings: Row[] = clipperAdvice(evaluate(code).automation(seconds) as MixInput | undefined).map(row)
     let clarity = ''
     let clarityJson: unknown
     if (!has('--no-render')) {
@@ -59,6 +65,7 @@ Exits 0 whatever the rows say.`,
         say('loudness before the master', `${m.lufsIn.toFixed(1)} LUFS`, '-20 to -12 LUFS', m.lufsIn >= -20 && m.lufsIn <= -12, m.lufsIn > -12 ? 'the mix arrives hot: the limiter will work on every hit' : m.lufsIn < -20 ? 'the mix arrives quiet' : '')
         say('loudness', `${m.lufs.toFixed(1)} LUFS`, 'the piece\'s own master() target, if it sets one', null, `trim ${m.trimDb.toFixed(1)} dB`)
         say('true peak', `${m.truePeak.toFixed(1)} dBTP`, '-1 dBTP or under', m.truePeak <= -0.95, '')
+        audio.push(...r.advice.filter((a) => a.from === 'heard').map(row))
         say('limiting', `${m.maxGrDb.toFixed(1)} dB at most`, '3 dB or less', m.maxGrDb <= 3.05, m.maxGrDb > 3.05 ? 'the limiter is doing the mix\'s work: lower the loud parts instead' : '')
         say('licences heard', p.licenses.join(' + ') || 'synth sources only', set ? `only ${set} sounds` : 'whatever the piece names', null,
           [...p.credits.map((c) => `credit owed: ${c.sound} (${c.license})`), ...p.packs.map((x) => `from outside the engine: ${x}`)].join('; '))
@@ -73,7 +80,7 @@ Exits 0 whatever the rows say.`,
     const targetsReport = formatArrangementReport(arr, md)
 
     if (has('--json')) {
-      console.log(JSON.stringify({ file, seconds, audio, clarity: clarityJson, notes, arrangement: arr }, null, 1))
+      console.log(JSON.stringify({ file, seconds, audio, settings, clarity: clarityJson, notes, arrangement: arr }, null, 1))
       return 0
     }
     const table = (rows: Row[]) => rows.map((r) => `${r.result.padEnd(6)}  ${r.item.padEnd(28)}  ${r.measured.padEnd(22)}  ${r.target.padEnd(30)}  ${r.reason}`).join('\n')
@@ -81,6 +88,7 @@ Exits 0 whatever the rows say.`,
     console.log('Every row is advice. A piece can pass every row and still sound wrong, and nobody has listened.\n')
     if (audio.length) console.log(`## The render\n\n${table(audio)}\n`)
     if (clarity) console.log(`## Clarity${genre ? `, beside the ${genre} stock group` : ' (no stock group named: --genre)'}\n\n${clarity}\n`)
+    if (settings.length) console.log(`## Settings\n\n${table(settings)}\n`)
     console.log(`## Notes\n\n${formatNotesReport(notes, md)}\n`)
     console.log(`## Arrangement, beside the targets\n\n${targetsReport}\n`)
     return 0

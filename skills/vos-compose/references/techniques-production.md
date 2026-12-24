@@ -65,8 +65,13 @@ mix(3, { wet: "<1!7 [1 1 1 0]>" })                     // the piano's reverb is 
 
 ### A reverse swell of the piece's own material
 
-`swell` takes a length in seconds. The note renders alone with its sends, the result is reversed and placed so that
-it ends on the note's own onset. The forward note is not played, so the real chord stays a separate part.
+`swell` takes a length in seconds. The first that many seconds of the note, rendered alone with its sends, are
+reversed and placed so that they end on the note's own onset. The forward note is not played, so the real chord
+stays a separate part. What rises in a swell is the note dying away, played backwards: write a note that is over
+well inside the swell's length (a piano chord, or a synth stab of `.clip(0.1)`) under a long reverb. A held note,
+or a sample that comes up slowly such as a string section, is still at full level at the end of those seconds, so
+its swell starts loud and falls into the downbeat. A render measures every swell and says when one does not rise:
+`advice: swell into 11.21 s: falls 12.1 dB`.
 `swellat` (cycles) moves the target; notes with the same target swell as one group. When: into a chord or hit the
 piece already has, in genres where a noise riser is wrong. How often: once.
 

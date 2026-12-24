@@ -25,7 +25,10 @@
 // compressor hears a little less with its return gone, so on a compressed bus the difference also holds
 // the small change in its gain.)
 //
-// Cost. A stem is one more render of the whole piece, and the renders run side by side (`concurrency`).
+// Cost. A stem is one more render of the whole piece, and the renders run side by side (`concurrency`): as
+// many at once as the machine has cores to give them (`sideBySide`), since each render is its own thread of
+// work. How many run at once changes how long the stems take and nothing in them.
+import { availableParallelism } from 'node:os'
 import type { Browser } from 'playwright'
 import { buildElements, partsOf, type PartRole } from '../checks/notes.ts'
 import type { Stereo } from '../master/loudness.ts'
@@ -47,7 +50,7 @@ export interface RenderStemsOptions extends RenderPieceOptions {
   roles?: Record<string, PartRole>
   /** also give the reverb and delay returns alone (one more render) */
   returns?: boolean
-  /** how many renders run at once (default 4) */
+  /** how many renders run at once (default: `sideBySide()`, from the machine's cores) */
   concurrency?: number
   /** called as each render finishes (the full mix, each stem, the returns): how many are done, of how many */
   onRender?: (done: number, total: number) => void
@@ -86,6 +89,11 @@ export interface RenderStemsResult {
   ms: number
 }
 
+
+/** How many renders to run at once on a machine with `cores` cores: two cores are left for the browser and
+ *  the rest of the machine, never fewer than 4 at once (what a small machine was always given) and never more
+ *  than 16 (each render holds the whole piece in memory). */
+export const sideBySide = (cores: number = availableParallelism()): number => Math.max(4, Math.min(16, Math.floor(cores) - 2))
 
 /** sample peak of a stereo buffer in dBFS */
 export function peakDb(a: Stereo): number {
@@ -134,7 +142,7 @@ export async function renderStems(code: string, opts: RenderStemsOptions): Promi
     ...(opts.returns ? [() => renderEvents(events, { ...base, mix: dryMix() })] : []),
   ]
   try {
-    const done = await pool(jobs, Math.max(1, opts.concurrency ?? 4), opts.onRender)
+    const done = await pool(jobs, Math.max(1, Math.floor(opts.concurrency ?? sideBySide())), opts.onRender)
     const full = done[0]
     // a stretch of the piece: every render but the full one is cut here, the full one by finishPiece
     const ex = opts.excerpt
