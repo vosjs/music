@@ -32,6 +32,7 @@ import { formantShift } from './psola.ts'
 import { duckCurveOf, duckHoldSeconds, duckSegments, perTarget, type DuckCurve } from './duck.ts'
 import { drumbus, drumbusComp, drumbusLatency, drumbusTransient, usesDrumbus } from './drumbus.ts'
 import { applyGroove, FUNK_WORKLETS, pitchMoves, rotary, usesFunk, usesRotary, usesWah, vocoder, vocoderOn, vocoderSource, wah } from './funk.ts'
+import { guitaramp, guitarampLatency, usesGuitaramp } from './guitaramp.ts'
 import { addAutoSub, comb, combHz, flanger, FX2_WORKLETS, msTools, newPhaser, phaserN, ringTime, syllableAt, transient, usesFx2, wshaper, wsola } from './fx2.ts'
 import { ampEnvelope, envAt, midiToHz, normalize, noteToMidi, rcEnvAt, RC_END, RC_XFADE, scheduleEnvRC, subEnvelope, voicing, type Voicing, type VoicingName } from './params.ts'
 
@@ -705,7 +706,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     // an oversampled clipper on a bus or the master delays it by OS_LATENCY: the voices feeding it start that much
     // earlier, so the bus still lands on time
     const clipLat = (P?: Record<string, any>) => (P && P.clipper !== undefined && P.clipper !== null ? OS_LATENCY['4x'] / sr : 0) +
-      (P && P.wshape !== undefined && P.wshape !== null ? OS_LATENCY['4x'] / sr : 0) + drumbusLatency(P) / sr
+      (P && P.wshape !== undefined && P.wshape !== null ? OS_LATENCY['4x'] / sr : 0) + (drumbusLatency(P) + guitarampLatency(P)) / sr
     const masterLat = clipLat(mixP?.master)
     const busLat = (n: number) => clipLat(busP(n))
     // ducking lists (`duck("2:3")`, one depth / onset / release / dB per target) and low-band-only ducking
@@ -873,6 +874,7 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       if (usesWah(P)) h = wah(ctx, h, P, 0, Infinity, 2)
       if (has('sat')) h = saturation(ctx, h, P)
       if (has('wshape')) h = wshaper(ctx, h, P, 0)
+      if (usesGuitaramp(P)) h = guitaramp(ctx, h, P)
       if (has('ott')) h = ott(ctx, h, P, 0, 2)
       if (has('tattack') || has('tsustain')) h = transient(ctx, h, P, 0, Infinity)
       if (usesDrumbus(P)) h = drumbus(ctx, h, P, 0, Infinity)

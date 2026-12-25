@@ -15,6 +15,7 @@ export const BUS_SETTINGS: ReadonlySet<string> = new Set([
   'autowah', 'wah', 'wahq', 'wahlo', 'wahhi', 'wahattack', 'wahrelease', 'wahtype', 'wahsens', 'wahmix',
   'sat', 'sattype', 'satmix', 'satsub',
   'wshape', 'wsdrive', 'wsmix', 'wsbias', 'wsout',
+  'guitaramp', 'ampgain', 'ampbass', 'ampmid', 'amptreble', 'ampout', 'cab',
   'ott', 'ottxlow', 'ottxhigh', 'otttime', 'ottup', 'ottdown', 'ottlow', 'ottmid', 'otthigh', 'ottgain',
   'tattack', 'tsustain',
   'drumbus', 'drumtype', 'drumcomp', 'drumcrunch', 'drumdamp', 'drumpunch', 'drumbody', 'drumboom', 'drumboomhz', 'drumboomdecay', 'drummix',

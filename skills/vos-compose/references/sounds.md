@@ -95,8 +95,18 @@ Names in brackets are aliases that play the same sound.
 | bass | `bass_finger` (`gm_electric_bass_finger`) | fingered electric bass, E1 to C4, sounds at written pitch. `.vlayers(1)`: 3 layers x 2 takes; `.vlayers(2)`: the whole recording, 4 layers x 4 takes |
 | | `bass_finger_stac`, `bass_stac`, `bass_ghost` | the same bass's staccato notes (E1 to C4, 3 takes); a second, darker bass's staccato notes (E1 to G3, 3 takes) and its ghost notes (dead, fret-hand muted; 2 layers x 3 takes, at their recorded level under `bass_stac`). The funk bass line: sustained or staccato notes with ghosts between them |
 | | `bass_scrape` | 4 pick scrapes along the wound strings by `n`. A fill into a section |
+| | `bass_electric`, `bass_pick`, `bass_vintage` | another electric bass played with fingers, with a pick, and in a darker tone; long notes, E1 to F#3, 2 takes |
 | | `bass_upright` (`gm_acoustic_bass`, `gm_contrabass`) | upright bass, plucked, F#1 to A3. `.vlayers(1)`: 3 layers x 2 takes |
 | guitar | `guitar_clean` (`gm_electric_guitar_clean`) | clean electric, direct, E2 to C6. `.vlayers(1)`: 3 layers x 2 takes |
+| | `guitar_electric` | electric guitar on the bridge pickup, the raw signal with no amplifier, C2 to C#6, 2 touches x 3 takes. Put it through `guitaramp` on its bus |
+| | `guitar_palm` | the same guitar palm muted, C2 to B4, 3 takes |
+| | `guitar_harmonic` | the same guitar's natural harmonics, E3 to C6 (the note you hear), 2 takes |
+| | `guitar_nylon` | nylon-string guitar, E2 to B5, 3 touches x 2 takes |
+| | `guitar_steel` | steel-string acoustic guitar, E2 to C6, 3 touches x 2 takes |
+| | `guitar_twang` | hollow-body electric on its pickup, E2 to D6, 3 touches x 3 takes. Dry or through `guitaramp` |
+| | `guitar_legato` | the same guitar's hammer-ons, no pick attack, E2 to A#5, 2 takes. Place one after a picked `guitar_twang` note |
+| | `guitar_banjo` | six-string banjo tuned as a guitar, E2 to B4, short, up to 3 takes |
+| | `guitar_slide` | 9 slides and scrapes by `n`: 0-1 pick slides, 2-4 long falling pick scrapes, 5 a slide over the fretboard, 6 a bottleneck slide, 7 a low guitar and 8 a bass sliding down |
 | | `guitar_jazz`, `guitar_jazz_soft` | archtop on the pickup, E2 to C6; the soft one is the thumb layer |
 | | `guitar_hammer` | hammer-ons, no pick attack, E2 to E5. Place one after a picked note |
 | | `guitar_stac` | picked and damped, E2 to E5 |
