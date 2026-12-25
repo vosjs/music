@@ -10,7 +10,7 @@ export { lead, line, cast, approachNotes, parseChord, voiceLead, type LeadOption
 export { wchoose, chooseCycles, randcat, wchooseCycles, wrandcat, squeeze } from './variation.ts'
 export { Lane, Mixer, ramp, resolveLanes, sampleNumber, shapeProgress, CONTROL_DT, type Automation } from './automation.ts'
 export { INSTRUMENT_NAMES, type InstrumentOptions } from './instruments.ts'
-export { evaluate, queryEvents, transpile, type Bounce, type PartInfo, type Piece, type PatternEvent } from './evaluate.ts'
+export { evaluate, queryEvents, transpile, type Bounce, type PartInfo, type Piece, type PatternEvent, type Seat } from './evaluate.ts'
 export { randAt, perlinAt, setRandomShift } from './random.ts'
 export { noteToMidi, midiToFlatName, scaleNote, voiceChord, unknownChords } from './theory.ts'
 

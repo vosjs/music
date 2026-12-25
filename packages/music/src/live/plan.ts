@@ -24,6 +24,8 @@ export interface StemPart {
   name: string
   /** what the notes checker takes the part for */
   role: PartRole
+  /** the seat the part is cast in and the members it plays, where the piece declares one with cast() */
+  seat?: { name: string; members: string[] }
   /** the sound most of its events play */
   sound: string
   /** the orbits (buses) its events go to */
@@ -58,7 +60,7 @@ export function planStems(code: string, seconds: number, by: StemBy = 'groups', 
     const name = info.label ?? written[index]?.ident ?? sound
     // a role the caller names for the part wins over the checker's reading, whatever the part plays
     const named = roles[name] ?? roles[sound]
-    return { index, line: info.line, name, role: named ?? role.get(index) ?? 'other', sound, orbits: [...new Set(mine.map(orbitOf))].sort((a, b) => a - b), events: mine.length }
+    return { index, line: info.line, name, role: named ?? role.get(index) ?? 'other', sound, orbits: [...new Set(mine.map(orbitOf))].sort((a, b) => a - b), events: mine.length, ...(written[index]?.seat && { seat: written[index].seat }) }
   })
   const width = String(parts.length).length
   const nameOf = (p: StemPart): string | null => {
@@ -174,7 +176,7 @@ export function planLive(code: string, opts: { seconds?: number | null; defaultS
   const parts: MapPart[] = plan.parts.map((p) => {
     const info = piece.partInfo[p.index]
     const statement: Statement = { part: p.index, from: labelLine(lines, p.line), line: p.line, to: byLine.get(p.line)?.to ?? p.line }
-    return { label: info?.label, name: p.name, role: p.role, statement }
+    return { label: info?.label, name: p.name, role: p.role, ...(p.seat && { seat: p.seat }), statement }
   })
   const { partOf } = plan
   const view = buildView({ events: plan.events, partOf, parts, cps: piece.cps, seconds, pitchOf })

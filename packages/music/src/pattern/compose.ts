@@ -588,6 +588,18 @@ const CAST_OWN = ['seat', 'bars']
 /** what cast() returns: each member, heard only in its bars, and the plan as it was read */
 export type Cast = Record<string, Pattern> & { readonly seat: string; readonly bars: readonly (readonly string[])[] }
 
+/** told of a member that has a note starting in the stretch being read, or (`sounds` false) that was read and has none */
+type CastListener = (cast: Cast, member: string, sounds: boolean) => void
+let castListener: CastListener | undefined
+
+/** Runs `read`, which queries patterns, and tells `listener` which members of which casts they are made of. It
+ *  watches the reading and changes nothing in it: the events are the ones the patterns give without it. */
+export function hearingCasts<T>(listener: CastListener, read: () => T): T {
+  const before = castListener
+  castListener = listener
+  try { return read() } finally { castListener = before }
+}
+
 /**
  * cast(seat, members, plan): who holds a seat, a bar at a time. A seat is one job in the piece (the bass,
  * the tops) that several parts hold in turn. `members` names them: { call, growl, turn }. `plan` names who
@@ -627,7 +639,14 @@ export function cast(seat: string, members: Record<string, any>, plan: string): 
   }
 
   const out: Record<string, Pattern> = {}
-  for (const n of names) out[n] = reify(members[n]).mask(slowcat(...bars.map((who) => who.includes(n))))
+  for (const n of names) {
+    const mine = reify(members[n]).mask(slowcat(...bars.map((who) => who.includes(n))))
+    out[n] = new Pattern((span) => {
+      const haps = mine.query(span)
+      castListener?.(out as Cast, n, haps.some((h) => h.hasOnset()))
+      return haps
+    })
+  }
   Object.defineProperty(out, 'seat', { value: seat })
   Object.defineProperty(out, 'bars', { value: bars.map((who) => Object.freeze([...who])) })
   return out as Cast

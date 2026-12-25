@@ -64,3 +64,38 @@ test('a whole piece: every check answers, and the report is text', () => {
   assert.match(text, /^PASS  breaths: longest stretch without a 1-beat rest: 1\.7 bars$/m)
   assert.match(formatNotesReport(r, true), /^\| breaths \| longest stretch without a 1-beat rest: 1\.7 bars \| <= 4 bars \| melody \(b\) Phrase \| PASS \|$/m)
 })
+
+// a bass seat with a sub under it, an answer of pure noise, and tops that take turns
+const CAST = `setcpm(43)
+const bass = cast('bass', { call: note("e1 ~ e1 g1"), dirt: s("pink*2"), turn: note("<e1 d1>") }, 'call dirt call dirt | call dirt turn turn')
+const tops = cast('tops', { hats: s("hh*8"), ride: s("rd*8") }, 'hats*6 ride*2 | hats*6 ~*2')
+// part: Low
+$: bass.call.s("sine")
+// part: Noise bass
+$: bass.dirt.hpf(200)
+// part: Reese
+$: stack(bass.turn.s("sine"), bass.turn.add(note(12)).s("supersaw"))
+// part: Hats
+$: tops.hats
+// part: Ride
+$: tops.ride
+$: s("bd*4")
+`
+
+test('the members of a bass seat are one bass, and the seat is read as its plan is written', () => {
+  const r = checkNotes('synthetic', CAST, 32 / (43 / 60))
+  assert.deepEqual(r.elements.map((e) => [e.role, e.label, e.poly]), [['drums', 'drums', 0], ['bass', 'Low', 0]])
+  assert.deepEqual(r.elements[1].doubles, ['Noise bass', 'Reese'])
+  const row = (item: string) => r.rows.find((x) => x.item === item)!
+  assert.equal(row('who plays: bass').measured, '(call dirt call dirt call dirt turn*2) x4; the same holder for 2 bars at most')
+  assert.equal(row('who plays: tops').measured, 'hats*6 ride*2 | hats*6 ~*2 | hats*6 ride*2 | hats*6 ~*2; the same holder for 6 bars at most')
+  assert.equal(row('parts in blocks').result, 'PASS')
+  assert.doesNotMatch(row('unchanged repeats').measured, /Low|Reese/)
+})
+
+test('a member no bar gives a note, and a seat one member keeps too long, are said', () => {
+  const r = checkNotes('synthetic', `setcpm(30)\nconst b = cast('bass', { a: note("c2"), z: note("g2") }, 'a')\n$: b.a.s("sine")\n$: b.z.s("sine")\n`, 48)
+  const seat = r.rows.find((x) => x.item === 'who plays: bass')!
+  assert.equal(seat.result, 'FAIL')
+  assert.equal(seat.measured, '(a*8) x3; the same holder for 24 bars at most; never heard: z')
+})
