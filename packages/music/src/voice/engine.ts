@@ -112,7 +112,8 @@ export interface MixInput { buses?: Record<number, Record<string, any>>; master?
  *  Piece time is shifted: `begin` says the context time at which a piece time sounds, and nothing before that
  *  piece time is played but the notes that are still sounding there, picked up where they are (`chase`). */
 export interface LiveRun {
-  ctx: AudioContext
+  /** the running context the pass plays in, or an offline one it is rendered ahead in (src/live/ahead.ts) */
+  ctx: BaseAudioContext
   /** where the pass's master ends */
   out: AudioNode
   /** the worklet modules `ctx` already has (one set for the context: a module is added once) */
@@ -2047,7 +2048,8 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     // the whole piece instead of with what is sounding.
     if (!opts.windows) for (const e of evs) playEvent(e)
     else {
-      const WIN = run ? LIVE_WINDOW : RENDER_WINDOW, keep = run ? 0.5 : RENDER_KEEP
+      // (a pass rendered ahead has to be quicker than the clock: a voice that is over is let go as a render's is)
+      const WIN = run ? LIVE_WINDOW : RENDER_WINDOW, keep = run && !(run.ctx instanceof OfflineAudioContext) ? 0.5 : RENDER_KEEP
       const windows = new Map<number, Ev[]>()
       for (const e of evs) { const k = Math.floor(e.t / WIN); if (!windows.has(k)) windows.set(k, []); windows.get(k)!.push(e) }
       const live: { stopAt: number; outs: AudioNode[]; release: () => void }[] = []

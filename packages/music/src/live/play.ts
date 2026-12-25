@@ -23,6 +23,11 @@
 // can be held by other work: when the player's beats come late it builds further ahead of the clock, and comes
 // back to its usual lead once they are on time again.
 //
+// A piece may need more of the audio thread than a machine has to give it, and what is late there is heard as a
+// crackle. A player whose context has dropped sound takes over from itself with a pass that is rendered a few
+// seconds ahead (ahead.ts). A change by hand goes back to voices in the context, where it is heard at once, and the
+// render takes over again a moment later.
+//
 // playLive() does not patch AudioNode (the exact summing a render uses, src/voice/junction.ts): a player's
 // output is not held to the bit.
 import { soundFile } from '../sounds/files.ts'
@@ -37,6 +42,7 @@ import '../voice/worklets/pluck-synth.ts'
 import '../voice/worklets/fm.ts'
 import '../voice/worklets/voice.ts'
 import '../voice/worklets/wavetable.ts'
+import { aheadPass, blocksOf, giveWay, CROSS, replay } from './ahead.ts'
 import { clockNode, leadAfter } from './clock.ts'
 import { limiterDelay, limiterNode, limiterSettings } from './limiter.ts'
 import { type LivePlan, PieceError } from './plan.ts'
@@ -62,6 +68,9 @@ export interface PlayOptions {
   /** the level the piece is played at, dB, before the limiter: 0 unless given. The `trimDb` finishMaster answers
    *  for the piece plays it at the level of that file. */
   trim?: number
+  /** Render the piece a few seconds ahead of the clock and play what was rendered: 'auto' (the default) once the
+   *  context has dropped sound, true as soon as it has started, false never. */
+  ahead?: boolean | 'auto'
   /** where the sound set is published (the set's own host when not given) */
   base?: string
   seed?: number
@@ -95,6 +104,8 @@ export interface LivePlayer {
   /** what the first start said (null for a player made paused) */
   readonly started: LiveStarted | null
   readonly playing: boolean
+  /** what is sounding was rendered ahead of the clock (see PlayOptions.ahead) */
+  readonly ahead: boolean
   /** the piece time that is sounding, or that the player rests at, seconds */
   position(): number
   /** Play from a piece time (where the player rests when not given), with a stretch going round when one is
@@ -149,7 +160,28 @@ const GATE_TC = 0.008
 const modulesOf = new WeakMap<BaseAudioContext, Set<string>>()
 const linear = (db: number) => (Number.isFinite(db) ? 10 ** (db / 20) : 1)
 
-interface Pass { run: LiveRun; out: GainNode; at: number; from: number; seconds: number; until?: number }
+/** how long after a start or a change by hand a rendered pass takes over, seconds */
+const AHEAD_AFTER = 1
+/** how much of the piece before it such a pass renders unheard, seconds */
+const AHEAD_BEFORE = 1.5
+/** the longest stretch going round that is rendered once and kept, seconds, and how much of it must be in hand before
+ *  a round is played from it */
+const ROUND_KEPT = 30
+const ROUND_READY = 1
+/** how long a piece whose render did not keep up is played by voices in the context before a render is tried again, seconds */
+const AHEAD_AGAIN = 20
+/** how much of the wall clock a context may fall behind in AHEAD_WATCH seconds before its sound counts as dropped */
+const AHEAD_BEHIND = 0.05
+const AHEAD_WATCH = 2
+
+/** how often a context has run out of sound to play, where the browser says */
+const underruns = (ctx: AudioContext): number | undefined => {
+  const s = (ctx as any).playbackStats ?? (ctx as any).playoutStats
+  const n = s?.underrunEvents ?? s?.fallbackFramesEvents
+  return typeof n === 'number' ? n : undefined
+}
+
+interface Pass { run: LiveRun; over?: Pass; ahead?: { halt: (room?: number) => number }; out: GainNode; at: number; from: number; seconds: number; until?: number }
 type Take = 'over' | { from: number; at?: number }
 
 /** Play a planned piece. Resolves when its first notes are set (or, paused, when its sounds are in). */
@@ -187,6 +219,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
   const beat = () => {
     if (!ticks.size && !waits.size) return
     const now = performance.now() / 1000
+    watch(now)
     if (beatAt >= 0) lead = leadAfter(lead, now - beatAt, LIVE_AHEAD)
     beatAt = now
     for (const tick of [...ticks]) tick()
@@ -217,6 +250,27 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
   let roundWait: (() => void) | undefined
   let endWait: (() => void) | undefined
   const unfollow = () => { roundWait?.(); endWait?.(); roundWait = endWait = undefined }
+  // Rendered ahead: whether this piece is, how long a rendered pass took to have its first blocks in hand, and what
+  // waits to go over to one.
+  let heavy = opts.ahead === true
+  let rendering = 0.8
+  let settling: (() => void) | undefined
+  /** the context time voices in the context were last started at (the rounds of a loop do not count) */
+  let voicesFrom = 0
+  /** no render before this context time: the last one did not keep up */
+  let notBefore = 0
+  /** the passes of voices in the context that were taken over and still ring */
+  const ringing = new Set<Pass>()
+  /** a stretch that goes round, rendered once: the plan and the levels it is of, and its sound so far */
+  let round: { plan: LivePlan; from: number; until: number; mark: number; kept: AudioBuffer[]; count: number } | null = null
+  /** moves when what is heard of the rows does */
+  let mark = 0
+  const roundOf = (): typeof round => {
+    const r = range(plans)
+    return round && r && round.plan === plans && round.mark === mark && round.from === r[0] && round.until === r[1] ? round : null
+  }
+  /** the round in hand far enough to be played */
+  const roundReady = () => { const k = roundOf(); return k && k.kept.length >= Math.min(k.count, blocksOf(k.until - k.from + ROUND_READY, ctx.sampleRate)) ? k : null }
   /** how long the last pass took from its begin to its first stretch standing built, seconds */
   let building = 0.05
   // the rows that are heard, and every gate that stands (a voice's, with the row it belongs to)
@@ -230,6 +284,8 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
   const LEVEL_TC = 0.02
 
   const range = (p: LivePlan): [number, number] | null => (loop === true ? [0, p.seconds] : Array.isArray(loop) && loop[1] - loop[0] > 0.01 ? [Math.max(0, loop[0]), Math.min(p.seconds, loop[1])] : null)
+  /** stop a pass's building `room` seconds off, and answer the context time it is played up to */
+  const halt = (p: Pass, room = 0): number => (p.ahead ? p.ahead.halt(room) : p.run.halt?.(room) ?? ctx.currentTime + room)
   const endOf = (p: Pass) => p.at + ((p.until ?? p.seconds) - p.from)
 
   const file = (url: string) => {
@@ -269,6 +325,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
   /** A pass that was taken over at the context time `at`: left to ring out, then let go, once it has rung
    *  down to nothing or after RING seconds. */
   const retire = (p: Pass, at: number) => {
+    if (!p.ahead) ringing.add(p)
     const ear = ctx.createAnalyser()
     ear.fftSize = RING_FRAMES
     p.out.connect(ear)
@@ -285,16 +342,26 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
       quiet = top < RING_QUIET ? quiet + RING_READ : 0
       return quiet >= RING_QUIET_FOR
     }, () => {
+      ringing.delete(p)
       p.out.gain.setTargetAtTime(0, ctx.currentTime, 0.1)
       setTimeout(() => { p.out.disconnect(); ear.disconnect() }, 800)
     })
+  }
+  /** A render that takes over at the context time `at` holds all that is sounding, its echoes too: every pass before
+   *  it goes at once, and with it its share of a thread that may have too much to do. */
+  const drop = (passes: Iterable<Pass>, at: number) => {
+    for (const p of new Set(passes)) {
+      ringing.delete(p)
+      giveWay(ctx, p.out, at)
+      when(() => ctx.currentTime >= at + CROSS + 0.05, () => p.out.disconnect())
+    }
   }
   /** what is sounding, cut: every pass stops building and is let go at once */
   const cut = () => {
     unfollow()
     for (const p of [cur, ending]) {
       if (!p) continue
-      p.run.halt?.()
+      halt(p)
       p.out.gain.setTargetAtTime(0, ctx.currentTime, GATE_TC)
       const out = p.out
       setTimeout(() => out.disconnect(), 200)
@@ -302,8 +369,49 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     cur = ending = null
   }
 
+  // The context is watched while voices play in it: sound it had to leave out (where the browser counts it), or a clock
+  // that falls behind the wall's. The first second of a pass is not held against it.
+  let seen: { wall: number; clock: number; under: number | undefined } | null = null
+  const watch = (now: number) => {
+    if (heavy || opts.ahead === false || !cur || cur.ahead || ctx.currentTime < voicesFrom + 1) { seen = null; return }
+    const under = underruns(ctx)
+    if (!seen) { seen = { wall: now, clock: ctx.currentTime, under }; return }
+    const span = now - seen.wall
+    const dropped = under !== undefined ? under > seen.under! : span >= AHEAD_WATCH && span - (ctx.currentTime - seen.clock) > AHEAD_BEHIND * span
+    if (dropped) { heavy = true; seen = null; settle(0) } else if (span >= AHEAD_WATCH) seen = { wall: now, clock: ctx.currentTime, under }
+  }
+  /** a piece that is rendered ahead goes over to its render once nothing has been changed for a moment */
+  const settle = (after = AHEAD_AFTER) => {
+    settling?.()
+    settling = undefined
+    if (!heavy || !playing) return
+    const until = Math.max(notBefore, ctx.currentTime + after)
+    settling = when(() => ctx.currentTime >= until, () => {
+      settling = undefined
+      queue = queue.then(async () => {
+        if (stopped || !playing || !cur || cur.ahead) return
+        const r = range(plans)
+        const short = r && cur.until === r[1] && r[1] - r[0] <= ROUND_KEPT
+        if (short && !roundOf()) await keepRound(plans, r)
+        // (a short stretch goes over to its render where a round begins; one with a while left does so now as well)
+        if (!short || endOf(ending ?? cur) - ctx.currentTime > rendering * 1.5 + 2.5) await start(plans, 'over', undefined, true)
+      }).catch(() => {})
+    })
+  }
+  /** a change by hand while a render is heard: back to voices in the context, which take it at once */
+  let returning = false
+  const byHand = () => {
+    if (!heavy || !playing) return
+    if (!cur?.ahead) { settle(); return }
+    if (returning) return
+    returning = true
+    queue = queue.then(() => { returning = false; return stopped || !playing || !cur?.ahead ? undefined : start(plans, 'over') }).catch(() => {})
+  }
+
+  const inputOf = (plan: LivePlan, l: Awaited<ReturnType<typeof load>>): EngineInput => ({ seconds: plan.seconds, sampleRate: ctx.sampleRate, events: l.play, bounces: l.bounces, cps: plan.cps, seed, mix: plan.mix, rooms: l.rooms, voicing: 'vos', compiled: opts.compiled !== false })
+
   /** start a pass of `plan`: taking over from the pass playing now, or at a place of its own */
-  const start = async (plan: LivePlan, take: Take, cutRows?: Set<number>): Promise<LiveStarted> => {
+  const start = async (plan: LivePlan, take: Take, cutRows?: Set<number>, rendered = false): Promise<LiveStarted> => {
     const l = await load(plan)
     const t1 = performance.now()
     if (stopped) throw new DOMException('The player was stopped', 'AbortError')
@@ -311,65 +419,123 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     out.connect(master)
     const pass = { out, at: 0, from: 0, seconds: plan.seconds } as Pass
     let began = 0
-    pass.run = {
-      ctx, out, modules,
+    let go: (() => void) | undefined
+    const begin: LiveRun['begin'] = () => {
+      const prev = cur
+      began = performance.now()
+      const room = rendered ? rendering * 1.5 + 0.2 : building * 1.5 + 0.05
+      // (a rendered pass is cut where it is taken over, so whoever takes over picks its held notes up)
+      let picksUp = false
+      if (take === 'over' && prev) {
+        // The pass playing now stops building a little way off (the time this one needs to stand built, and
+        // half as much again), and this one plays from the piece time that falls there. A looped piece near
+        // the end of a round has two: while the round that is ending can still be taken over well before
+        // it ends, it is the one taken over, and the round that was waiting for it is let go unplayed.
+        const lands = (p: Pass) => Math.max(p.ahead ? p.at : p.run.built!(), Math.ceil((ctx.currentTime + room) / LIVE_WINDOW) * LIVE_WINDOW)
+        // (with room left after it for the round that follows to be set on time: else the change is the next round's)
+        const from = ending && lands(ending) < endOf(ending) - (lead + room + 0.12) ? ending : prev
+        if (from !== prev) { halt(prev); prev.out.disconnect(); ending = null }
+        picksUp = !!from.ahead
+        pass.at = halt(from, room)
+        // (until then the one it takes over is the one heard: a render is set well over a second off)
+        pass.over = from
+        when(() => ctx.currentTime >= pass.at + 1 || stopped, () => { pass.over = undefined })
+        pass.from = from.from + (pass.at - from.at)
+        // (the round that was waiting was set for the loop as it stood: what follows the ending round now is
+        // the stretch's start if the stretch still ends there, and otherwise the piece going on past it)
+        if (from === prev && ending) {
+          const r = range(plan), was = ending.until ?? ending.seconds
+          pass.from = (r && Math.abs(was - r[1]) < 1e-6 ? r[0] : was) + (pass.at - endOf(ending))
+        }
+        if (rendered) drop([from, ...ringing], pass.at)
+        else retire(from, pass.at)
+      } else {
+        const t = take === 'over' ? { from: rest } : take
+        pass.at = t.at ?? ctx.currentTime + Math.max(LEAD, room)
+        pass.from = t.from
+        // (a round set to follow the one playing)
+        ending = t.at !== undefined ? prev : null
+      }
+      if (take === 'over' || take.at === undefined) voicesFrom = pass.at
+      const r = range(plan)
+      pass.until = r && pass.from < r[1] - 1e-6 ? r[1] : undefined
+      cur = pass
+      limits(plan, pass.at)
+      // (a pass that takes over has the one before it ringing out the notes that are held)
+      // (the gates that stand now are all of passes before this one: those of the rows that are cut shut where
+      // this pass takes over, and are no longer anyone's to open)
+      if (take === 'over' && cutRows?.size) {
+        for (const [g, row] of gates) {
+          if (row === undefined || !cutRows.has(row)) continue
+          g.gain.cancelScheduledValues(pass.at)
+          g.gain.setTargetAtTime(0, pass.at, GATE_TC)
+          gates.delete(g)
+        }
+      }
+      return { at: pass.at, from: pass.from, until: pass.until, chase: take !== 'over' || picksUp || rendered ? true : cutRows?.size ? cutRows : false }
+    }
+    if (rendered) {
+      // (the most it can have left to play, and the time its last notes ring)
+      const r = range(plan)
+      const from = take === 'over' ? position() : take.from
+      const left = (r && from < r[1] ? r[1] - Math.min(from, r[0]) : plan.seconds - Math.min(from, plan.seconds)) + 1
+      const made = await aheadPass({
+        ctx, out, seconds: left + RING, begin, before: take === 'over' ? AHEAD_BEFORE : 0,
+        // (its rows are heard as they stand when each voice is built: a change goes back to voices in the context)
+        gate: (row, g) => { g.gain.value = through(row) },
+        wait: (until, fn) => { when(() => ctx.currentTime >= until || stopped, fn) },
+        onReady: (s) => { rendering = s },
+        onLate: () => {
+          if (cur !== pass && ending !== pass) return
+          notBefore = ctx.currentTime + AHEAD_AGAIN
+          byHand()
+        },
+      })
+      if (stopped) throw new DOMException('The player was stopped', 'AbortError')
+      pass.ahead = made
+      pass.run = made.run
+      go = made.go
+    } else pass.run = {
+      ctx, out, modules, begin,
       every: (tick) => { ticks.add(tick); pump(); return () => { ticks.delete(tick); pump() } },
       ahead: () => lead,
-      begin: () => {
-        const prev = cur
-        began = performance.now()
-        const room = building * 1.5 + 0.05
-        if (take === 'over' && prev?.run.halt) {
-          // The pass playing now stops building a little way off (the time this one needs to stand built, and
-          // half as much again), and this one plays from the piece time that falls there. A looped piece near
-          // the end of a round has two: while the round that is ending can still be taken over well before
-          // it ends, it is the one taken over, and the round that was waiting for it is let go unplayed.
-          const lands = (p: Pass) => Math.max(p.run.built!(), Math.ceil((ctx.currentTime + room) / LIVE_WINDOW) * LIVE_WINDOW)
-          // (with room left after it for the round that follows to be set on time: else the change is the next round's)
-          const from = ending && lands(ending) < endOf(ending) - (lead + room + 0.12) ? ending : prev
-          if (from !== prev) { prev.run.halt!(); prev.out.disconnect(); ending = null }
-          pass.at = from.run.halt!(room)
-          pass.from = from.from + (pass.at - from.at)
-          // (the round that was waiting was set for the loop as it stood: what follows the ending round now is
-          // the stretch's start if the stretch still ends there, and otherwise the piece going on past it)
-          if (from === prev && ending) {
-            const r = range(plan), was = ending.until ?? ending.seconds
-            pass.from = (r && Math.abs(was - r[1]) < 1e-6 ? r[0] : was) + (pass.at - endOf(ending))
-          }
-          retire(from, pass.at)
-        } else {
-          const t = take === 'over' ? { from: rest } : take
-          pass.at = t.at ?? ctx.currentTime + Math.max(LEAD, room)
-          pass.from = t.from
-          // (a round set to follow the one playing)
-          ending = t.at !== undefined ? prev : null
-        }
-        const r = range(plan)
-        pass.until = r && pass.from < r[1] - 1e-6 ? r[1] : undefined
-        cur = pass
-        limits(plan, pass.at)
-        // (a pass that takes over has the one before it ringing out the notes that are held)
-        // (the gates that stand now are all of passes before this one: those of the rows that are cut shut where
-        // this pass takes over, and are no longer anyone's to open)
-        if (take === 'over' && cutRows?.size) {
-          for (const [g, row] of gates) {
-            if (row === undefined || !cutRows.has(row)) continue
-            g.gain.cancelScheduledValues(pass.at)
-            g.gain.setTargetAtTime(0, pass.at, GATE_TC)
-            gates.delete(g)
-          }
-        }
-        return { at: pass.at, from: pass.from, until: pass.until, chase: take !== 'over' ? true : cutRows?.size ? cutRows : false }
-      },
       gate: (row, g) => { g.gain.value = through(row); gates.set(g, row) },
       ungate: (nodes) => { for (const n of nodes) gates.delete(n as GainNode) },
     }
-    const input: EngineInput = { seconds: plan.seconds, sampleRate: ctx.sampleRate, events: l.play, bounces: l.bounces, cps: plan.cps, seed, mix: plan.mix, rooms: l.rooms, voicing: 'vos', compiled: opts.compiled !== false }
+    const input = inputOf(plan, l)
     await renderEngine(input, l.buffers, undefined, pass.run)
-    building = (performance.now() - began) / 1000
+    if (go) go()
+    else building = (performance.now() - began) / 1000
     plans = plan
     follow(pass)
+    // (a short stretch going round must not put it off at every round)
+    if (!pass.ahead && !settling) settle()
     return { from: pass.from, at: pass.at, loadMs: l.loadMs, setupMs: Math.round(performance.now() - t1), missing: l.missing, failed: l.failed }
+  }
+
+  /** render a stretch that goes round, once, to be played at every round (see follow) */
+  const keepRound = async (plan: LivePlan, r: [number, number]) => {
+    const l = await load(plan)
+    const seconds = r[1] - r[0] + RING
+    const kept: AudioBuffer[] = []
+    round = { plan, from: r[0], until: r[1], mark, kept, count: blocksOf(seconds, ctx.sampleRate) }
+    const pass = await aheadPass({
+      ctx, out: ctx.createGain(), seconds, before: 0,
+      begin: () => ({ at: 0, from: r[0], until: r[1], chase: true }),
+      gate: (row, g) => { g.gain.value = through(row) },
+      wait: (_, fn) => fn(), onReady: () => {}, keep: (b) => { kept.push(b) },
+    })
+    await renderEngine(inputOf(plan, l), l.buffers, undefined, pass.run)
+    pass.go()
+  }
+  /** the next round, from its render */
+  const playRound = (of: NonNullable<typeof round>, at: number) => {
+    const out = ctx.createGain()
+    out.connect(master)
+    const pass: Pass = { run: { ctx, out, modules, begin: () => ({ at, from: of.from }) }, out, at, from: of.from, seconds: plans.seconds, until: of.until, ahead: { halt: replay(ctx, out, of.kept, of.count, at, when) } }
+    ending = cur
+    cur = pass
+    follow(pass)
   }
 
   /** what comes after a pass: its next round, a pass of its own made ready before this one ends and set to
@@ -380,13 +546,31 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     const r = range(plans)
     if (r && pass.until !== undefined) {
       // (the next round is made ready a second before this one ends, and sooner while the player builds far ahead)
-      roundWait = when(() => ctx.currentTime >= end - Math.max(LOOP_AHEAD, lead + 0.5), () => {
+      roundWait = when(() => ctx.currentTime >= end - Math.max(LOOP_AHEAD, lead + 0.5, pass.ahead && !roundReady() ? rendering * 1.5 + 0.7 : 0), () => {
         roundWait = undefined
         if (stopped || cur !== pass) return
         // (read again when it comes due: the stretch may have been let go since)
         const now = range(plans)
         const from = now && Math.abs(pass.until! - now[1]) < 1e-6 ? now[0] : pass.until!
-        queue = queue.then(() => (stopped || cur !== pass ? undefined : start(plans, { from, at: Math.max(end, ctx.currentTime + LIVE_AHEAD) }).then(() => retire(pass, end)))).catch(() => {})
+        queue = queue.then(() => {
+          const kept = roundReady()
+          if (!kept || stopped || cur !== pass || from !== kept.from) return
+          const at = Math.max(end, ctx.currentTime + 0.05), fresh = !pass.ahead
+          playRound(kept, at)
+          if (!fresh) { retire(pass, end); return }
+          // (the first round from the render: the rounds before it ring from the render too)
+          drop([pass, ...ringing], at)
+          const length = kept.until - kept.from
+          for (let back = length; back < Math.min(RING, at - voicesFrom + 0.01); back += length) {
+            const echo = ctx.createGain()
+            echo.gain.value = 0
+            echo.gain.setValueAtTime(0, at)
+            echo.gain.linearRampToValueAtTime(1, at + CROSS)
+            echo.connect(master)
+            replay(ctx, echo, kept.kept, kept.count, at - back, when)
+            when(() => ctx.currentTime >= at - back + length + RING || stopped || cur === null, () => echo.disconnect())
+          }
+        }).then(() => (stopped || cur !== pass ? undefined : start(plans, { from, at: Math.max(end, ctx.currentTime + LIVE_AHEAD) }, undefined, !!pass.ahead).then(() => retire(pass, end)))).catch(() => {})
       })
       return
     }
@@ -426,12 +610,18 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     try { return await start(plans, { from: at }) } catch (e) { cut(); playing = false; throw e }
   }
 
+  /** the pass that is heard at the context time `now`: one that is set to begin later has another before it */
+  const sounding = (now: number): Pass | null => {
+    let p = cur && now < cur.at && ending ? ending : cur
+    while (p?.over && now < p.at) p = p.over
+    return p
+  }
   const position = (): number => {
     if (!playing || !cur) return rest
     // (what is heard left the graph an output latency ago, and was the limiter's before that)
     const now = ctx.currentTime - (ctx.outputLatency || 0) - late
     // a round that waits for the one before it: that one is still the one heard
-    const p = now < cur.at && ending ? ending : cur
+    const p = sounding(now)!
     // (a pass that has not sounded yet rests where it will start)
     return Math.max(p.from, Math.min(p.until ?? p.seconds, p.from + (now - p.at)))
   }
@@ -444,6 +634,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     loaded: { loadMs: loaded.loadMs, missing: loaded.missing, failed: loaded.failed },
     started,
     get playing() { return playing },
+    get ahead() { return playing && !!sounding(ctx.currentTime)?.ahead },
     position,
     play: (from, l) => next(() => { if (l !== undefined) loop = l; return begin(from ?? rest) }),
     pause: () => next(() => {
@@ -463,13 +654,17 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     }),
     hear(rows) {
       heard = rows ? new Set(rows) : null
+      mark++
       const now = ctx.currentTime
       for (const [g, row] of gates) g.gain.setTargetAtTime(through(row), now, GATE_TC)
+      byHand()
     },
     setLevels(l) {
       levels = l ? { ...l } : null
+      mark++
       const now = ctx.currentTime
       for (const [g, row] of gates) g.gain.setTargetAtTime(through(row), now, LEVEL_TC)
+      byHand()
     },
     setTrim(db) { if (!stopped) master.gain.setTargetAtTime(linear(db), ctx.currentTime, 0.015) },
     async stop() {
@@ -480,7 +675,10 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.015)
       await new Promise((r) => setTimeout(r, 120))
       if (clock) { clock.port.onmessage = null; clock.disconnect() }
-      ticks.clear(); waits.clear(); pump()
+      ticks.clear()
+      // (a render that waits for the clock is let run out)
+      for (const w of [...waits]) if (w.due()) w.fn()
+      waits.clear(); pump()
       master.disconnect()
       last.disconnect()
       if (own) await ctx.close()
