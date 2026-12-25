@@ -68,7 +68,7 @@ jobs:
       # third part is every file that is in neither list, so a file runs once
       # and only once whatever is written here.
       PART_MATCH: test/match.render.test.ts
-      PART_STEMS: test/stems.render.test.ts test/split.render.test.ts test/golden.render.test.ts
+      PART_STEMS: test/stems.render.test.ts test/split.render.test.ts
     permissions:
       contents: read
     steps:
