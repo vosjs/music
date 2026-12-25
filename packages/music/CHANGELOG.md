@@ -1,5 +1,11 @@
 # @vosjs/music
 
+## 0.23.0
+
+### Minor Changes
+
+- 905b046: `instrument('brass-stab', notes, { orbit: 5 })` plays recorded short trumpets, trombones and a baritone sax with a quiet synth edge, picked blind over the composing guide's synth brass.
+
 ## 0.22.0
 
 ### Minor Changes
