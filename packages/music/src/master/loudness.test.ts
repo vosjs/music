@@ -84,3 +84,28 @@ describe('master({ loudness }): the level of the finished file', () => {
     expect(Object.keys(finishMaster(music(3), SR, { lufs: -14 }))).toEqual(['lufsIn', 'lufs', 'truePeak', 'trimDb', 'maxGrDb'])
   })
 })
+
+describe('the true peak', () => {
+  const tone = (hz: number, phase: number, n = SR / 4): Stereo => {
+    const x = Float32Array.from({ length: n }, (_, i) => Math.sin(2 * Math.PI * hz * i / SR + phase) * Math.min(1, i / 2000, (n - 1 - i) / 2000))
+    return [x, new Float32Array(n)]
+  }
+  test('a full-scale tone reads 0 dBTP wherever its samples fall', () => {
+    // a quarter of the sample rate, every sample 45 degrees off the top: the samples stop at -3 dB
+    expect(20 * Math.log10(Math.max(...tone(SR / 4, Math.PI / 4)[0]))).toBeCloseTo(-3.01, 1)
+    for (const hz of [997, 5003, SR / 4, 15013]) for (const phase of [0, 0.4, Math.PI / 4, 1.3]) {
+      const db = truePeakDb(tone(hz, phase))
+      expect(db, `${hz} Hz at ${phase}`).toBeGreaterThan(-0.35) // 4x can miss the top of a high tone by that much
+      expect(db, `${hz} Hz at ${phase}`).toBeLessThan(0.1)
+    }
+  })
+  test('the limiter holds a bright sound under its ceiling as that meter reads it', () => {
+    const a = tone(SR / 4, Math.PI / 4)
+    for (const x of a) for (let i = 0; i < x.length; i++) x[i] *= 1.4
+    finishMaster(a, SR, { ceiling: -1, maxgr: 12 })
+    expect(truePeakDb(a)).toBeLessThanOrEqual(-1)
+  })
+  test('a peak on the first sample or the last one counts', () => {
+    for (const at of [0, 99]) { const x = new Float32Array(100); x[at] = 0.5; expect(truePeakDb([x, new Float32Array(100)])).toBeCloseTo(-6.02, 1) }
+  })
+})

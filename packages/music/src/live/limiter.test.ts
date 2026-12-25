@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { truePeakLimit } from '../master/index.ts'
-import type { Stereo } from '../master/loudness.ts'
+import { type Stereo, TAPS, TAPS_SIDE } from '../master/loudness.ts'
 import { limiterDelay, limiterModule, limiterSettings } from './limiter.ts'
 
 const SR = 48000
@@ -19,8 +19,8 @@ function loud(level: number, seconds = 2): Stereo {
 }
 /** through the live limiter in blocks, with its delay taken off */
 function live(a: Stereo, ceiling: number, release: number, block = 128): Stereo {
-  const { LimiterCore } = limiterModule({ sampleRate: SR })
-  const late = limiterDelay(SR), core = new LimiterCore(late - 1), n = a[0].length
+  const { LimiterCore } = limiterModule({ sampleRate: SR, taps: TAPS })
+  const late = limiterDelay(SR), core = new LimiterCore(late - TAPS_SIDE + 1), n = a[0].length
   const x = a.map((c) => { const p = new Float32Array(n + late); p.set(c); return p }), y = [new Float32Array(n + late), new Float32Array(n + late)]
   for (let i = 0; i < n + late; i += block) core.run(x.map((c) => c.subarray(i, i + block)), y.map((c) => c.subarray(i, i + block)), Math.min(block, n + late - i), ceiling, release)
   return [y[0].slice(late), y[1].slice(late)]

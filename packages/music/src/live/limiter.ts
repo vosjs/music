@@ -6,13 +6,19 @@
 // What it cannot do is what a file does with the whole piece in hand: find a level for it, or go over it again
 // for the last hundredths of a dB. The level is the caller's (PlayOptions.trim).
 
+import { TAPS } from '../master/loudness.ts'
+
 /** how far the limiter looks ahead, seconds: truePeakLimit's */
 const LOOK = 0.003
+const lookOf = (sampleRate: number) => Math.max(1, Math.round(LOOK * sampleRate))
 /** how late the limiter passes its sound on, samples (the look-ahead, and what the peak between two samples needs) */
-export const limiterDelay = (sampleRate: number) => Math.max(1, Math.round(LOOK * sampleRate)) + 1
+export const limiterDelay = (sampleRate: number) => lookOf(sampleRate) + TAPS[0].length / 2 - 1
 
-/** One function, so that its own text is the worklet's module (nothing outside it may be named in it). */
-export function limiterModule(scope: { sampleRate: number; AudioWorkletProcessor?: any; registerProcessor?: (name: string, c: any) => void }) {
+/** One function, so that its own text is the worklet's module (nothing outside it may be named in it: the
+ *  interpolator the file's meter reads peaks with comes in as `taps`). */
+export function limiterModule(scope: { sampleRate: number; taps: readonly (readonly number[])[]; AudioWorkletProcessor?: any; registerProcessor?: (name: string, c: any) => void }) {
+  const taps = scope.taps.map((row) => Float64Array.from(row)), side = taps[0].length / 2
+
   /** the least of the last `width` values */
   class Least {
     width: number; at: Float64Array; value: Float32Array; head = 0; size = 0
@@ -33,7 +39,7 @@ export function limiterModule(scope: { sampleRate: number; AudioWorkletProcessor
     ahead: Least; behind: Least; held: Float32Array; sum: number; gain = 1
     constructor(look: number) {
       this.look = look
-      this.past = [new Float32Array(look + 4), new Float32Array(look + 4)]
+      this.past = [new Float32Array(look + 2 * side), new Float32Array(look + 2 * side)]
       this.ahead = new Least(look)
       this.behind = new Least(look)
       this.held = new Float32Array(look).fill(1)
@@ -46,17 +52,18 @@ export function limiterModule(scope: { sampleRate: number; AudioWorkletProcessor
       const size = past[0].length, rel = Math.exp(-1 / (release * scope.sampleRate))
       for (let k = 0; k < frames; k++, this.n++) {
         const n = this.n
-        // the peak at the sample two back, and between it and the next
+        // the peak at the sample `side` back, and between it and the next (before the first sample there is silence)
         let peak = 0
         for (let c = 0; c < 2; c++) {
           const x = past[c]
           x[n % size] = from[c][k]
-          if (n < 2) continue
-          const p0 = n > 2 ? x[(n - 3) % size] : 0, p1 = x[(n - 2) % size], p2 = x[(n - 1) % size], p3 = x[n % size]
-          let a = Math.abs(p1)
-          for (let q = 1; q < 4; q++) {
-            const t = q / 4
-            const v = 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t)
+          if (n < side) continue
+          let a = Math.abs(x[(n - side) % size])
+          const first = n - 2 * side + 1 + size
+          for (let q = 0; q < 3; q++) {
+            const row = taps[q]
+            let v = 0
+            for (let j = 0; j < 2 * side; j++) v += row[j] * x[(first + j) % size]
             a = Math.max(a, Math.abs(v))
           }
           if (a > peak) peak = a
@@ -68,7 +75,7 @@ export function limiterModule(scope: { sampleRate: number; AudioWorkletProcessor
         held[at] = low
         const g = Math.min(hold, this.sum / look)
         this.gain = g < this.gain ? g : g + (this.gain - g) * rel
-        const d = n - look - 1
+        const d = n - look - side + 1
         for (let c = 0; c < 2; c++) to[c][k] = d < 0 ? 0 : past[c][d % size] * this.gain
       }
     }
@@ -98,7 +105,7 @@ export function limiterModule(scope: { sampleRate: number; AudioWorkletProcessor
   return { LimiterCore }
 }
 
-const LIMITER_WORKLET = `(${limiterModule.toString()})({ sampleRate, AudioWorkletProcessor, registerProcessor: (n, c) => registerProcessor(n, c) });`
+const LIMITER_WORKLET = `(${limiterModule.toString()})({ sampleRate, taps: ${JSON.stringify(TAPS)}, AudioWorkletProcessor, registerProcessor: (n, c) => registerProcessor(n, c) });`
 
 /** a processor's name can be taken once in a context, whoever plays in it */
 const ready = new WeakMap<BaseAudioContext, Promise<void>>()
@@ -121,6 +128,6 @@ export async function limiterNode(ctx: BaseAudioContext): Promise<AudioWorkletNo
   await module
   return new AudioWorkletNode(ctx, 'vos-limiter', {
     numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
-    channelCount: 2, channelCountMode: 'explicit', processorOptions: { look: limiterDelay(ctx.sampleRate) - 1 },
+    channelCount: 2, channelCountMode: 'explicit', processorOptions: { look: lookOf(ctx.sampleRate) },
   })
 }

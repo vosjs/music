@@ -4,7 +4,7 @@
 // sample-peak limiter. The in-graph part of the master (glue compressor, EQ, bass-mono, wow/flutter,
 // tape stop, stutter) runs in src/voice/engine.ts from `master({...})`.
 
-import { integratedLufs, type Stereo, truePeakDb } from './loudness.ts'
+import { eachPeak, integratedLufs, type Stereo, truePeakDb } from './loudness.ts'
 
 export interface MasterOptions {
   /** integrated loudness target in LUFS, met BEFORE the limiter; null/undefined = keep the piece's level */
@@ -22,23 +22,10 @@ export interface MasterReport { lufsIn: number; lufs: number; truePeak: number; 
 
 const gainAll = (ch: Stereo, g: number) => ch.forEach((x) => { for (let i = 0; i < x.length; i++) x[i] *= g })
 
-/** per-sample inter-sample peak (Catmull-Rom at 4x), linked stereo */
-function tpEnvelope(ch: Stereo): Float32Array {
-  const n = ch[0].length
-  const pk = new Float32Array(n)
-  for (const x of ch) {
-    for (let i = 0; i < n; i++) {
-      let a = Math.abs(x[i])
-      if (i >= 1 && i < n - 2) {
-        const p0 = x[i - 1], p1 = x[i], p2 = x[i + 1], p3 = x[i + 2]
-        for (const t of [0.25, 0.5, 0.75]) {
-          const v = 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t)
-          a = Math.max(a, Math.abs(v))
-        }
-      }
-      if (a > pk[i]) pk[i] = a
-    }
-  }
+/** per-sample inter-sample peak, linked stereo, as truePeakDb reads it; exact wherever it is over `floor` */
+function tpEnvelope(ch: Stereo, floor: number): Float32Array {
+  const pk = new Float32Array(ch[0].length)
+  for (const x of ch) eachPeak(x, () => floor, (i, a) => { if (a > pk[i]) pk[i] = a })
   return pk
 }
 
@@ -46,7 +33,7 @@ function tpEnvelope(ch: Stereo): Float32Array {
 export function truePeakLimit(ch: Stereo, sr: number, ceilingDb = -1, lookMs = 3, releaseS = 0.15): number {
   const ceil = 10 ** (ceilingDb / 20)
   const n = ch[0].length, look = Math.max(1, Math.round((lookMs / 1000) * sr))
-  const pk = tpEnvelope(ch)
+  const pk = tpEnvelope(ch, ceil)
   const need = new Float32Array(n)
   for (let i = 0; i < n; i++) need[i] = pk[i] > ceil ? ceil / pk[i] : 1
   // forward min-hold over `look` (+1 so the box average below still reaches the hold value at the peak)
