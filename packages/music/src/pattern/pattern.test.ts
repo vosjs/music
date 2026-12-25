@@ -148,3 +148,22 @@ test('events start at 0: earlier onsets are dropped', () => {
 test('stack of strings', () => {
   assert.equal(ev(stack('a b', 'c')).length, 3)
 })
+
+test('a control on a long note gives the same pieces as scanning the whole note, without its square in work', () => {
+  const show = (p: Pattern, b: number, e: number) => p.queryArc(b, e).map((h) => `${h.whole} ${h.part} ${JSON.stringify(h.value)}`)
+  // slow(1) leaves the value as it is and is not known to be constant, so it takes the general path
+  const held = (p: Pattern) => p.set(controlFunctions.gain(0.5)).set(controlFunctions.pan(0.2))
+  const scanned = (p: Pattern) => p.set((controlFunctions.gain(0.5) as any).slow(1)).set((controlFunctions.pan(0.2) as any).slow(1))
+  const notes = [note('c2').slow(12), note('c2').slow(12).late(2.3), note('c2 e2').slow(5), note('c2*3'), saw.fmap((x: number) => ({ x }))]
+  for (const [i, p] of notes.entries()) {
+    for (const [b, e] of [[0, 1], [0, 12], [1.5, 7.25], [-3, 2], [2.3, 2.3], [4, 4]]) {
+      assert.deepEqual(show(held(p), b, e), show(scanned(p), b, e), `note ${i}, ${b}..${e}`)
+    }
+  }
+  let reads = 0
+  const long = 200
+  let p: Pattern = note('c2').slow(long)
+  for (let i = 0; i < 4; i++) p = p.set(controlFunctions.gain(0.5)).fmap((v: any) => { reads++; return v })
+  assert.equal(p.queryArc(0, long).length, long)
+  assert.equal(reads, 4 * long)
+})

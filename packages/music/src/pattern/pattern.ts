@@ -15,8 +15,11 @@ const DROP = Symbol('drop')
 
 export class Pattern<T = any> {
   readonly query: Query<T>
-  constructor(query: Query<T>) {
+  /** set on a pattern that holds one value for all time (pure, and fmap of it): reads that value */
+  readonly constant?: () => T
+  constructor(query: Query<T>, constant?: () => T) {
     this.query = query
+    this.constant = constant
   }
 
   queryArc(begin: Time, end: Time): Hap<T>[] {
@@ -43,7 +46,8 @@ export class Pattern<T = any> {
     return new Pattern((span) => f(this.query(span), span))
   }
   fmap<U>(f: (v: T) => U): Pattern<U> {
-    return new Pattern((span) => this.query(span).map((h) => h.withValue(f)))
+    const held = this.constant
+    return new Pattern((span) => this.query(span).map((h) => h.withValue(f)), held && (() => f(held())))
   }
   withValue<U>(f: (v: T) => U): Pattern<U> {
     return this.fmap(f)
@@ -64,9 +68,18 @@ export class Pattern<T = any> {
 
   /** Structure from this pattern; `other` is sampled over each hap's whole. */
   appLeft<U, V>(other: Pattern<U>, f: (a: T, b: U) => V): Pattern<V> {
+    const held = other.constant
     return new Pattern((span) => {
       const out: Hap<V>[] = []
       for (const h of this.query(span)) {
+        // A constant is cut at the cycle lines. Cutting only the part asked for gives the same pieces as cutting
+        // the whole note; the whole of a note 96 bars long, scanned again for each of its 96 pieces by every
+        // control on it, cost the square of its length.
+        if (held && h.part.begin.lt(h.part.end)) {
+          const value = held()
+          for (const part of h.part.cycles()) out.push(new Hap(h.whole, part, f(h.value, value)))
+          continue
+        }
         for (const o of other.query(h.wholeOrPart())) {
           const part = h.part.intersection(o.part)
           if (!part) continue
@@ -525,7 +538,7 @@ P.palindrome = function () {
 export const silence: Pattern<any> = new Pattern(() => [])
 
 export function pure<T>(value: T): Pattern<T> {
-  return new Pattern((span) => span.cycles().map((s) => new Hap(s.wholeCycle(), s, value)))
+  return new Pattern((span) => span.cycles().map((s) => new Hap(s.wholeCycle(), s, value)), () => value)
 }
 
 export function isPattern(x: any): x is Pattern {
