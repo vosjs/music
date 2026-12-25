@@ -26,7 +26,8 @@ const peak = (a: Stereo) => diffDb(a, [new Float32Array(0), new Float32Array(0)]
 
 describe.skipIf(!SOUNDS)('a split render', () => {
   afterAll(closeBrowser)
-  for (const [name, seconds] of [['x8-disco-funk', 24], ['x6-nu-disco', 30]] as const) {
+  // (the reversed swell of x6-nu-disco plays from 30.5 s to 32.5 s)
+  for (const [name, seconds] of [['x8-disco-funk', 24], ['x6-nu-disco', 34]] as const) {
     describe(name, () => {
       const code = codeOf(name)
       const piece = evaluate(code)
