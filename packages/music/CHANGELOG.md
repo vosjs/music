@@ -1,5 +1,11 @@
 # @vosjs/music
 
+## 0.25.0
+
+### Minor Changes
+
+- 20e070d: `instrument('wide-pad', notes, { orbit: 5 })` plays a slow, wide supersaw pad in a long hall for a breakdown or an intro, picked blind over the composing guide's bed in the breakdown of a track.
+
 ## 0.24.0
 
 ### Minor Changes
