@@ -6,7 +6,7 @@ import * as acorn from 'acorn'
 import { buildElements, partsOf, type PartRole } from '../checks/notes.ts'
 import type { Stereo } from '../master/loudness.ts'
 import { pieceForm } from '../node/form.ts'
-import { evaluate, type PatternEvent } from '../pattern/index.ts'
+import { evaluate, recasting, type PatternEvent, type Recast } from '../pattern/index.ts'
 import type { MixInput } from '../voice/engine.ts'
 import { noteToMidi } from '../voice/params.ts'
 import type { BounceRequest } from '../voice/resolve.ts'
@@ -150,8 +150,19 @@ export const pitchOf = (v: Record<string, unknown>): number | undefined => {
 
 const short = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 240)
 
-/** A piece's code -> what a page needs to open it: its length, rows, lanes and events. No sound is made. */
-export function planLive(code: string, opts: { seconds?: number | null; defaultSeconds?: number } = {}): LivePlan {
+/** A piece's code -> what a page needs to open it: its length, rows, lanes and events. No sound is made.
+ *  `recast` gives single bars of the piece's seats to other members than its cast() plans name (see Recast): the
+ *  plan is the one the piece would have with those bars written into it, its rows the same rows, and the code
+ *  is not changed. A player takes it over with swap(). */
+export function planLive(code: string, opts: { seconds?: number | null; defaultSeconds?: number; recast?: Recast[] } = {}): LivePlan {
+  if (!opts.recast?.length) return planAsWritten(code, opts)
+  try { return recasting(opts.recast, () => planAsWritten(code, opts)) } catch (e) {
+    if (e instanceof PieceError) throw e
+    throw new PieceError(short(String((e as Error).message)))
+  }
+}
+
+function planAsWritten(code: string, opts: { seconds?: number | null; defaultSeconds?: number }): LivePlan {
   const written = statementsOf(code)
   let piece: ReturnType<typeof evaluate>
   try { piece = evaluate(code) } catch (e) { throw new PieceError(`The piece stopped while it was read: ${short(String((e as Error).message))}`) }

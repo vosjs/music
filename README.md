@@ -133,6 +133,7 @@ player.hear([0]) // one row alone; null gives the whole piece back
 player.setLevels({ 0: 0.5 }) // a level a row, heard as it is set; null gives every row its own back
 await player.swap(planLive(changed)) // a changed piece, taken over on the next stretch
 await player.swap(planLive(changed), { cut: [0] }) // and row 0 heard changed there, not at its next note
+await player.swap(planLive(code, { recast: [{ seat: 'bass', bar: 6, who: ['turn'] }] })) // one bar of a cast() seat given to another member, the code unchanged
 await player.pause()
 ```
 

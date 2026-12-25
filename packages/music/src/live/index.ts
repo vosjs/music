@@ -4,3 +4,4 @@
 export { buildLive, type BuildOptions, type LiveBuilt } from './build.ts'
 export { playLive, type LiveLoaded, type LiveLoop, type LivePlayer, type LiveStarted, type PlayOptions } from './play.ts'
 export { LIVE_DEFAULT_SECONDS, LIVE_FORM_MAX, PieceError, pitchOf, planLive, planStems, statementsOf, type LiveChunk, type LivePlan, type StemBy, type StemPart } from './plan.ts'
+export type { Recast } from '../pattern/index.ts'
