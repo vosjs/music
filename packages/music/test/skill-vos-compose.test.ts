@@ -35,11 +35,11 @@ function licenseOf(v: Record<string, any>, bounces: Set<string> = new Set()): So
   if (SYNTHS.has(s) || MODELS.has(s) || bounces.has(s)) return 'synth'
   return map.resolve(v)?.license ?? null
 }
-/** evaluates a piece over `seconds`: its events, the names no row answers to, and the licences heard */
-function read(code: string, seconds: number) {
+/** evaluates a piece over `seconds`: its events, the names no row answers to, the licences heard, and the bus and
+ *  master settings the engine does not read, looked for over `over` seconds */
+function read(code: string, seconds: number, over = seconds) {
   const piece = evaluate(code)
-  const events = piece.events(seconds)
-  piece.automation(seconds)
+  const events = piece.events(seconds), mix = piece.automation(seconds) as MixInput | undefined
   // a bounce() is a sound of the piece's own: its name plays it, and what it plays is checked like the piece
   const bounced = piece.bounces(), names = new Set(bounced.map((b) => b.name))
   const missing = new Set<string>(), licenses = new Set<string>()
@@ -49,7 +49,8 @@ function read(code: string, seconds: number) {
     if (l === null) missing.add(v.bank ? `${v.bank}_${v.s}` : String(v.s))
     else if (l !== 'synth') licenses.add(l)
   }
-  return { events, missing: [...missing], licenses: [...licenses].sort(), buses: piece.automation(seconds) }
+  const ignored = ignoredSettings(over === seconds ? { mix, events, bounces: bounced } : { mix: piece.automation(over) as MixInput | undefined, events: piece.events(over), bounces: bounced })
+  return { events, missing: [...missing], licenses: [...licenses].sort(), ignored }
 }
 
 type Block = { file: string; line: number; info: string; code: string }
@@ -67,12 +68,6 @@ function blocks(file: string): Block[] {
   return out
 }
 
-/** the bus and master settings of a piece that the engine does not read */
-function busParams(code: string, seconds: number): string[] {
-  const p = evaluate(code)
-  return ignoredSettings({ mix: p.automation(seconds) as MixInput | undefined, events: p.events(seconds), bounces: p.bounces() })
-}
-
 describe.skipIf(!files.length)('skills/vos-compose', () => {
   const all = docs.flatMap(blocks)
 
@@ -83,10 +78,10 @@ describe.skipIf(!files.length)('skills/vos-compose', () => {
     for (const b of run) {
       const at = `${rel(b.file)}:${b.line}`
       try {
-        const r = read(b.code, 64)
+        const r = read(b.code, 64, 8)
         if (/^\s*\$:/m.test(b.code) && !r.events.length) problems.push(`${at}: a piece with no events in 64 s`)
         if (r.missing.length) problems.push(`${at}: no sound answers to ${r.missing.join(', ')}`)
-        const bad = busParams(b.code, 8)
+        const bad = r.ignored
         if (bad.length) problems.push(`${at}: settings with no effect: ${bad.join(', ')}`)
       } catch (e) {
         problems.push(`${at}: ${(e as Error).message}`)
@@ -115,7 +110,7 @@ describe.skipIf(!files.length)('skills/vos-compose', () => {
       const r = read(code, ex.seconds)
       assert.ok(r.events.length > 50, `${r.events.length} events`)
       assert.deepEqual(r.missing, [])
-      assert.deepEqual(busParams(code, ex.seconds), [])
+      assert.deepEqual(r.ignored, [])
       const credited = r.licenses.filter((l) => l !== 'CC0 1.0')
       assert.equal(credited.length ? 'cc-by' : 'cc0', ex.set, `plays ${r.licenses.join(' + ')}`)
       // the last event starts inside the piece's length, and something plays in its first two seconds

@@ -12,10 +12,12 @@ import { type Stereo } from '../src/master/loudness.ts'
 import { db, mono, powerSpectrum, rms } from '../src/node/measure.ts'
 import { SoundSetError } from '../src/node/index.ts'
 import { evaluate } from '../src/pattern/index.ts'
-import { BASE_VOICING, closeBrowser, renderCode, renderEvents, SOUNDS } from './helpers/render.ts'
+import { BASE_VOICING, closeBrowser, renderCode, renderCodeOnce, renderEvents, SOUNDS } from './helpers/render.ts'
 import { printRows, row } from './helpers/rows.ts'
 
 const render = (code: string, seconds: number) => renderCode(code, seconds, { voicing: BASE_VOICING })
+/** a dry or reference render that several probes are read against: made once (helpers/render.ts) */
+const renderOnce = (code: string, seconds: number) => renderCodeOnce(code, seconds, { voicing: BASE_VOICING })
 const SR = 48000
 
 const S = (t: number) => Math.round(t * SR)
@@ -223,7 +225,7 @@ describe.skipIf(!SOUNDS)('dubstep tools, round 2', () => {
     return 10 * Math.log10(pk / tr)
   }
   probe('comb', 'comb tuned to A2 (combfb 0.9): white noise gets peaks at 110 Hz x k', async () => {
-    const a = await render(NOISE('.comb(1).combnote("a2").combfb(0.9)'), 4)
+    const a = await renderOnce(NOISE('.comb(1).combnote("a2").combfb(0.9)'), 4)
     const c = combContrast(a, 110)
     return [`peaks ${f1(c)} dB over the midpoints`, '> 15 dB', c > 15]
   })
@@ -232,7 +234,7 @@ describe.skipIf(!SOUNDS)('dubstep tools, round 2', () => {
     const odd = combContrast(a, 110, true), even = combContrast(a, 110)
     return [`odd-half peaks ${f1(odd)} dB, k x 110 ${f1(even)} dB`, 'odd > 15, k x 110 < -15', odd > 15 && even < -15]
   })
-  probe('comb', 'per voice the comb follows the note (no combnote): saw at E2 + comb, noise at C3 + comb', async () => {
+  probe('comb', 'per voice the comb follows the note (no combnote): white noise at E2 gets peaks at 82.4 Hz x k', async () => {
     const a = await render(`setcpm(30 / 4)\n$: note("e2").s("white").gain(0.3).sustain(1).release(0.01).comb(1).combfb(0.9)`, 4)
     const c = combContrast(a, 82.41)
     return [`peaks at 82.4 Hz x k: ${f1(c)} dB`, '> 15 dB', c > 15]
@@ -246,7 +248,7 @@ describe.skipIf(!SOUNDS)('dubstep tools, round 2', () => {
     return [`side peaks ${f1(d)} dB over the centre`, '> 6 dB', d > 6]
   })
   probe('comb', 'level: noise through comb(1) fb 0.9 vs dry', async () => {
-    const a = await render(NOISE(''), 4), b = await render(NOISE('.comb(1).combnote("a2").combfb(0.9)'), 4)
+    const a = await renderOnce(NOISE(''), 4), b = await renderOnce(NOISE('.comb(1).combnote("a2").combfb(0.9)'), 4)
     const d = lvl(b, 0.5, 3.5) - lvl(a, 0.5, 3.5)
     return [`${f1(d, 2)} dB`, 'abs < 1.5 dB', Math.abs(d) < 1.5]
   })
@@ -294,7 +296,7 @@ describe.skipIf(!SOUNDS)('dubstep tools, round 2', () => {
   for (const st of [4, 8, 12]) {
     probe('phaser', `phaserstages(${st}), static: ${st / 2} notches`, async () => {
       const a = await render(NOISE(`.phaser(0).phaserstages(${st}).phaserdepth(1).phasercenter(800).phasersweep(0)`), 4)
-      const n = notches(a, await render(NOISE(''), 4))
+      const n = notches(a, await renderOnce(NOISE(''), 4))
       return [`${n} notches`, `${st / 2}`, n === st / 2]
     })
   }
@@ -321,13 +323,13 @@ describe.skipIf(!SOUNDS)('dubstep tools, round 2', () => {
   const msLv = (a: Stereo) => { const [m, s] = ms(a); return { m55: tone(m, 55, 0.5, 3.5), s55: tone(s, 55, 0.5, 3.5), m880: tone(m, 880, 0.5, 3.5), s880: tone(s, 880, 0.5, 3.5) } }
   for (const [where, fx, bus] of [['part', '.monobelow(150)', ''], ['bus', '', 'mix(2, {monobelow: 150})'], ['master', '', 'master({monobelow: 150})']]) {
     probe('ms', `monobelow(150) on a ${where}: side at 55 Hz removed, 880 Hz side and the mid unchanged`, async () => {
-      const a = msLv(await render(STEREO(''), 4)), b = msLv(await render(STEREO(fx, bus), 4))
+      const a = msLv(await renderOnce(STEREO(''), 4)), b = msLv(await render(STEREO(fx, bus), 4))
       const ds = b.s55 - a.s55, dh = b.s880 - a.s880, dm = Math.max(Math.abs(b.m55 - a.m55), Math.abs(b.m880 - a.m880))
       return [`side 55 Hz ${f1(ds)} dB, side 880 Hz ${f1(dh, 2)} dB, mid max ${f1(dm, 2)} dB`, 'side 55 < -30, side 880 abs < 0.3, mid abs < 0.3', ds < -30 && Math.abs(dh) < 0.3 && dm < 0.3]
     })
   }
   probe('ms', 'widthabove(300) width(2) on a bus: side above 300 Hz +6 dB, side at 55 Hz and the mid unchanged', async () => {
-    const a = msLv(await render(STEREO(''), 4)), b = msLv(await render(STEREO('', 'mix(2, {widthabove: 300, width: 2})'), 4))
+    const a = msLv(await renderOnce(STEREO(''), 4)), b = msLv(await render(STEREO('', 'mix(2, {widthabove: 300, width: 2})'), 4))
     const ds = b.s55 - a.s55, dh = b.s880 - a.s880, dm = Math.max(Math.abs(b.m55 - a.m55), Math.abs(b.m880 - a.m880))
     return [`side 880 Hz ${f1(dh, 2)} dB, side 55 Hz ${f1(ds, 2)} dB, mid max ${f1(dm, 2)} dB`, 'side 880 +6 ±0.3, others abs < 0.3', Math.abs(dh - 6.02) < 0.3 && Math.abs(ds) < 0.3 && dm < 0.3]
   })
@@ -343,15 +345,15 @@ describe.skipIf(!SOUNDS)('dubstep tools, round 2', () => {
   const KICK = (fx: string, bus = '') => `setcpm(60 / 4)\n$: s("bd").bank("RolandTR909").gain(0.7)${fx}.orbit(2)\n${bus}`
   const kickParts = (a: Stereo) => ({ on: lvl(a, 0.0, 0.008), tail: lvl(a, 0.15, 0.3) })
   probe('transient', 'tattack(6) on a 909 kick: the first 8 ms up, the tail unchanged', async () => {
-    const a = kickParts(await render(KICK(''), 1)), b = kickParts(await render(KICK('.tattack(6)'), 1))
+    const a = kickParts(await renderOnce(KICK(''), 1)), b = kickParts(await render(KICK('.tattack(6)'), 1))
     return [`onset ${f1(b.on - a.on, 2)} dB, tail ${f1(b.tail - a.tail, 2)} dB`, 'onset +3 to +6.5, tail abs < 1', b.on - a.on > 3 && b.on - a.on < 6.5 && Math.abs(b.tail - a.tail) < 1]
   })
   probe('transient', 'tattack(-6) softens the onset', async () => {
-    const a = kickParts(await render(KICK(''), 1)), b = kickParts(await render(KICK('.tattack(-6)'), 1))
+    const a = kickParts(await renderOnce(KICK(''), 1)), b = kickParts(await render(KICK('.tattack(-6)'), 1))
     return [`onset ${f1(b.on - a.on, 2)} dB, tail ${f1(b.tail - a.tail, 2)} dB`, 'onset -3 to -6.5, tail abs < 1', b.on - a.on < -3 && b.on - a.on > -6.5 && Math.abs(b.tail - a.tail) < 1]
   })
   probe('transient', 'tsustain(6) on a bus: the tail up, the onset nearly unchanged', async () => {
-    const a = kickParts(await render(KICK(''), 1)), b = kickParts(await render(KICK('', 'mix(2, {tsustain: 6})'), 1))
+    const a = kickParts(await renderOnce(KICK(''), 1)), b = kickParts(await render(KICK('', 'mix(2, {tsustain: 6})'), 1))
     return [`onset ${f1(b.on - a.on, 2)} dB, tail ${f1(b.tail - a.tail, 2)} dB`, 'tail > +3, onset abs < 1.5', b.tail - a.tail > 3 && Math.abs(b.on - a.on) < 1.5]
   })
 
@@ -375,8 +377,10 @@ describe.skipIf(!SOUNDS)('dubstep tools, round 2', () => {
   })
   probe('wt', 'band-limited: a square frame at C7 (2093 Hz): inharmonic energy below 20 kHz', async () => {
     const a = await render(WT('.wtsrc("basic").wtpos(1)', 'c7'), 1.5)
-    const r = inharm(a, 2093.0), ref = inharm(await render(`setcpm(30 / 4)\n$: note("c7").s("square").gain(0.6).sustain(1).release(0.01)`, 1.5), 2093.0)
-    return [`${f1(r)} dB re harmonic (Chrome's band-limited square: ${f1(ref)} dB)`, '< -60 dB', r < -60]
+    const r = inharm(a, 2093.0)
+    // (the browser's own square beside it is a reference held to nothing: rendered only when the table is asked for)
+    const ref = process.env.VOS_MUSIC_ROWS ? ` (Chrome's band-limited square: ${f1(inharm(await render(`setcpm(30 / 4)\n$: note("c7").s("square").gain(0.6).sustain(1).release(0.01)`, 1.5), 2093.0))} dB)` : ''
+    return [`${f1(r)} dB re harmonic${ref}`, '< -60 dB', r < -60]
   })
   probe('wt', 'wtpos by the per-note LFO (lfosync 4, lfowt 1 at 120 BPM): brightness swings at 2 Hz', async () => {
     const a = await render(WT('.wtsrc("fm").wtpos(0).lfosync(4).lfowt(1)', 'a2', 120).replace('.sustain(1)', '.sustain(1).slow(2)'), 3.5)

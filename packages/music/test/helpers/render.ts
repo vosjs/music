@@ -51,4 +51,22 @@ export async function renderCode(code: string, seconds: number, opts: Omit<Rende
   return r.audio
 }
 
+const remembered = new Map<string, Promise<Stereo>>()
+/** renderCode, made once for a test file and handed out again: for the dry or reference render that several
+ *  measurements of one file are read against. It is remembered under everything that reaches the engine (the
+ *  code, the seconds and every option), and each caller is handed a copy of its own. Never for a test that holds
+ *  two renders to each other (the same piece twice, a setting at rest against none): asked twice here, a piece is
+ *  rendered once. */
+export async function renderCodeOnce(code: string, seconds: number, opts: Omit<RenderEventsOptions, Common | 'seconds' | 'cps' | 'mix' | 'bounces'> = {}): Promise<Stereo> {
+  for (const [k, v] of Object.entries(opts)) if (v !== undefined && !['string', 'number', 'boolean'].includes(typeof v)) throw new Error(`renderCodeOnce: the option ${k} is not a plain value, and a render is remembered by its options`)
+  const key = JSON.stringify([code, seconds, Object.entries(opts).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))])
+  let made = remembered.get(key)
+  if (!made) {
+    remembered.set(key, (made = renderCode(code, seconds, opts)))
+    made.catch(() => remembered.delete(key))
+  }
+  const audio = await made
+  return [audio[0].slice(), audio[1].slice()]
+}
+
 export type { VoiceEvent }

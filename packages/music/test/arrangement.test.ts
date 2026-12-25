@@ -32,28 +32,37 @@ const DIR = import.meta.dirname
 const doc = JSON.parse(gunzipSync(readFileSync(join(DIR, 'arrangement/expected.json.gz'))).toString()) as { pieces: Record<string, Expected> }
 const LAST_BITS = /_bar_level_lag1_r$|_level_sd_db$|_accent_(e|and|a)_db$|_entropy_bits$/
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(a), Math.abs(b))
-const totals = { numbers: 0, identical: 0 }
+/** a value worked out the first time it is asked for */
+const once = <T>(make: () => T) => { let made: { value: T } | undefined; return () => (made ??= { value: make() }).value }
 
-/** every expected number is there and equal; `loose` names the measures held to 12 digits instead */
+/** every expected number is there and equal; `loose` names the measures held to 12 digits instead. Answers how
+ *  many numbers it held and how many of them are the same double. */
 function sameMeasures(ours: Record<string, number>, want: Record<string, number | null>, loose?: RegExp) {
+  const held = { numbers: 0, identical: 0 }
   for (const [k, w] of Object.entries(want)) {
     assert.ok(k in ours, `${k} is missing`)
     const v = ours[k]
-    totals.numbers++
-    if (w === null) { assert.ok(!Number.isFinite(v), `${k}: ${v}, expected no value`); totals.identical++; continue }
-    if (v === w) { totals.identical++; continue }
+    held.numbers++
+    if (w === null) { assert.ok(!Number.isFinite(v), `${k}: ${v}, expected no value`); held.identical++; continue }
+    if (v === w) { held.identical++; continue }
     assert.ok(loose?.test(k) && near(v, w), `${k}: ${v}, expected ${w}`)
   }
+  return held
 }
 
 describe('the measures equal the study\'s on the pieces both have', () => {
+  // every piece's measures held to the study's, counted: asked by the last test, whichever tests ran before it
+  const held: (() => { numbers: number; identical: number })[] = []
   for (const [id, want] of Object.entries(doc.pieces)) {
     const code = readFileSync(join(DIR, want.file), 'utf8')
     const piece = pieceEvents(code, want.seconds, id)
+    const exact = once(() => exactArrangement(piece)), rhythm = once(() => rhythmArrangement(piece))
+    const exactMeasures = () => ({ ...exact().measures, code_per_bar_conditionals: perBarConditionals(code) })
+    held.push(() => sameMeasures(exactMeasures(), want.exact), () => sameMeasures(rhythm().measures, want.rhythm, LAST_BITS))
 
     test(`${id}: exact-event measures, roles, layers and the layer map`, () => {
-      const x = exactArrangement(piece)
-      const ours = { ...x.measures, code_per_bar_conditionals: perBarConditionals(code) }
+      const x = exact()
+      const ours = exactMeasures()
       sameMeasures(ours, want.exact)
       assert.deepEqual(Object.keys(ours).sort(), Object.keys(want.exact).sort())
       assert.equal(x.layerMap, want.layermap)
@@ -63,7 +72,7 @@ describe('the measures equal the study\'s on the pieces both have', () => {
     })
 
     test(`${id}: rhythm measures and lanes`, () => {
-      const r = rhythmArrangement(piece)
+      const r = rhythm()
       sameMeasures(r.measures, want.rhythm, LAST_BITS)
       // `swing_<lane>` is a second name for `sw_<lane>` (the producers' groove table prints it); nothing else is extra
       assert.deepEqual(Object.keys(r.measures).filter((k) => !k.startsWith('swing_')).sort(), Object.keys(want.rhythm).sort())
@@ -75,6 +84,8 @@ describe('the measures equal the study\'s on the pieces both have', () => {
 
   test('all but a few last bits are the same double', () => {
     assert.equal(Object.keys(doc.pieces).length, 24)
+    const totals = { numbers: 0, identical: 0 }
+    for (const count of held) { const h = count(); totals.numbers += h.numbers; totals.identical += h.identical }
     assert.equal(totals.numbers, 10959)
     assert.ok(totals.numbers - totals.identical <= 85, `${totals.numbers - totals.identical} numbers differ in their last bits`)
   })

@@ -3,7 +3,7 @@
 // samples again; the stems of the stretch add up to it; and the end of the master chain is the stretch's own.
 //
 // Needs a browser and the sounds directory ($VOS_MUSIC_SOUNDS); without the sounds the file is skipped.
-import { afterAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { truePeakDb, type Stereo } from '../src/master/loudness.ts'
 import { barSpan, renderPiece, renderStems, type RenderStemsResult } from '../src/node/index.ts'
 import { closeBrowser, sharedBrowser, SOUNDS } from './helpers/render.ts'
@@ -42,7 +42,8 @@ describe.skipIf(!SOUNDS)('a bar range of a piece', () => {
   const span = barSpan(CODE, FIRST, LAST)
   let whole: RenderStemsResult, cut: RenderStemsResult, twice: RenderStemsResult
 
-  test('renders', async () => {
+  // the three renders every test below reads: the whole piece to the end of the stretch, the stretch, the stretch twice
+  beforeAll(async () => {
     const browser = await sharedBrowser()
     const opts = { seconds: span.to, soundsDir: SOUNDS!, browser, by: 'groups' as const }
     whole = await renderStems(CODE, opts)

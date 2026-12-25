@@ -28,8 +28,11 @@ function f0(a: Stereo, t0: number, t1: number): number {
   return v.length ? v[v.length >> 1] : NaN
 }
 
+// one browser for the file, closed when its last describe is done
+afterAll(closeBrowser)
+
 describe.skipIf(!SOUNDS)('the pump shape: duckhold and duckcurve', () => {
-  afterAll(async () => { await closeBrowser(); printRows('tropical: duck') })
+  afterAll(() => printRows('tropical: duck'))
 
   // a kick (silent) on beat 1 at 120 BPM ducks a 2 kHz tone on bus 3 by 10 dB
   const PUMP = (d: string) => `setcpm(120 / 4)\n$: s("bd ~").bank("RolandTR909").gain(0).orbit(5).duck(3).duckdb(10).duckonset(0.006).duckattack(0.2)${d}\n$: s("sine").freq(2000).gain(0.2).sustain(1).release(0.01).orbit(3)`
@@ -76,7 +79,7 @@ describe.skipIf(!SOUNDS)('the pump shape: duckhold and duckcurve', () => {
 })
 
 describe.skipIf(!SOUNDS)('delaysync', () => {
-  afterAll(async () => { await closeBrowser(); printRows('tropical: delaysync') })
+  afterAll(() => printRows('tropical: delaysync'))
 
   const ECHO = (d: string) => `setcpm(120 / 4)\n$: s("click").n(0).gain(0.8).delay(0.5).delayfeedback(0.3)${d}`
 
@@ -100,7 +103,7 @@ describe.skipIf(!SOUNDS)('delaysync', () => {
 })
 
 describe.skipIf(!SOUNDS)('formantshift', () => {
-  afterAll(async () => { await closeBrowser(); printRows('tropical: formantshift') })
+  afterAll(() => printRows('tropical: formantshift'))
 
   // a held female "ah" (D4)
   const AH = (d: string) => `setcpm(30)\n$: s("vox_cc0_f").n(0).gain(0.8)${d}`
@@ -141,7 +144,7 @@ describe.skipIf(!SOUNDS)('formantshift', () => {
 })
 
 describe.skipIf(!SOUNDS)('vlayers: the velocity layers of the racks', () => {
-  afterAll(async () => { await closeBrowser(); printRows('tropical: vlayers') })
+  afterAll(() => printRows('tropical: vlayers'))
 
   const files = async (code: string, secs: number) => {
     const piece = evaluate(code)
@@ -180,7 +183,7 @@ describe.skipIf(!SOUNDS)('vlayers: the velocity layers of the racks', () => {
 })
 
 describe.skipIf(!SOUNDS)('the tropical kit sounds', () => {
-  afterAll(async () => { await closeBrowser(); printRows('tropical: sounds') })
+  afterAll(() => printRows('tropical: sounds'))
   const play = async (code: string, secs: number) => {
     const piece = evaluate(code)
     return renderEvents(piece.events(secs), { seconds: secs, cps: piece.cps, sounds: 'cc0' })
@@ -250,8 +253,6 @@ describe.skipIf(!SOUNDS)('the tropical kit sounds', () => {
 })
 
 describe.skipIf(!SOUNDS)('vocal bank selection', () => {
-  afterAll(closeBrowser)
-
   test('a repeated wrapped index warns once and plays the same audio as the local index', async () => {
     const take = (n: number) => {
       const piece = evaluate(`setcpm(30)\n$: s("vox_house_fsm*2").n(${n})`)

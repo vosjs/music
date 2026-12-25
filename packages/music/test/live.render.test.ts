@@ -95,10 +95,17 @@ describe.skipIf(!SOUNDS)('a piece built in a page', () => {
     return { seconds: plan.seconds, rows: plan.view.rows.length, frames: built.frames, covered: expected, chunks, mix: [b64(mix[0]), b64(mix[1])], rowPeaks, missing: built.missing, failed: built.failed, progress, ms: Math.round(performance.now() - began) }
   }, [code, seconds, stopAfter, mixAlone] as const) as unknown as Promise<Built & { error?: string; covered: number; progress: number[]; ms: number }>
 
+  // the Node render of the first 24 s of x8-disco-funk, which both builds of it are held to: made once
+  let disco: ReturnType<typeof renderEvents> | undefined
+  const discoInNode = () => (disco ??= (async () => {
+    const plan = planLive(codeOf('x8-disco-funk'), { seconds: 24 })
+    return renderEvents(plan.events, { seconds: 24, cps: plan.cps, seed: 1, mix: plan.mix, browser: await sharedBrowser(), ...(plan.bounces.length ? { bounces: plan.bounces } : {}) })
+  })())
+
   test('its mix is the audio the Node renderer gives, in order and whole', async () => {
     const code = codeOf('x8-disco-funk'), seconds = 24
     const plan = planLive(code, { seconds })
-    const node = await renderEvents(plan.events, { seconds, cps: plan.cps, seed: 1, mix: plan.mix, browser: await sharedBrowser(), ...(plan.bounces.length ? { bounces: plan.bounces } : {}) })
+    const node = await discoInNode()
     const b = await buildIn(code, seconds)
     expect(b.error).toBeUndefined()
     expect(b.failed, 'every sound file arrived from the set\'s address').toEqual([])
@@ -113,8 +120,7 @@ describe.skipIf(!SOUNDS)('a piece built in a page', () => {
 
   test('the mix alone is the same mix, with no rows, and says how far it has got', async () => {
     const code = codeOf('x8-disco-funk'), seconds = 24
-    const plan = planLive(code, { seconds })
-    const node = await renderEvents(plan.events, { seconds, cps: plan.cps, seed: 1, mix: plan.mix, browser: await sharedBrowser(), ...(plan.bounces.length ? { bounces: plan.bounces } : {}) })
+    const node = await discoInNode()
     const b = await buildIn(code, seconds, 0, true)
     expect(b.error).toBeUndefined()
     expect(b.failed).toEqual([])
@@ -132,14 +138,16 @@ describe.skipIf(!SOUNDS)('a piece built in a page', () => {
       const plan = live.planLive(code, { seconds: 24 })
       const stop = new AbortController()
       const began = performance.now()
-      let chunks = 0
+      let chunks = 0, reached = 0
       try {
-        await live.buildLive(plan, { rows: false, signal: stop.signal, onChunk: () => { chunks++ }, onProgress: (s: number) => { if (s > 2) stop.abort() } })
-        return { error: 'none', chunks, ms: 0 }
-      } catch (e) { return { error: (e as Error).name, chunks, ms: Math.round(performance.now() - began) } }
+        await live.buildLive(plan, { rows: false, signal: stop.signal, onChunk: () => { chunks++ }, onProgress: (s: number) => { reached = s; if (s > 2) stop.abort() } })
+        return { error: 'none', chunks, reached, ms: 0 }
+      } catch (e) { return { error: (e as Error).name, chunks, reached, ms: Math.round(performance.now() - began) } }
     }, codeOf('x8-disco-funk'))
     expect(r.error).toBe('AbortError')
     expect(r.chunks).toBe(0)
+    // (the render cannot be stopped part-way and is let run out: the build ends without waiting for it)
+    expect(r.reached, 'seconds of the 24 the render had got to when the build ended').toBeLessThan(12)
   }, 600_000)
 
   test('shared returns are the render\'s too, a recorded room among them', async () => {
