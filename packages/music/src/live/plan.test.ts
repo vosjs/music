@@ -59,3 +59,62 @@ $: s("bd*4")`, { seconds: 8 }).view
   ])
   expect('seat' in view.rows[2]).toBe(false)
 })
+
+describe('a bar of a seat given to another member', () => {
+  const CAST = `setcps(0.5)
+const bass = cast('bass', { call: note("a1*4"), growl: note("a2*2"), turn: note("d2") }, 'call growl call turn')
+// part: Kick
+$: s("bd*4")
+// part: Line
+$: bass.call.s("sawtooth")
+// part: Growl
+$: bass.growl.s("square")
+// part: Reese
+$: bass.turn.s("supersaw")
+`
+  /** the names of the rows that start a note in each bar */
+  const who = (plan: ReturnType<typeof planLive>) => {
+    const bar = 1 / plan.cps
+    const bars: string[][] = Array.from({ length: Math.round(plan.seconds / bar) }, () => [])
+    plan.events.forEach((e, k) => {
+      const name = plan.view.rows[plan.rowOf[k]!].name
+      const at = bars[Math.floor(e.t / bar + 1e-6)]
+      if (name !== 'Kick' && !at.includes(name)) at.push(name)
+    })
+    return bars.map((b) => b.join('+') || '~').join(' ')
+  }
+
+  test('with none, the plan is the piece as written, event for event', () => {
+    expect(planLive(CAST, { seconds: 16, recast: [] })).toEqual(planLive(CAST, { seconds: 16 }))
+    expect(who(planLive(CAST, { seconds: 16 }))).toBe('Line Growl Line Reese Line Growl Line Reese')
+  })
+
+  test('that one bar plays what the member plays there, and no other round of the plan moves', () => {
+    const plan = planLive(CAST, { seconds: 16, recast: [{ seat: 'bass', bar: 6, who: ['turn'] }] })
+    expect(who(plan)).toBe('Line Growl Line Reese Line Reese Line Reese')
+    // the rows are the piece's own, so a player takes the plan over row for row
+    expect(plan.view.rows.map((r) => r.name)).toEqual(planLive(CAST, { seconds: 16 }).view.rows.map((r) => r.name))
+    // every other row plays what it played
+    const kick = (p: ReturnType<typeof planLive>) => p.events.filter((_, k) => p.rowOf[k] === 0)
+    expect(kick(plan)).toEqual(kick(planLive(CAST, { seconds: 16 })))
+  })
+
+  test('a bar can be shared, given to nobody, and the later of two entries holds', () => {
+    const plan = planLive(CAST, { seconds: 16, recast: [
+      { seat: 'bass', bar: 1, who: ['call', 'growl'] },
+      { seat: 'bass', bar: 2, who: [] },
+      { seat: 'bass', bar: 3, who: ['turn'] },
+      { seat: 'bass', bar: 3, who: ['growl'] },
+    ] })
+    expect(who(plan)).toBe('Line+Growl ~ Growl Reese Line Growl Line Reese')
+  })
+
+  test('a member or a seat the piece does not have is said, and stops the reading', () => {
+    expect(() => planLive(CAST, { seconds: 16, recast: [{ seat: 'bass', bar: 2, who: ['wob'] }] })).toThrow(PieceError)
+    expect(() => planLive(CAST, { seconds: 16, recast: [{ seat: 'bass', bar: 2, who: ['wob'] }] })).toThrow(/bar 2 was given to "wob", which is not a member. The members are call, growl, turn/)
+    expect(() => planLive(CAST, { seconds: 16, recast: [{ seat: 'lead', bar: 2, who: [] }] })).toThrow(/casts no seat named "lead"/)
+    expect(() => planLive(CAST, { seconds: 16, recast: [{ seat: 'bass', bar: 0, who: [] }] })).toThrow(/a bar counted from 1/)
+    // and the next reading is of the piece as written
+    expect(who(planLive(CAST, { seconds: 8 }))).toBe('Line Growl Line Reese')
+  })
+})

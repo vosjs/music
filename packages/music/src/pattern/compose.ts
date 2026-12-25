@@ -15,7 +15,7 @@
 
 import { F, Fraction } from './fraction.ts'
 import { Hap, TimeSpan } from './span.ts'
-import { Pattern, reify, slowcat } from './pattern.ts'
+import { Pattern, pure, reify, slowcat } from './pattern.ts'
 import { midiToFlatName, noteToMidi, scaleNote, toMidi } from './theory.ts'
 
 // ---------------------------------------------------------------- chord symbols
@@ -600,6 +600,33 @@ export function hearingCasts<T>(listener: CastListener, read: () => T): T {
   try { return read() } finally { castListener = before }
 }
 
+/** One bar of a seat given to other holders than its plan names. `bar` counts from 1 and is that one bar of the
+ *  piece, not every round of the plan; `who` names the members that hold it, and may be nobody. */
+export interface Recast { seat: string; bar: number; who: string[] }
+let recasts: { list: Recast[]; seen: Set<string> } | undefined
+
+/**
+ * Runs `read`, which runs a piece's code, with the bars in `list` held by the members it names: what the piece
+ * would play had its plan named them there. The code is not changed, so a host can let a person try another
+ * holder in a bar and hear it before anyone writes it into the plan. Of two entries for one bar the later
+ * holds. A seat no cast() in the piece names is an error, as is a member its seat does not have.
+ */
+export function recasting<T>(list: Recast[] | undefined, read: () => T): T {
+  if (!list?.length) return read()
+  for (const r of list) {
+    if (!r || typeof r.seat !== 'string' || !Number.isInteger(r.bar) || r.bar < 1 || !Array.isArray(r.who) || r.who.some((w) => typeof w !== 'string')) {
+      throw new Error('recast: each entry is { seat, bar, who }: the seat\'s name, a bar counted from 1, and the names of the members that hold it')
+    }
+  }
+  const before = recasts
+  const mine = (recasts = { list, seen: new Set() })
+  let out: T
+  try { out = read() } finally { recasts = before }
+  const lost = list.find((r) => !mine.seen.has(r.seat))
+  if (lost) throw new Error(`recast: the piece casts no seat named "${lost.seat}", so bar ${lost.bar} of it has nobody to give it to`)
+  return out
+}
+
 /**
  * cast(seat, members, plan): who holds a seat, a bar at a time. A seat is one job in the piece (the bass,
  * the tops) that several parts hold in turn. `members` names them: { call, growl, turn }. `plan` names who
@@ -638,9 +665,28 @@ export function cast(seat: string, members: Record<string, any>, plan: string): 
     for (let k = 0; k < count; k++) bars.push(who)
   }
 
+  // bars a host gave to other holders (recasting): each is one bar of the piece, over the plan as it loops
+  const moved = new Map<number, string[]>()
+  for (const r of recasts?.list ?? []) {
+    if (r.seat !== seat) continue
+    for (const w of r.who) {
+      if (!names.includes(w)) throw new Error(`${at}: bar ${r.bar} was given to "${w}", which is not a member. The members are ${names.join(', ')}`)
+    }
+    moved.set(r.bar - 1, r.who)
+  }
+  recasts?.seen.add(seat)
+  const holds = (n: string): Pattern => {
+    if (!moved.size) return slowcat(...bars.map((who) => who.includes(n)))
+    return new Pattern((span) => {
+      const c = Number(span.begin.sam().valueOf())
+      const who = moved.get(c) ?? bars[((c % bars.length) + bars.length) % bars.length]
+      return pure(who.includes(n)).query(span)
+    }).splitQueries()
+  }
+
   const out: Record<string, Pattern> = {}
   for (const n of names) {
-    const mine = reify(members[n]).mask(slowcat(...bars.map((who) => who.includes(n))))
+    const mine = reify(members[n]).mask(holds(n))
     out[n] = new Pattern((span) => {
       const haps = mine.query(span)
       castListener?.(out as Cast, n, haps.some((h) => h.hasOnset()))
