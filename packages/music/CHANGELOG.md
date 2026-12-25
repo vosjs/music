@@ -1,5 +1,16 @@
 # @vosjs/music
 
+## 0.29.0
+
+### Minor Changes
+
+- 972c7f1: A piece can name its sections: `sections('intro 16 | drop 32 | break 16 | drop 32 | outro 8')`, each a name and a length in bars. It is a label and changes no note. A section is read in blocks of 16 bars and phrases of 4 (`{ block, phrase }` sets another unit). The names are in the piece's facts and in the map a page draws (`view.layout`), with `placeOf` and `placeWords` to say where a bar stands ("drop 1, block 2, bar 7"). The note checks gain three rows for a piece that names its sections: the plan read back with any bar that sounds outside it, and whether each block turns and closes on bars that differ from the phrase before.
+- 6017ec8: The true peak a render reports, and the ceiling its limiter holds, are read with the interpolator BS.1770-4 describes. The meter before it drew a cubic through four samples and read a bright master up to 0.7 dB low, so `ceiling: -2` could play at -1.3 dBTP. Loud pieces come out a few hundredths of a dB different; the live player's limiter follows the file's as before.
+
+### Patch Changes
+
+- 5da8259: A piece that places one-off notes on a slow cycle (`note('c2').slow(96).late(24)`) is read much faster: a control on a long note no longer costs the square of the note's length. A 91-bar song of such cues went from 9.2 s to 1.1 s for its first 100 seconds. What plays is unchanged.
+
 ## 0.28.0
 
 ### Minor Changes
