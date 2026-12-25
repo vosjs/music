@@ -6,15 +6,17 @@ import type { LiveRun } from '../voice/engine.ts'
 
 const QUANTUM = 128
 /** frames in a block: 96 render quanta, 0.256 s at 48 kHz */
-const BLOCK = 96 * QUANTUM
+export const BLOCK = 96 * QUANTUM
 /** frames rendered before the pass's first moment: what a voice's oversampled stages need to start early */
 const PRE = 96 * QUANTUM
 /** how often the render stops to build its next voices, frames (a little over LIVE_WINDOW), and how far ahead of
  *  itself it builds them, seconds */
 const STEP = 48 * QUANTUM
 const BUILD_AHEAD = 0.4
-/** how far ahead of the clock the render runs before it waits, seconds */
-export const RENDERED_MOST = 4
+/** How far ahead of the clock the render runs before it waits, seconds. What is in hand is what carries a piece over a
+ *  passage that renders slower than it plays, so this is long: a dense piece may render at little more than the
+ *  speed it plays at, and builds up what its densest bars will use. (Half a minute is 11 MB.) */
+export const RENDERED_MOST = 30
 /** how long a pass takes to give way to one that has picked up all that sounded in it, seconds */
 export const CROSS = 0.05
 
@@ -34,6 +36,13 @@ export interface AheadPass {
   run: LiveRun
   /** render, once the engine has set the pass up */
   go(): void
+  /** be heard from the context time `t` (until then a pass is silent, whatever of it is in hand): crossed with the pass
+   *  before it, or, with `whole`, from its own first moment */
+  enter(t: number, whole?: boolean): void
+  /** the context time up to which every block is in hand */
+  held(): number
+  /** how many seconds are rendered in a second */
+  rate(): number
   /** stop at a context time: at the clock and `room` seconds, and not before the pass has begun */
   halt(room?: number): number
 }
@@ -50,9 +59,10 @@ const playBlock = (ctx: AudioContext, out: AudioNode, b: AudioBuffer, t: number,
 }
 
 /** Play a kept render again, its first moment at the context time `at`. `when` calls back once what it is given is
- *  true. The render may still be running: its blocks are played as they come. */
-export function replay(ctx: AudioContext, out: GainNode, kept: AudioBuffer[], count: number, at: number, when: (due: () => boolean, fn: () => void) => void): (room?: number) => number {
-  const sr = ctx.sampleRate, zero = at - PRE / sr
+ *  true. The render may still be running: its blocks are played as they come. `before` is how much of the piece before
+ *  its first moment it holds, seconds. */
+export function replay(ctx: AudioContext, out: GainNode, kept: AudioBuffer[], count: number, at: number, when: (due: () => boolean, fn: () => void) => void, before = 0): (room?: number) => number {
+  const sr = ctx.sampleRate, zero = at - before - PRE / sr
   let k = 0, end = Infinity
   const feed = () => {
     const now = ctx.currentTime
@@ -83,8 +93,8 @@ export const giveWay = (ctx: BaseAudioContext, out: GainNode, t: number) => {
 }
 
 /** Make a pass that renders ahead into `out`. `seconds` is the most it may have to render; `begin` says where the pass
- *  stands, as a live pass's does, in the time of the context that sounds. `wait` calls back at a time of that
- *  context's clock. `onReady` is told how long the pass took to have its first blocks in hand, seconds. */
+ *  stands, as a live pass's does, in the time of the context that sounds. `wait` calls back once what it is given is
+ *  true. The pass is silent until it is told to enter, which its player does only with enough of it in hand (held). */
 export async function aheadPass(o: {
   ctx: AudioContext
   out: GainNode
@@ -94,10 +104,7 @@ export async function aheadPass(o: {
    *  rooms already ring when it takes over from a pass that is playing */
   before: number
   gate: (stem: number | undefined, gate: GainNode) => void
-  wait: (until: number, fn: () => void) => void
-  onReady: (seconds: number) => void
-  /** a block came after its time: the render does not keep up with the clock (called once) */
-  onLate?: () => void
+  wait: (due: () => boolean, fn: () => void) => void
   /** take every block in place of its being played, and render without waiting for the clock (a stretch that goes round:
    *  it is rendered once and played at every round, see replay) */
   keep?: (block: AudioBuffer) => void
@@ -116,9 +123,9 @@ export async function aheadPass(o: {
 
   /** the context time the render's first frame stands at */
   let zero = 0
-  let at = 0, began = 0, got = 0, first = 2, end = Infinity, over = false
+  let at = 0, began = 0, got = 0, end = Infinity, over = false, entered = false
   let tick: (() => void) | undefined
-  let late = false
+  out.gain.value = 0
   const finish = () => {
     if (over) return
     over = true
@@ -129,31 +136,23 @@ export async function aheadPass(o: {
   }
   tap.port.onmessage = (m: MessageEvent<[Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>]>) => {
     const k = got++
-    if (k === first) o.onReady(performance.now() / 1000 - began)
     const t = zero + (k * BLOCK) / sr, now = ctx.currentTime
     if (!o.keep && (t >= end || t + BLOCK / sr <= at)) return
     const b = ctx.createBuffer(2, BLOCK, sr)
     b.copyToChannel(m.data[0], 0)
     b.copyToChannel(m.data[1], 1)
     if (o.keep) o.keep(b)
-    else {
-      playBlock(ctx, out, b, t, now)
-      if (now > t && t >= at && !late) { late = true; o.onLate?.() }
-    }
+    else playBlock(ctx, out, b, t, now)
   }
   const run: LiveRun = {
     ctx: off, out: sum, modules: new Set(),
     every: (fn) => { tick = fn; return () => { tick = undefined } },
     ahead: () => BUILD_AHEAD,
     begin: () => {
-      began = performance.now() / 1000
       const b = o.begin()
       at = b.at
       const before = Math.min(o.before, b.from)
       zero = at - before - PRE / sr
-      first = 2 + Math.ceil((before * sr) / BLOCK)
-      // (nothing is heard before its first moment, where the pass before it goes)
-      if (before > 0) { out.gain.value = 0; out.gain.setValueAtTime(0, at); out.gain.linearRampToValueAtTime(1, at + CROSS) }
       return { ...b, at: PRE / sr, from: b.from - before }
     },
     gate: o.gate,
@@ -167,16 +166,24 @@ export async function aheadPass(o: {
       step(frame + STEP)
       const early = o.keep ? 0 : heard - ctx.currentTime - RENDERED_MOST
       if (over || early <= 0) void off.resume()
-      else o.wait(ctx.currentTime + early + 0.1, () => void off.resume())
+      else { const until = ctx.currentTime + early + 0.1; o.wait(() => over || end < Infinity || ctx.currentTime >= until, () => void off.resume()) }
     }).catch(() => {})
   }
   return {
     run,
-    go() { step(STEP); off.startRendering().catch(() => {}) },
+    enter(t, whole) {
+      entered = true
+      if (whole) { out.gain.setValueAtTime(1, t); return }
+      out.gain.setValueAtTime(0, t)
+      out.gain.linearRampToValueAtTime(1, t + CROSS)
+    },
+    held: () => zero + (got * BLOCK) / sr,
+    rate: () => (got * BLOCK) / sr / Math.max(0.01, performance.now() / 1000 - began),
+    go() { began = performance.now() / 1000; step(STEP); off.startRendering().catch(() => {}) },
     halt(room = 0) {
       const t = Math.max(at, ctx.currentTime + room)
       end = t + CROSS
-      if (t <= at) return neverHeard(out, at)
+      if (t <= at || !entered) { end = 0; return neverHeard(out, at) }
       return giveWay(ctx, out, t)
     },
   }
