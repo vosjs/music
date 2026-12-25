@@ -5,7 +5,8 @@
 // takes over ahead of the clock, on a boundary, at the piece time that falls there, with no gap in the sound;
 // a looped piece comes round; notes the compiled kernel plays and notes the graph plays sound together; a row
 // is given a level on what already sounds; a row that is cut is heard changed where the new plan takes over;
-// a page whose timers are slowed plays on; a round that is over is let go once silent and heard out until then.
+// a page whose timers are slowed plays on; a round that is over is let go once silent and heard out until then;
+// a pass rendered ahead takes over with no hole and no seam, and gives way when it does not keep up.
 // The sound host is answered from the sounds directory, so nothing here reaches the network.
 //
 // Needs a browser and the sounds directory ($VOS_MUSIC_SOUNDS); without the sounds the file is skipped.
@@ -462,4 +463,87 @@ $: note("a2*8").s("triangle").decay(0.08).sustain(0).gain(0.5)`
     // an echo that takes ten seconds to die away: every round still rings
     expect(await rounds('setcpm(120 / 4)\n$: note("a2*8").s("triangle").decay(0.05).sustain(0).gain(0.5).orbit(1)\nmix(1, { send: { 8: 0.8 } })\nmix(8, { delay: 1, delaytime: 0.15, delayfeedback: 0.9 })'), 'rounds let go while they ring').toBe(0)
   }, 120_000)
+
+  describe('rendered ahead of the clock', () => {
+    // a held sine, the same in every bar: a hole is a silence in it, and a seam that does not fit a corner in its curve
+    const held = 'setcpm(120 / 4)\n$: note("a3").s("sine").attack(0.02).release(0.02).sustain(1).clip(1).gain(0.5)\n$: note("e4*2").s("sine").attack(0.02).release(0.02).sustain(1).clip(1).gain(0.2)'
+    /** play it with a render ahead, and read what is heard: every sample of the time from its first sound */
+    const listen = (code: string, o: { seconds: number; loop?: [number, number]; listen: number; hear?: number; slow?: number; ahead?: boolean }) => page.evaluate(async (o) => {
+      const w = window as any
+      await w.__player?.stop()
+      const resume = OfflineAudioContext.prototype.resume
+      if (o.slow) OfflineAudioContext.prototype.resume = function (this: OfflineAudioContext) { return new Promise((r) => setTimeout(() => r(resume.call(this)), o.slow)) }
+      const ctx: AudioContext = (w.__ctx = new AudioContext({ sampleRate: 48000 }))
+      await ctx.resume()
+      const src = `registerProcessor('t-rec', class extends AudioWorkletProcessor { process(i) { const x = i[0][0]; this.port.postMessage(x ? x.slice() : new Float32Array(128)); return true } })`
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'application/javascript' })))
+      const rec = new AudioWorkletNode(ctx, 't-rec', { numberOfOutputs: 1 })
+      const got: Float32Array[] = []
+      rec.port.onmessage = (m) => got.push(m.data)
+      rec.connect(ctx.destination)
+      const player = (w.__player = await w.__live.playLive(w.__live.planLive(o.code, { seconds: o.seconds }), { context: ctx, destination: rec, loop: o.loop ?? null, ahead: o.ahead ?? true }))
+      const trail: boolean[] = []
+      const t0 = performance.now()
+      let heard = false, off = 0
+      while (performance.now() - t0 < o.listen * 1000) {
+        await new Promise((r) => setTimeout(r, 50))
+        trail.push(player.ahead)
+        if (o.hear && !heard && performance.now() - t0 > o.hear * 1000) { heard = true; player.setLevels({ 1: 0.9 }) }
+        const p = player.position(), want = player.started.from + ctx.currentTime - player.started.at - (ctx.outputLatency || 0) - 145 / 48000
+        // (before the first sound it rests at the start)
+        if (!o.loop && want > 0) off = Math.max(off, Math.abs(p - want))
+      }
+      OfflineAudioContext.prototype.resume = resume
+      const x = new Float32Array(got.length * 128)
+      got.forEach((g, i) => x.set(g, i * 128))
+      await player.stop()
+      // (the first note's rise is left out)
+      let i = x.findIndex((v) => Math.abs(v) > 0.05) + 9600
+      // (a note here begins and ends on the second, with a corner of its own: every corner falls at one place of the
+      // second, and a block that is missing, out of place or at another level makes one that does not. The place is
+      // read off the sound: currentFrame is a block behind now and then while another context renders)
+      let quiet = 0, place = -1, ends = 0, seam = 0
+      for (let run = 0; i < x.length - 1; i++) {
+        run = Math.abs(x[i]) < 1e-4 ? run + 1 : 0
+        if (run > quiet) quiet = run
+        const bend = Math.abs(x[i + 1] - 2 * x[i] + x[i - 1])
+        if (bend < 0.005) continue
+        if (place < 0) place = i
+        const off = (i - place) % 48000
+        if (Math.min(off, 48000 - off) <= 4) ends++
+        else seam = Math.max(seam, bend)
+      }
+      return { trail, quietMs: quiet / 48, ends, seam, off }
+    }, { code, ...o })
+
+    test('a render takes over with no hole and no seam, at the piece\'s own time', async () => {
+      const r = await listen(held, { seconds: 20, listen: 7 })
+      expect(r.trail.at(-1), 'a render is heard').toBe(true)
+      expect(r.trail[0], 'voices in the context are heard first').toBe(false)
+      expect(r.quietMs).toBeLessThan(25)
+      expect(r.ends, 'corners where the notes end').toBeGreaterThan(3)
+      expect(r.seam, 'the largest corner anywhere else').toBe(0)
+      expect(r.off, 'how far the position left the clock, seconds').toBeLessThan(0.06)
+    }, 60_000)
+
+    test('a short stretch goes round from one render, and a change by hand is taken by voices again', async () => {
+      const r = await listen(held, { seconds: 8, loop: [2, 4], listen: 15, hear: 9 })
+      const first = r.trail.indexOf(true)
+      expect(first).toBeGreaterThan(0)
+      const back = r.trail.indexOf(false, first)
+      expect(back, 'the change goes back to voices').toBeGreaterThan(first)
+      expect(r.trail.indexOf(true, back), 'and a render takes over again').toBeGreaterThan(back)
+      expect(r.quietMs).toBeLessThan(60)
+      expect(r.ends, 'corners where the notes end').toBeGreaterThan(3)
+      expect(r.seam, 'the largest corner anywhere else').toBe(0)
+    }, 60_000)
+
+    test('a render that does not keep up gives way to voices', async () => {
+      const r = await listen(held, { seconds: 30, listen: 14, slow: 160 })
+      const first = r.trail.indexOf(true)
+      expect(first).toBeGreaterThan(0)
+      expect(r.trail.at(-1), 'voices in the context at the end').toBe(false)
+      expect(r.quietMs, 'the longest silence').toBeLessThan(1500)
+    }, 60_000)
+  })
 })
