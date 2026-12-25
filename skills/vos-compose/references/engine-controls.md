@@ -690,6 +690,9 @@ under its own name, heard only in its bars. Write each member as a statement of 
 - Give each member notes for every bar, so any bar can be handed to any member by changing one word.
 - Inside `arrange()` the plan starts where its section starts.
 - A name the plan uses that is not a member stops the piece and says which bar.
+- The note checks read the seat. Their "who plays" row prints who is heard in each bar, as the plan is written, and says
+  which member is never heard. A seat named for its job (bass, lead, tops) gives its members that role, so a
+  noise bass is read as the bass and not as a drum.
 
 ```js
 setcpm(172 / 4)

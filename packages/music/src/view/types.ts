@@ -24,6 +24,8 @@ export interface Row {
   kind: 'notes' | 'hits'
   /** what the engine's notes check takes the part for */
   role: string
+  /** the seat the row takes turns in, and which of its members the row is, where the piece declares one with cast() */
+  seat?: { name: string; members: string[] }
   statements: Statement[]
   events: number
   /** the stem's file inside the take, or null when the row is silent in the render */
