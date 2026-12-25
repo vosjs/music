@@ -49,6 +49,10 @@ export function integratedLufs([l, r]: Stereo, sr: number): number {
 export function truePeakDb(ch: Stereo): number {
   let peak = 0
   for (const x of ch) {
+    // Cubic windows leave out the first sample and the last two, including
+    // every sample of a very short render. The limiter needs those peaks too.
+    if (x.length) peak = Math.max(peak, Math.abs(x[0]), Math.abs(x[x.length - 1]))
+    if (x.length > 1) peak = Math.max(peak, Math.abs(x[x.length - 2]))
     for (let i = 1; i < x.length - 2; i++) {
       const p0 = x[i - 1], p1 = x[i], p2 = x[i + 1], p3 = x[i + 2]
       for (const t of [0, 0.25, 0.5, 0.75]) {
