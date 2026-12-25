@@ -819,6 +819,53 @@ export function checkNotes(file: string, code: string, seconds: number, opts: No
     if (closes.length) row('blocks that close', say(closes), `${reads} of every ${layout.block}-bar block differ in their notes from the phrase before (a change of level or filter alone is not read)`, 'parts F6, G1', closes.every((e) => e.marked))
     else na('blocks that close', `no block of two ${layout.phrase}-bar phrases was read`, `${reads} of every block differ from the phrase before`, 'parts F6, G1')
     if (turns.length) row('blocks that turn', say(turns), `${reads} of each block's first half differ in their notes from the phrase before`, 'parts F6, G1', turns.every((e) => e.marked))
+
+    // the way into each block: what is heard only before its line, on its downbeat alone, or rests before it.
+    // A seat is one voice here: its members taking turns is the close, asked above.
+    type Voice = { label: string; on: number[] }
+    const voices: Voice[] = []
+    const seated = new Map<string, Voice>()
+    for (const [i, p] of parts.entries()) {
+      const on = p.events.filter((e) => e.value?.gain !== 0 && e.value?.velocity !== 0).map((e) => e.t * p.cps)
+      if (!on.length) continue
+      const seat = p.seat?.name
+      if (seat === undefined) voices.push({ label: p.label ?? p.ident ?? `part ${i + 1}`, on })
+      else if (seated.has(seat)) seated.get(seat)!.on.push(...on)
+      else { const v = { label: seat, on }; seated.set(seat, v); voices.push(v) }
+    }
+    const count = (v: Voice, from: number, to: number) => v.on.filter((t) => t >= from - TOL && t < to - TOL).length
+    type Way = { into: string; by: string[] }
+    const ways: Way[] = []
+    for (const s of layout.sections) {
+      const blocks = Math.ceil(s.bars / layout.block)
+      for (let at = 0, k = 1; at < s.bars; at += layout.block, k++) {
+        const line = s.bar - 1 + at
+        // the first bar of the piece is led into by nothing, and a line past what was read is not asked; nor is
+        // a section shorter than a phrase (a last hit, a button, a tag), which is an ending and not a block
+        if (line === 0 || line >= whole || s.bars < layout.phrase) continue
+        const before = placeOf(layout, line)
+        const first = before ? before.blockBar - 1 : Math.max(0, line - layout.block)
+        const by: string[] = []
+        for (const v of voices) {
+          const lead = count(v, line - half, line), down = count(v, line, line + 2 * TOL)
+          const earlier = line - half > first ? count(v, first, line - half) : -1
+          const after = count(v, line + 2 * TOL, line + 1)
+          // heard in the block only in its last bars (a pickup, when it then plays on); or on the line alone,
+          // and not as a part that comes in there and plays on
+          if (earlier === 0 && lead > 0) by.push(`${v.label} (${after > 0 ? 'a pickup' : 'only there'})`)
+          else if (earlier === 0 && down > 0 && after === 0) by.push(`${v.label} (on the line alone)`)
+          else if (line - layout.phrase - 0.5 >= first && [0.5, 0.25].some((g) => count(v, line - g, line) === 0 && count(v, line - layout.phrase - g, line - layout.phrase) > 0)) by.push(`${v.label} (rests)`)
+          else if (line - layout.phrase - 1 >= first && count(v, line - 1, line) >= count(v, line - layout.phrase - 1, line - layout.phrase) + 2) by.push(`${v.label} (a fill)`)
+        }
+        ways.push({ into: blocks > 1 ? `${sectionName(s)} block ${k}` : sectionName(s), by })
+      }
+    }
+    const wayTarget = `something marks the way into every block: a part heard only in the last ${half} bar${half === 1 ? '' : 's'} before it or on its line alone, a part that rests before it, or a fill (a sweep of level or filter alone is not read, and a section shorter than a phrase is not asked)`
+    if (ways.length) {
+      const bare = ways.filter((w) => !w.by.length).map((w) => w.into)
+      const by = [...new Set(ways.flatMap((w) => w.by))]
+      row('ways into a block', `${ways.length - bare.length} of ${ways.length} marked${bare.length ? `; nothing marks the way into ${bare.join(', ')}` : ''}${by.length ? `; by ${by.slice(0, 6).join(', ')}${by.length > 6 ? ` and ${by.length - 6} more` : ''}` : ''}`, wayTarget, 'parts F6, G1', bare.length === 0)
+    } else na('ways into a block', 'no second block was read', wayTarget, 'parts F6, G1')
   }
   let texRep = 0
   for (let k = 0; k + 8 <= nBars; k++) if (all.slice(k, k + 4).join('#') === all.slice(k + 4, k + 8).join('#') && all.slice(k, k + 4).some((x) => x.replace(/\|/g, ''))) texRep++

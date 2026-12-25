@@ -126,3 +126,60 @@ test('a piece that names no sections has no section rows', () => {
   const r = checkNotes('synthetic', CAST, 32 / (43 / 60))
   assert.equal(r.rows.some((x) => /^sections$|^blocks that/.test(x.item)), false)
 })
+
+// 16 bars at 30 cycles a minute: an intro of eight bars and a drop of eight, read in blocks of eight and phrases of four
+const WAYS = (extra: string) => `setcpm(30)\nsections('intro 8 | drop 8', { block: 8, phrase: 4 })\n$: s("bd*4")\n$: note("c2 eb2 g2 c2").s("sine")\n${extra}`
+const way = (code: string) => checkNotes('synthetic', code, 32).rows.find((x) => x.item === 'ways into a block')!
+
+test('a block that nothing leads into is said by name', () => {
+  const r = way(WAYS(''))
+  assert.equal(r.result, 'FAIL')
+  assert.equal(r.measured, '0 of 1 marked; nothing marks the way into drop')
+})
+
+test('a part heard only in the bars before a block marks the way in', () => {
+  const r = way(WAYS('$: s("white").mask("<0 0 0 0 0 0 1 1>")\n'))
+  assert.equal(r.result, 'PASS')
+  assert.match(r.measured, /^1 of 1 marked; by .+ \(only there\)$/)
+})
+
+test('a hit on the line alone marks the way in, and a part that comes in on the line and plays on does not', () => {
+  const crash = way(WAYS('$: s("cr").mask("<0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0>")\n'))
+  assert.equal(crash.result, 'PASS')
+  assert.match(crash.measured, /\(on the line alone\)$/)
+  const enters = way(WAYS('$: s("hh*8").mask("<0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1>")\n'))
+  assert.equal(enters.result, 'FAIL')
+})
+
+test('a part that rests before the line, and a fill, mark the way in', () => {
+  // the kick leaves the last beat of bar 8
+  const rest = way(`setcpm(30)\nsections('intro 8 | drop 8', { block: 8, phrase: 4 })\n$: s("<[bd*4]!7 [bd bd bd ~]>")\n$: note("c2 eb2 g2 c2").s("sine")\n`)
+  assert.equal(rest.result, 'PASS')
+  assert.match(rest.measured, /\(rests\)$/)
+  // the snare plays a run in bar 8
+  const fill = way(WAYS('$: s("<[~ sd ~ sd]!7 [~ sd sd*2 sd*4]>")\n'))
+  assert.equal(fill.result, 'PASS')
+  assert.match(fill.measured, /\(a fill\)$/)
+})
+
+test('a seat whose members take turns is one voice: its turn is not a way in, its silence is', () => {
+  const seat = (plan: string) => `setcpm(30)\nsections('intro 8 | drop 8', { block: 8, phrase: 4 })\n$: s("bd*4")\nconst b = cast('bass', { a: note("c2 c2"), z: note("g2 g2") }, '${plan}')\n$: b.a.s("sine")\n$: b.z.s("sine")\n`
+  assert.equal(way(seat('a a a z')).result, 'FAIL')
+  const quiet = way(seat('a a a z a a a ~'))
+  assert.equal(quiet.result, 'PASS')
+  assert.match(quiet.measured, /bass \(rests\)/)
+})
+
+test('a part that comes in before the line and plays on is a pickup, and a last bar alone is not asked', () => {
+  const pickup = way(WAYS('$: s("hh*8").mask("<0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1>")\n'))
+  assert.equal(pickup.result, 'PASS')
+  assert.match(pickup.measured, /\(a pickup\)$/)
+  // a one-bar hit after the drop is an ending: one way in is asked, the drop's
+  const hit = way(`setcpm(30)\nsections('intro 8 | drop 8 | hit 1', { block: 8, phrase: 4 })\n$: s("bd*4")\n$: note("c2 eb2 g2 c2").s("sine")\n`)
+  assert.equal(hit.measured, '0 of 1 marked; nothing marks the way into drop')
+})
+
+test('a piece of one block is not asked what leads into its second', () => {
+  const r = way(`setcpm(30)\nsections('drop 16')\n$: s("bd*4")\n$: note("c2 eb2 g2 c2").s("sine")\n`)
+  assert.equal(r.result, 'n/a')
+})
