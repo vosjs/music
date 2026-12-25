@@ -127,6 +127,13 @@ export interface LiveRun {
    *  is the stem its event belongs to. `ungate` is told the nodes of a voice that is let go. */
   gate?: (stem: number | undefined, gate: GainNode) => void
   ungate?: (nodes: AudioNode[]) => void
+  /** Call `tick` again and again while the pass builds, about fifty times a second, and answer the way to stop.
+   *  A timer of the page's when not given. A browser runs a hidden page's timers once a second, so a player
+   *  gives the audio thread's own clock (src/live/clock.ts). */
+  every?: (tick: () => void) => () => void
+  /** how far ahead of the clock a stretch is built, seconds (LIVE_AHEAD when not given). It is read at every
+   *  tick, so a player builds further ahead once its ticks have come late. */
+  ahead?: () => number
   /** set by the pass. Stop building: nothing that starts at or after the context time it answers is played
    *  by this pass (what already sounds rings out). It first builds what is due, and on to `ahead` seconds
    *  past the clock, so the time it answers is at least that far off: the room whoever takes over needs. */
@@ -2066,24 +2073,26 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
         }
       }
       if (run) {
-        // A live pass: a stretch is built once the clock is within LIVE_AHEAD of it, on a timer. A timer that
-        // comes late builds every stretch that is due; a halt ends the building where it stands.
+        // A live pass: a stretch is built once the clock is within its lead of it (LIVE_AHEAD, or what the
+        // player says), at every tick. A tick that comes late builds every stretch that is due; a halt ends
+        // the building where it stands.
         const last = Math.floor((liveAt + Math.max(0, ...evs.map((e) => e.t - liveAt))) / WIN)
-        let next = Math.floor(liveAt / WIN), timer: ReturnType<typeof setInterval> | undefined
-        const done = () => { if (timer !== undefined) clearInterval(timer); timer = undefined }
+        let next = Math.floor(liveAt / WIN), stop: (() => void) | undefined
+        const lead = () => run.ahead?.() ?? LIVE_AHEAD
+        const done = () => { stop?.(); stop = undefined }
         const tick = () => {
-          const now = ctx.currentTime
-          while (next <= last && next * WIN - LIVE_AHEAD <= now) { build(next, now); next++ }
-          if (next > last && timer !== undefined) { done(); run.onEnd?.() }
+          const now = ctx.currentTime, far = lead()
+          while (next <= last && next * WIN - far <= now) { build(next, now); next++ }
+          if (next > last && stop) { done(); run.onEnd?.() }
         }
-        timer = setInterval(tick, 20)
+        stop = run.every ? run.every(tick) : ((timer) => () => clearInterval(timer))(setInterval(tick, 20))
         tick()
         run.built = () => next * WIN
         run.halt = (ahead = 0) => {
           done()
           // (a page's thread that was held has stretches due: they are this pass's to build, late or not)
-          const now = ctx.currentTime
-          while (next <= last && (next * WIN - LIVE_AHEAD <= now || next * WIN < now + ahead)) { build(next, now); next++ }
+          const now = ctx.currentTime, far = lead()
+          while (next <= last && (next * WIN - far <= now || next * WIN < now + ahead)) { build(next, now); next++ }
           const at = Math.max(next * WIN, Math.ceil((now + ahead) / WIN) * WIN)
           next = last + 1
           for (const s of swellsToCome) if (s.at >= at) s.src.stop()

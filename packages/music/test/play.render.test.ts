@@ -4,7 +4,8 @@
 // What is held here: a player sounds a moment after it is asked, and keeps the context's time; a second plan
 // takes over ahead of the clock, on a boundary, at the piece time that falls there, with no gap in the sound;
 // a looped piece comes round; notes the compiled kernel plays and notes the graph plays sound together; a row
-// is given a level on what already sounds; a row that is cut is heard changed where the new plan takes over.
+// is given a level on what already sounds; a row that is cut is heard changed where the new plan takes over;
+// a page whose timers are slowed plays on; a round that is over is let go once silent and heard out until then.
 // The sound host is answered from the sounds directory, so nothing here reaches the network.
 //
 // Needs a browser and the sounds directory ($VOS_MUSIC_SOUNDS); without the sounds the file is skipped.
@@ -399,5 +400,66 @@ $: s("hh*16").bank("vosclean").gain(0.3)`
         expect(after.quiet / after.reads, 'the share of the next second that was silent').toBeLessThan(0.2)
       }
     } finally { page.off('pageerror', onError) }
+  }, 120_000)
+
+  test('a page whose timers come once a second plays on', async () => {
+    // What a browser does to a page nobody is looking at (a tab behind another, a window covered or put away):
+    // its timers run once a second, sound or no sound. The audio thread's clock is not a timer.
+    const code = `setcpm(120 / 4)
+$: s("hh*16").bank("vosclean").gain(0.5)
+$: note("a2*8").s("triangle").decay(0.08).sustain(0).gain(0.5)`
+    await page.evaluate(() => {
+      const w = window as any
+      w.__interval = window.setInterval
+      window.setInterval = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) => w.__interval.call(window, fn, Math.max(1000, ms ?? 0), ...rest)) as typeof window.setInterval
+    })
+    try {
+      await play(code, { seconds: 8 }, 0.6)
+      const r = await page.evaluate(async () => {
+        const w = window as any
+        const ctx: AudioContext = w.__ctx
+        let quiet = 0, reads = 0
+        const t0 = ctx.currentTime
+        while (ctx.currentTime < t0 + 3) { await new Promise((res) => setTimeout(res, 15)); reads++; if (w.__peak() < 1e-4) quiet++ }
+        return { quiet, reads, playing: w.__player.playing }
+      })
+      expect(r.playing).toBe(true)
+      expect(r.reads).toBeGreaterThan(60)
+      // (a hat on every sixteenth: played where it belongs it is never silent for long, and built once a second
+      // most of its notes are over before they are set)
+      expect(r.quiet / r.reads, 'the share of three seconds that was silent').toBeLessThan(0.1)
+    } finally {
+      await page.evaluate(() => { const w = window as any; window.setInterval = w.__interval })
+    }
+  }, 120_000)
+
+  test('a round that is over is let go once it is silent, and not while it rings', async () => {
+    // Every round is a pass of its own with its buses and its master. One that still rings must be heard out;
+    // one that has gone silent is only work for the audio thread. A pass is listened to through an analyser
+    // that is taken off when the pass is let go: those are counted.
+    const rounds = async (code: string) => {
+      await page.evaluate(async () => {
+        const w = window as any
+        // (whatever the test before left ringing is let go first, so that it is not counted here)
+        await w.__player?.stop()
+        await new Promise((res) => setTimeout(res, 1200))
+        w.__gone = 0
+        w.__off ??= AnalyserNode.prototype.disconnect
+        AnalyserNode.prototype.disconnect = function (this: AnalyserNode, ...a: unknown[]) { w.__gone++; return w.__off.apply(this, a) } as typeof AnalyserNode.prototype.disconnect
+      })
+      await play(code, { seconds: 4 }, 0.3)
+      return page.evaluate(async () => {
+        const w = window as any
+        await w.__player.play(0, [0, 1])
+        await new Promise((res) => setTimeout(res, 5200))
+        const gone = w.__gone
+        AnalyserNode.prototype.disconnect = w.__off
+        return gone as number
+      })
+    }
+    // short dry notes: a round is silent a moment after it ends
+    expect(await rounds('setcpm(120 / 4)\n$: note("a2*8").s("triangle").decay(0.05).sustain(0).gain(0.5)'), 'rounds let go in five seconds').toBeGreaterThanOrEqual(2)
+    // an echo that takes ten seconds to die away: every round still rings
+    expect(await rounds('setcpm(120 / 4)\n$: note("a2*8").s("triangle").decay(0.05).sustain(0).gain(0.5).orbit(1)\nmix(1, { send: { 8: 0.8 } })\nmix(8, { delay: 1, delaytime: 0.15, delayfeedback: 0.9 })'), 'rounds let go while they ring').toBe(0)
   }, 120_000)
 })
