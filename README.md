@@ -103,7 +103,7 @@ another one to host; `@vosjs/music/live` is a piece in a page (below), and
 
 #### Instruments by name
 
-A synth sound that holds up in a mix is several layers, an effect chain and a room. Seven are ready to play:
+A synth sound that holds up in a mix is several layers, an effect chain and a room. Eight are ready to play:
 
 ```js
 setcpm(116 / 4)
@@ -113,7 +113,7 @@ $: instrument('round-bass', note("a1 ~ a1 e2"), { orbit: 2 })
 mix(5, { gain: 0.7, hshelfdb: 0 })                // any setting of its bus can be changed
 ```
 
-`round-bass`, `warm-strings`, `glass-keys`, `chord-stab`, `brass-stab`, `pluck` and `lead` each play at about -21 LUFS alone, on a bus of
+`round-bass`, `warm-strings`, `glass-keys`, `chord-stab`, `brass-stab`, `wide-pad`, `pluck` and `lead` each play at about -21 LUFS alone, on a bus of
 their own (`orbit`), and share one plate and one hall; `space` (1 as made, 0 dry) is how much of the reverb and echo they
 use. All their recordings are CC0. Each was picked in a blind test over the patch the composing guide had for the same job.
 

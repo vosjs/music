@@ -714,7 +714,7 @@ $: tops.ride.bank("RolandTR909").decay(0.16).sustain(0).hpf(5000).gain(0.35).orb
 ### A finished sound by name: `instrument()`
 
 `instrument(name, notes, { orbit, space })` plays layers, a bus chain and shared reverbs as one sound: `round-bass`,
-`warm-strings`, `glass-keys`, `chord-stab`, `brass-stab`, `pluck`, `lead`. `orbit` is a bus of its own and has to be given. `space` scales its
+`warm-strings`, `glass-keys`, `chord-stab`, `brass-stab`, `wide-pad`, `pluck`, `lead`. `orbit` is a bus of its own and has to be given. `space` scales its
 reverb and echo (1 as made, 0 dry). `mix()` on that bus changes any of its settings, before or after. What each is, and how it was
 heard: `patches.md` 3.10.
 
