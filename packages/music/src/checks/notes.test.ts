@@ -99,3 +99,30 @@ test('a member no bar gives a note, and a seat one member keeps too long, are sa
   assert.equal(seat.result, 'FAIL')
   assert.equal(seat.measured, '(a*8) x3; the same holder for 24 bars at most; never heard: z')
 })
+
+test('a piece that names its sections is asked whether each block turns and closes', () => {
+  const r = checkNotes('synthetic', `sections('drop 32')\n${CAST}`, 32 / (43 / 60))
+  const row = (item: string) => r.rows.find((x) => x.item === item)!
+  assert.equal(row('sections').measured, 'drop 32; 32 bars named')
+  assert.equal(row('sections').result, 'PASS')
+  // the tops leave for the last two bars of sixteen and the bass seat turns there: both blocks close
+  assert.equal(row('blocks that close').result, 'PASS')
+  assert.match(row('blocks that close').measured, /^2 of 2 blocks; changed by /)
+  assert.equal(row('blocks that turn').result, 'PASS')
+})
+
+test('a block that ends as its phrase before ended is said, and a bar outside every section', () => {
+  const loop = `setcpm(30)\nsections('intro 4 | drop 16')\n$: s("bd*4")\n$: note("c2 eb2 g2 c2").s("sine")\n`
+  const r = checkNotes('synthetic', loop, 48)
+  const row = (item: string) => r.rows.find((x) => x.item === item)!
+  assert.equal(row('sections').result, 'FAIL')
+  assert.equal(row('sections').measured, 'intro 4 | drop 16; 20 bars named; 4 bars that sound have no section, from bar 21')
+  assert.equal(row('blocks that close').result, 'FAIL')
+  assert.equal(row('blocks that close').measured, '0 of 1 blocks; the same as the phrase before in drop block 1')
+  assert.equal(row('blocks that turn').result, 'FAIL')
+})
+
+test('a piece that names no sections has no section rows', () => {
+  const r = checkNotes('synthetic', CAST, 32 / (43 / 60))
+  assert.equal(r.rows.some((x) => /^sections$|^blocks that/.test(x.item)), false)
+})

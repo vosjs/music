@@ -190,7 +190,7 @@ function planAsWritten(code: string, opts: { seconds?: number | null; defaultSec
     return { label: info?.label, name: p.name, role: p.role, ...(p.seat && { seat: p.seat }), statement }
   })
   const { partOf } = plan
-  const view = buildView({ events: plan.events, partOf, parts, cps: piece.cps, seconds, pitchOf })
+  const view = buildView({ events: plan.events, partOf, parts, cps: piece.cps, seconds, pitchOf, layout: piece.layout })
   const rowOfPart = new Map<number, number>()
   view.rows.forEach((row, r) => row.statements.forEach((s) => rowOfPart.set(s.part, r)))
   const rowOf = partOf.map((p) => rowOfPart.get(p) ?? null)

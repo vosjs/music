@@ -60,6 +60,17 @@ $: s("bd*4")`, { seconds: 8 }).view
   expect('seat' in view.rows[2]).toBe(false)
 })
 
+test('the map carries the sections a piece names, and none for a piece that names none', () => {
+  const body = 'setcps(0.5)\n// part: Kick\n$: s("bd*4")\n'
+  const named = planLive(`sections('intro 2 | drop 4 | drop 4')\n${body}`, { seconds: 20 })
+  expect(named.view.layout).toMatchObject({ block: 16, phrase: 4, bars: 10 })
+  expect(named.view.layout!.sections.map((s) => [s.name, s.bar, s.bars, s.nth, s.of])).toEqual([['intro', 1, 2, 1, 1], ['drop', 3, 4, 1, 2], ['drop', 7, 4, 2, 2]])
+  const plain = planLive(body, { seconds: 20 })
+  expect('layout' in plain.view).toBe(false)
+  // a label: the events are the ones the piece plays without it
+  expect(named.events).toEqual(plain.events)
+})
+
 describe('a bar of a seat given to another member', () => {
   const CAST = `setcps(0.5)
 const bass = cast('bass', { call: note("a1*4"), growl: note("a2*2"), turn: note("d2") }, 'call growl call turn')

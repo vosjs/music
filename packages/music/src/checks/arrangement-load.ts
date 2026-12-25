@@ -3,13 +3,13 @@
 //
 // Times are seconds rounded to 5 decimals, the precision the measures were defined at.
 
-import { evaluate, queryEvents, type PatternEvent } from '../pattern/index.ts'
+import { evaluate, queryEvents, type Layout, type PatternEvent } from '../pattern/index.ts'
 import { median, nearest, rint, roundTo, uniqueSorted } from './arrangement-np.ts'
 
 /** the events of one `$:` part; `label` is the text after its `$:` */
 export type PartEvents = { k: number; label: string; events: PatternEvent[] }
 /** a piece as the measures read it: tempo (cycles a second; one cycle is one bar), length, parts */
-export type PieceEvents = { id: string; cps: number; seconds: number; parts: PartEvents[]; code?: string }
+export type PieceEvents = { id: string; cps: number; seconds: number; parts: PartEvents[]; code?: string; layout?: Layout }
 
 export type ArrRole = 'kick' | 'snare' | 'hat' | 'perc' | 'drums' | 'bass' | 'chords' | 'pad' | 'arp' | 'lead' | 'fx'
 
@@ -27,7 +27,7 @@ export function pieceEvents(code: string, seconds: number, id = 'piece'): PieceE
   while ((m = re.exec(code))) labels.push(m[1])
   const piece = evaluate(code)
   const parts = piece.parts.map((p, k) => ({ k, label: labels[k] ?? `part${k}`, events: queryEvents([p], piece.cps, seconds) }))
-  return { id, cps: piece.cps, seconds, parts, code }
+  return { id, cps: piece.cps, seconds, parts, code, ...(piece.layout && { layout: piece.layout }) }
 }
 
 export const r5 = (x: number) => +x.toFixed(5)

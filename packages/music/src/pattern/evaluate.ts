@@ -11,6 +11,7 @@ import { library } from './library.ts'
 import { instrumentsOf } from './instruments.ts'
 import { type Automation, Mixer, resolveLanes } from './automation.ts'
 import { type Cast, cast, hearingCasts } from './compose.ts'
+import { type Layout, type SectionOptions, readSections } from './layout.ts'
 
 export type PatternEvent = { t: number; dur: number; value: any }
 export type Piece = {
@@ -31,6 +32,9 @@ export type Piece = {
   /** the seats the piece declares with cast(), read over its first `seconds`: the parts each member is, and who is
    *  heard in each bar. Empty, and read at no cost, for a piece that calls no cast(). */
   seats(seconds: number): Seat[]
+  /** the sections the piece names with sections(), and the blocks and phrases they are read in; undefined for a
+   *  piece that names none. A label: it changes nothing the piece plays. */
+  layout?: Layout
   /** resampling: patterns rendered to a buffer before the piece and played as sounds by name, in order */
   bounces(): Bounce[]
 }
@@ -90,7 +94,8 @@ function rewrite(code: string, tag: boolean): { code: string; statements: PartIn
   const whole = new Set<any>()
   const visit = (node: any, parent: any, key: string, plain = false) => {
     if (!node || typeof node.type !== 'string') return
-    if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'samples') plain = true
+    // `sections('intro 16 | drop 32')`: the plan is text in either kind of quotes, never a pattern
+    if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && (node.callee.name === 'samples' || node.callee.name === 'sections')) plain = true
     if (node.type === 'CallExpression' && node.arguments.length === 1 && node.arguments[0].type === 'Literal' && typeof node.arguments[0].value === 'string') {
       const name = node.callee.type === 'Identifier' ? node.callee.name : node.callee.type === 'MemberExpression' && !node.callee.computed ? node.callee.property.name : ''
       if (WHOLE_FRACTION.has(name) && ONE_FRACTION.test(node.arguments[0].value)) whole.add(node.arguments[0])
@@ -140,12 +145,17 @@ export function evaluate(code: string): Piece {
   const packs: PackRequest[] = []
   const bounceDefs: { name: string; pat: Pattern; bars: number; at: number; root: number | string; tail: number; fx?: Record<string, any> }[] = []
   const casts: Cast[] = []
+  let layout: Layout | undefined
   const scope: Record<string, any> = {
     ...library,
     cast: (seat: string, members: Record<string, any>, plan: string) => {
       const c = cast(seat, members, plan)
       casts.push(c)
       return c
+    },
+    sections: (plan: string, opts?: SectionOptions) => {
+      if (layout) throw new Error('sections(): the piece names its sections twice. Name them once, in one plan')
+      layout = readSections(plan, opts)
     },
     mix: (orbit: number, params: Record<string, any>) => mixer.mix(orbit, params ?? {}),
     bus: (orbit: number, params: Record<string, any>) => mixer.mix(orbit, params ?? {}),
@@ -176,6 +186,7 @@ export function evaluate(code: string): Piece {
     hush: () => {
       parts.length = 0
       written.length = 0
+      layout = undefined
     },
     __part: (p: any, statement: number) => {
       const pat = reify(p)
@@ -204,6 +215,7 @@ export function evaluate(code: string): Piece {
       return { events: tagged.map(({ t, dur, value }) => ({ t, dur, value })), parts: tagged.map((e) => e.part) }
     },
     seats: (seconds: number) => seatsOf(casts, parts, cps, seconds),
+    ...(layout && { layout }),
     automation: (seconds: number) => (mixer.empty ? undefined : mixer.automation(seconds, cps, library.mini)),
     bounces: () => bounceDefs.map((b) => {
       const seconds = b.bars / cps + b.tail

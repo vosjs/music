@@ -45,6 +45,19 @@ describe('pieceFacts', () => {
   })
 })
 
+describe('the sections a piece names', () => {
+  test('are in its facts as it names them, beside the changes read from its events', () => {
+    const f = pieceFacts(`setcps(0.5)\nsections('intro 4 | drop 8')\n$: s("bd*4")\n`, 24)
+    expect(f.layout).toMatchObject({ block: 16, phrase: 4, bars: 12 })
+    expect(f.layout!.sections.map((s) => [s.name, s.bar, s.bars])).toEqual([['intro', 1, 4], ['drop', 5, 8]])
+    expect(f.sections[0]).toMatchObject({ bar: 1, enters: 1 })
+  })
+
+  test('a piece that names none has no layout in its facts', () => {
+    expect('layout' in pieceFacts(piece('x8-disco-funk'), 48)).toBe(false)
+  })
+})
+
 describe('pieceFacts at a tempo whose bar is no round number of seconds', () => {
   test('an onset on a bar line belongs to that bar', () => {
     // 123.87 bpm: a bar is 1.93751... s, and the piano plays bars 5 to 8

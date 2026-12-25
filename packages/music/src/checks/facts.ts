@@ -4,6 +4,7 @@
 //
 // `pieceFacts` RUNS the piece's code (it is JavaScript). Call it only with code you would run yourself.
 import { pieceForm } from '../node/form.ts'
+import type { Layout } from '../pattern/index.ts'
 import { build, type Built } from './arrangement.ts'
 import { pieceEvents } from './arrangement-load.ts'
 import { endingOf } from './arrangement-stems.ts'
@@ -39,6 +40,9 @@ export interface PieceFacts {
   form: { bars: number; seconds: number } | null
   /** every bar line at which a part comes in or goes out, the opening included */
   sections: PieceSection[]
+  /** the sections the piece names itself with sections(), where it names any: a name and a length in bars each,
+   *  with the blocks and phrases they are read in. `sections` above is read from the events; this is declared. */
+  layout?: Layout
   ending: {
     /** hard: the parts stop; ring: held notes are left to sound; fade: the last bars thin out */
     type: 'hard' | 'ring' | 'fade'
@@ -96,6 +100,7 @@ export function pieceFacts(code: string, seconds: number, opts: { beatsPerBar?: 
     bars: end - first,
     form: form ? { bars: form.bars, seconds: r5(form.seconds) } : null,
     sections,
+    ...(piece.layout && { layout: piece.layout }),
     ending: { type: ending.type, lastOnset: r5(ending.last_onset_s), lastEnd: r5(ending.last_end_s) },
   }
 }

@@ -173,7 +173,7 @@ async function run(job: JobInput): Promise<TakeMeta> {
     return { label: info?.label, name: p.name, role: p.role, ...(p.seat && { seat: p.seat }), statement }
   })
   const partOf = piece.eventParts(seconds)
-  const view = buildView({ events: plan.events, partOf, parts, cps: piece.cps, seconds, pitchOf })
+  const view = buildView({ events: plan.events, partOf, parts, cps: piece.cps, seconds, pitchOf, layout: piece.layout })
   const rowOfPart = new Map<number, string>()
   view.rows.forEach((row) => row.statements.forEach((s) => rowOfPart.set(s.part, row.id)))
 
