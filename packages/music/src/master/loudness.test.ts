@@ -3,7 +3,7 @@ import { finishMaster, integratedLufs, LOUDNESS_WITHIN, missedLoudness, type Ste
 
 const SR = 48000
 /** drums over a bed: a hit twice a second, `hit` times as tall as the held tone under it */
-function music(hit: number, bed = 0.1, seconds = 6): Stereo {
+function music(hit: number, bed = 0.1, seconds = 3): Stereo {
   const n = seconds * SR, l = new Float32Array(n), r = new Float32Array(n)
   for (let i = 0; i < n; i++) {
     const t = i / SR, h = t % 0.5

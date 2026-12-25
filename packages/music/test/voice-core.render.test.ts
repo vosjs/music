@@ -3,7 +3,8 @@
 // oversampled shapers, the crossover's Butterworth Q, and the bucket-brigade chorus.
 //
 // Each measurement is a row held to its target (test/helpers/rows.ts). Rows whose target reads as a note in
-// brackets are references: they show the base law beside the default voicing and always pass.
+// brackets are references: they show the base law beside the default voicing and are held to nothing, so they are
+// rendered and reported only when the table is asked for (VOS_MUSIC_ROWS=1).
 //
 // Needs a browser and the sounds directory ($VOS_MUSIC_SOUNDS); without the sounds the file is skipped.
 import { afterAll, describe, test } from 'vitest'
@@ -21,6 +22,10 @@ async function render(events: VoiceEvent[], seconds: number, voicing: VoicingNam
 const ev = (t: number, dur: number, value: Record<string, any>): VoiceEvent => ({ t, dur, value: { orbit: 1, ...value } })
 /** the two voicings with the name a row gives them */
 const VOICINGS = [[BASE_VOICING, 'base voicing'], [CORE_VOICING, 'default voicing']] as const
+/** the table is asked for: the references are rendered beside the rows that are held */
+const TABLE = !!process.env.VOS_MUSIC_ROWS
+/** the default voicing, and the base voicing beside it as a reference when the table is asked for */
+const WITH_REFERENCE = TABLE ? VOICINGS : VOICINGS.filter(([vn]) => vn === CORE_VOICING)
 
 describe.skipIf(!SOUNDS)('voice core', () => {
   afterAll(async () => {
@@ -65,7 +70,7 @@ describe.skipIf(!SOUNDS)('voice core', () => {
       const w = [0, 1, 2, 3].map((k) => 1200 * Math.log2(zcFreq(x, S(t + 0.1 + k * 0.2), S(t + 0.3 + k * 0.2)) / 220))
       within.push(sd(w))
     }
-    row('A2 tolerance', 'per-note f0 SD, 64 sine notes (8 voices), analog 1', `${f2(sd(per))} cents (range ${f2(Math.min(...per))}..${f2(Math.max(...per))})`, '1.5-2.5 cents', sd(per) >= 1.2 && sd(per) <= 2.8)
+    row('A2 tolerance', 'per-note f0 SD, 64 sine notes (8 voices), analog 1', `${f2(sd(per))} cents (range ${f2(Math.min(...per))}..${f2(Math.max(...per))})`, '1.2-2.8 cents', sd(per) >= 1.2 && sd(per) <= 2.8)
     row('A2 tolerance', 'within-note f0 SD (4 x 0.2 s windows in a 1 s note)', `${f2(mean(within), 3)} cents`, '> 0 (drift moves inside the note), < 1', mean(within) > 0.02 && mean(within) < 1)
   })
 
@@ -128,7 +133,7 @@ describe.skipIf(!SOUNDS)('voice core', () => {
   test('A3 mono retrigger: a second note starts from the level the first has reached', async () => {
     // mono retrigger: a second note while the first is releasing starts from its level
     const mono = [ev(0.1, 0.3, { s: 'sine', freq: 1000, attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.5, mono: 1, analog: 0 }), ev(0.5, 0.3, { s: 'sine', freq: 1000, attack: 0.05, decay: 0.2, sustain: 0.5, release: 0.5, mono: 1, analog: 0 })]
-    for (const [vn, name] of VOICINGS) {
+    for (const [vn, name] of WITH_REFERENCE) {
       const x2 = monoOf(await render(mono, 1.5, vn))
       const m = env1ms(x2)
       const before = m[497], dip = Math.min(...m.slice(498, 510)), after = m[503]
@@ -140,7 +145,7 @@ describe.skipIf(!SOUNDS)('voice core', () => {
   // ------------------------------------------------------------------------------------------ A4
   test('A4 key tracking: with lpkey 1 the cutoff follows the note', async () => {
     const keys = [36, 48, 60, 72, 84]
-    for (const kt of [0, 1]) {
+    for (const kt of TABLE ? [0, 1] : [1]) {
       const x = monoOf(await render(keys.map((k, i) => ev(0.1 + i * 0.6, 0.5, { s: 'sawtooth', note: k, lpf: 1000, lpkey: kt, analog: 0, vcasat: 0 })), 3.2, CORE_VOICING))
       const ratios = keys.map((k, i) => centroid(x, S(0.2 + i * 0.6), S(0.55 + i * 0.6)) / (440 * 2 ** ((k - 69) / 12)))
       const spread = Math.max(...ratios) / Math.min(...ratios) - 1
@@ -212,7 +217,7 @@ describe.skipIf(!SOUNDS)('voice core', () => {
     // a slow LFO keeps the width near-stationary over the 0.34 s analysis window (at 0.5 Hz the width moves 0.14
     // inside the window and the moving harmonic amplitudes spread energy between the bins: shown for reference)
     const a1 = aliasDb(saw, S(0.4), hi)
-    for (const rt of [0.05, 0.5]) {
+    for (const rt of TABLE ? [0.05, 0.5] : [0.05]) {
       const pwm = monoOf(await render([ev(0.1, 1, { s: 'pulse', freq: hi, pw: 0.5, pwm: 0.2, pwmrate: rt, analog: 0, vcasat: 0 })], 1.3, CORE_VOICING))
       const a2 = aliasDb(pwm, S(0.4), hi)
       row('A6 PWM', `non-harmonic power re fundamental at 2093 Hz: plain saw / PWM ±0.2 at ${rt} Hz`, `${f2(a1, 1)} / ${f2(a2, 1)} dB`, rt < 0.1 ? '< -70 dB' : '(non-stationary: reference)', rt < 0.1 ? a2 < -70 : true)
@@ -237,7 +242,7 @@ describe.skipIf(!SOUNDS)('voice core', () => {
 
   test('A7 oversampled shapers: shape and drive fold little back into the band', async () => {
     const hi = 2093
-    for (const [vn, name] of VOICINGS) {
+    for (const [vn, name] of WITH_REFERENCE) {
       const x = monoOf(await render([ev(0.1, 1, { s: 'sawtooth', freq: hi, shape: 0.8, analog: 0, vcasat: 0 })], 1.3, vn))
       const a = aliasDb(x, S(0.4), hi)
       row('A7 oversampled shape', `alias power, saw 2093 Hz -> shape(0.8), ${name}`, `${f2(a, 1)} dB`, vn === CORE_VOICING ? '< -55 dB' : '(base law: no oversampling)', vn === CORE_VOICING ? a < -55 : true)

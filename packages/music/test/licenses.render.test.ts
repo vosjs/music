@@ -37,6 +37,8 @@ describe.skipIf(!sounds)('sound sets', () => {
     address = `http://127.0.0.1:${(server.address() as { port: number }).port}/`
   })
   afterAll(async () => { await browser?.close(); server?.close() })
+  // the piece with no pack, which a pack's tone is heard against: rendered once for both ways of loading the pack
+  let withoutPack: ReturnType<typeof renderPiece> | undefined
 
   test('held to no set, a piece plays whatever it names and the render lists the credit it owes', async () => {
     const r = await renderPiece(PIECE, { seconds: 4, browser })
@@ -75,7 +77,7 @@ describe.skipIf(!sounds)('sound sets', () => {
   for (const [how, from] of [['a directory', () => '.'], ['an address', () => address]] as const) {
     test(`a pack loaded from ${how} is heard, and the render says where each file came from`, async () => {
       const code = `samples('${from()}')\n${CC0_PIECE}\n$: s("~ tone ~ tone").gain(1.2)`
-      const quiet = await renderPiece(CC0_PIECE, { seconds: 4, browser })
+      const quiet = await (withoutPack ??= renderPiece(CC0_PIECE, { seconds: 4, browser }))
       const r = await renderPiece(code, { seconds: 4, browser, packsDir: dir })
       const p = r.provenance
       expect(r.missing).toEqual([])

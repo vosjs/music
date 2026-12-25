@@ -7,7 +7,7 @@ import { afterAll, describe, test } from 'vitest'
 import type { Stereo } from '../src/master/loudness.ts'
 import { renderDiff } from '../src/node/index.ts'
 import { evaluate } from '../src/pattern/index.ts'
-import { closeBrowser, renderCode, renderEvents, SOUNDS } from './helpers/render.ts'
+import { closeBrowser, renderCode, renderCodeOnce, renderEvents, SOUNDS } from './helpers/render.ts'
 import { printRows, row } from './helpers/rows.ts'
 
 const SR = 48000
@@ -23,8 +23,11 @@ function msLevel(a: Stereo, t0: number, t1: number, side: boolean): number {
 }
 const level = (a: Stereo, t0: number, t1: number) => 10 * Math.log10(10 ** (msLevel(a, t0, t1, false) / 10) + 10 ** (msLevel(a, t0, t1, true) / 10))
 
+// one browser for the file, closed when its last describe is done
+afterAll(closeBrowser)
+
 describe.skipIf(!SOUNDS)('the section stacker', () => {
-  afterAll(async () => { await closeBrowser(); printRows('trailer: section') })
+  afterAll(() => printRows('trailer: section'))
 
   const HORN = 'setcpm(30)\n$: note("<[c3,e3,g3] [d3,f3,a3]>").s("horn_stac").velocity(0.9).gain(0.8)'
   const SAW = 'setcpm(30)\n$: note("<c3 g2>").s("sawtooth").lpf(1800).release(0.2).gain(0.3)'
@@ -67,14 +70,15 @@ describe.skipIf(!SOUNDS)('the section stacker', () => {
 })
 
 describe.skipIf(!SOUNDS)('recorded IRs', () => {
-  afterAll(async () => { await closeBrowser(); printRows('trailer: ir') })
+  afterAll(() => printRows('trailer: ir'))
 
   const HIT = (fx: string) => `setcpm(30)\n$: s("click").n(0).gain(0.8)${fx}`
 
   test('roomtype("ir") rings: a tail after the hit that the dry hit does not have', async () => {
     for (const ir of ['karlskirche', 'notredame', 'standrews']) {
       const wet = await renderCode(HIT(`.room(0.5).roomtype("ir").roomir("${ir}")`), 4)
-      const dry = await renderCode(HIT(''), 4)
+      // (the dry hit is the same for every room: rendered once)
+      const dry = await renderCodeOnce(HIT(''), 4)
       const tw = level(wet, 0.5, 1.0), td = level(dry, 0.5, 1.0)
       row('ir', `${ir}: level 0.5-1.0 s after the hit, wet vs dry`, `${f1(tw)} vs ${f1(td)} dB`, 'wet above -90, 30 dB over dry', tw > -90 && tw - td > 30)
       // a mono recording is made two channels that differ
@@ -105,7 +109,7 @@ describe.skipIf(!SOUNDS)('recorded IRs', () => {
 })
 
 describe.skipIf(!SOUNDS)('the trailer orchestra sounds', () => {
-  afterAll(async () => { await closeBrowser(); printRows('trailer: sounds') })
+  afterAll(() => printRows('trailer: sounds'))
 
   test('every new sound plays under the cc0 set, each note or hit audible', async () => {
     const pitched = ['strings_spic', 'violins_spic', 'violas_spic', 'celli_spic', 'basses_spic', 'strings_pizz', 'violins_pizz', 'violas_pizz', 'celli_pizz', 'basses_pizz',

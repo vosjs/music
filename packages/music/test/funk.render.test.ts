@@ -11,7 +11,7 @@ import { db, mono, rms } from '../src/node/measure.ts'
 import { renderDiff } from '../src/node/index.ts'
 import { evaluate } from '../src/pattern/index.ts'
 import { pitchTrack } from '../src/voice/psola.ts'
-import { BASE_VOICING, closeBrowser, renderCode, renderEvents, SOUNDS } from './helpers/render.ts'
+import { BASE_VOICING, closeBrowser, renderCode, renderCodeOnce, renderEvents, SOUNDS } from './helpers/render.ts'
 import { printRows, row } from './helpers/rows.ts'
 
 const SR = 48000
@@ -20,6 +20,8 @@ const f1 = (x: number, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : String(x))
 const same = (a: Stereo, b: Stereo) => renderDiff(a, b, SR).peakDb
 const said = (d: number) => (d === -Infinity ? 'bit-identical' : `differ by ${f1(d)} dBFS`)
 const render = (code: string, seconds: number) => renderCode(code, seconds, { voicing: BASE_VOICING })
+/** a dry or reference render that several tests are read against: made once (helpers/render.ts) */
+const renderOnce = (code: string, seconds: number) => renderCodeOnce(code, seconds, { voicing: BASE_VOICING })
 const lvl = (a: Stereo, t0: number, t1: number) => db(rms(mono(a), S(t0), S(t1)) * Math.SQRT2)
 /** the loudest 100 ms window over [t0, t1) (dB) */
 const top = (a: Stereo, t0: number, t1: number, w = 0.1) => { let m = -200; for (let t = t0; t + w <= t1; t += Math.min(0.02, w)) m = Math.max(m, lvl(a, t, t + w)); return m }
@@ -38,8 +40,11 @@ async function neutralAndTwice(step: string, base: string, neutral: string, on: 
   row(step, `${on} twice`, said(d2), 'bit-identical', d2 === -Infinity)
 }
 
+// one browser for the file, closed when its last describe is done
+afterAll(closeBrowser)
+
 describe.skipIf(!SOUNDS)('scoop, fall and doit', () => {
-  afterAll(async () => { await closeBrowser(); printRows('funk: pitch moves') })
+  afterAll(() => printRows('funk: pitch moves'))
 
   // a 1 s saw C4 (261.6 Hz) then a rest, at 60 BPM a bar (one note a cycle of 2 s)
   const NOTE = `setcpm(30)\n$: note("c4 ~").s("sawtooth")`
@@ -75,7 +80,7 @@ describe.skipIf(!SOUNDS)('scoop, fall and doit', () => {
 })
 
 describe.skipIf(!SOUNDS)('the envelope filter and the wah pedal', () => {
-  afterAll(async () => { await closeBrowser(); printRows('funk: wah') })
+  afterAll(() => printRows('funk: wah'))
 
   const GTR = `setcpm(25)\n$: note("<[e3,b3,e4] [a3,c#4,e4]>*8").s("guitar_clean").clip(0.5)`
 
@@ -133,7 +138,7 @@ describe.skipIf(!SOUNDS)('the envelope filter and the wah pedal', () => {
 })
 
 describe.skipIf(!SOUNDS)('the rotary speaker', () => {
-  afterAll(async () => { await closeBrowser(); printRows('funk: rotary') })
+  afterAll(() => printRows('funk: rotary'))
 
   /** the level's swing rate (Hz) over [t0, t1): crossings of its mean by the 10 ms level curve, halved */
   function swing(a: Stereo, t0: number, t1: number, ch = 0): { hz: number; sd: number } {
@@ -169,7 +174,7 @@ describe.skipIf(!SOUNDS)('the rotary speaker', () => {
 })
 
 describe.skipIf(!SOUNDS)('the vocoder', () => {
-  afterAll(async () => { await closeBrowser(); printRows('funk: vocoder') })
+  afterAll(() => printRows('funk: vocoder'))
 
   const CHORD = `$: note("c3,g3,bb3,eb4").s("sawtooth").clip(1).release(0.05)`
 
@@ -178,7 +183,7 @@ describe.skipIf(!SOUNDS)('the vocoder', () => {
   })
 
   test('the chord takes the phrase\'s shape: its level follows the modulator\'s, at about the chord\'s own level', async () => {
-    const dry = await render(CHORD, 2), voc = await render(CHORD + '.vocoder("vox_cc0_m:10")', 2)
+    const dry = await renderOnce(CHORD, 2), voc = await render(CHORD + '.vocoder("vox_cc0_m:10")', 2)
     const mod = await render(`$: s("vox_cc0_m").n(10)`, 2)
     const env = (a: Stereo) => Array.from({ length: 70 }, (_, i) => lvl(a, i * 0.02, i * 0.02 + 0.02))
     const corr = (x: number[], y: number[]) => {
@@ -195,7 +200,7 @@ describe.skipIf(!SOUNDS)('the vocoder', () => {
 
   test('a modulator that starts at full level is not boosted at its onset: no burst over the dry chord', async () => {
     // (the trimmed shouts start at their loudest; the modulator's levelling must not divide by a level still rising)
-    const dry = await render(CHORD, 2)
+    const dry = await renderOnce(CHORD, 2)
     for (const m of ['vox_funk:39', 'vox_funk:6']) {
       const voc = await render(CHORD + `.vocoder("${m}")`, 2)
       const d = top(voc, 0, 0.05, 0.005) - top(dry, 0, 1.4)
@@ -214,7 +219,7 @@ describe.skipIf(!SOUNDS)('the vocoder', () => {
 })
 
 describe.skipIf(!SOUNDS)('groove templates', () => {
-  afterAll(async () => { await closeBrowser(); printRows('funk: groove') })
+  afterAll(() => printRows('funk: groove'))
 
   // 16th clicks at 120 BPM (a 16th is 125 ms)
   const HATS = `setcpm(30)\n$: s("click*16").n(0)`
@@ -245,7 +250,7 @@ describe.skipIf(!SOUNDS)('groove templates', () => {
 })
 
 describe.skipIf(!SOUNDS)('vlayers: the alto sax in full, the finger bass\'s whole recording', () => {
-  afterAll(async () => { await closeBrowser(); printRows('funk: vlayers') })
+  afterAll(() => printRows('funk: vlayers'))
   const files = async (code: string, secs: number) => {
     const piece = evaluate(code)
     const r = await renderEvents(piece.events(secs), { seconds: secs, cps: piece.cps, sounds: 'cc0' })
@@ -281,7 +286,7 @@ describe.skipIf(!SOUNDS)('vlayers: the alto sax in full, the finger bass\'s whol
 })
 
 describe.skipIf(!SOUNDS)('the funk kit sounds', () => {
-  afterAll(async () => { await closeBrowser(); printRows('funk: sounds') })
+  afterAll(() => printRows('funk: sounds'))
   const play = async (code: string, secs: number) => {
     const piece = evaluate(code)
     return renderEvents(piece.events(secs), { seconds: secs, cps: piece.cps, sounds: 'cc0' })

@@ -29,42 +29,39 @@ const SR = 48000
 interface Run {
   wave?: string; ref?: OscillatorType; f: number; seconds: number; phase?: number; pw?: number
   ratio?: number; ratioTo?: number; sub?: number; drift?: number; driftRate?: number
-  fm?: { rate: number; depth: number }; voices?: number; hp?: number
+  fm?: { rate: number; depth: number }
 }
 const BODY = `
   const r = arg
   const len = Math.round(r.seconds * ${SR})
   const ctx = new OfflineAudioContext(1, len, ${SR})
   await addModules(ctx)
-  for (let v = 0; v < (r.voices || 1); v++) {
-    let node, freq
-    if (r.ref) {
-      node = ctx.createOscillator(); node.type = r.ref; freq = node.frequency
-      node.start(0)
-    } else {
-      node = new AudioWorkletNode(ctx, '${PROCESSOR}', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: {
-        wave: r.wave, t0: 0, end: 1e9, seed: 7 + v, phase: r.phase ?? 0, sync: r.ratio !== undefined,
-        drift: r.drift || 0, driftRate: r.driftRate ?? 0.5, hp: r.hp ?? 5 } })
-      freq = node.parameters.get('frequency')
-      if (r.pw !== undefined) node.parameters.get('pw').value = r.pw
-      if (r.sub) node.parameters.get('sub').value = r.sub
-      if (r.ratio !== undefined) {
-        const p = node.parameters.get('sync'); p.value = r.ratio
-        if (r.ratioTo !== undefined) { p.setValueAtTime(r.ratio, 0); p.linearRampToValueAtTime(r.ratioTo, r.seconds) }
-      }
+  let node, freq
+  if (r.ref) {
+    node = ctx.createOscillator(); node.type = r.ref; freq = node.frequency
+    node.start(0)
+  } else {
+    node = new AudioWorkletNode(ctx, '${PROCESSOR}', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: {
+      wave: r.wave, t0: 0, end: 1e9, seed: 7, phase: r.phase ?? 0, sync: r.ratio !== undefined,
+      drift: r.drift || 0, driftRate: r.driftRate ?? 0.5, hp: 5 } })
+    freq = node.parameters.get('frequency')
+    if (r.pw !== undefined) node.parameters.get('pw').value = r.pw
+    if (r.sub) node.parameters.get('sub').value = r.sub
+    if (r.ratio !== undefined) {
+      const p = node.parameters.get('sync'); p.value = r.ratio
+      if (r.ratioTo !== undefined) { p.setValueAtTime(r.ratio, 0); p.linearRampToValueAtTime(r.ratioTo, r.seconds) }
     }
-    freq.value = r.f * (1 + v * 0.0013)
-    if (r.fm) {
-      const m = ctx.createOscillator(); m.frequency.value = r.fm.rate
-      const g = ctx.createGain(); g.gain.value = r.fm.depth; m.connect(g); g.connect(freq); m.start(0)
-    }
-    node.connect(ctx.destination)
   }
-  const t = performance.now()
+  freq.value = r.f
+  if (r.fm) {
+    const m = ctx.createOscillator(); m.frequency.value = r.fm.rate
+    const g = ctx.createGain(); g.gain.value = r.fm.depth; m.connect(g); g.connect(freq); m.start(0)
+  }
+  node.connect(ctx.destination)
   const buf = await ctx.startRendering()
-  return { out: [buf.getChannelData(0)], info: { ms: performance.now() - t } }
+  return { out: [buf.getChannelData(0)] }
 `
-async function run(r: Run) { const { out, info } = await lab([VCO_MODULE], BODY, r); return { y: out[0], ms: info.ms as number } }
+async function run(r: Run) { const { out } = await lab([VCO_MODULE], BODY, r); return { y: out[0] } }
 
 const fmt = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : String(x))
 

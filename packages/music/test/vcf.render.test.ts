@@ -47,59 +47,45 @@ const MISSES: Record<string, string> = {
 }
 const known = (key: string) => (key in MISSES ? { miss: MISSES[key] } : undefined)
 
-/** one page run: `voices` filters, each fed by `input`, with constant or modulated cutoff; returns channel 0 */
+/** one page run: a filter fed by `input`, with constant or modulated cutoff; returns channel 0 */
 interface Run {
   model: string; type?: string; fc: number; res: number; drive?: number; rescomp?: number; morph?: number
-  input: 'impulse' | 'sine' | 'saw' | 'silence' | 'kick'; amp: number; freq?: number; seconds: number
-  fm?: { rate: number; depth: number }; voices?: number; biquad?: boolean; os?: number
+  input: 'impulse' | 'sine' | 'saw' | 'kick'; amp: number; freq?: number; seconds: number
+  fm?: { rate: number; depth: number }; os?: number
 }
 const BODY = `
   const r = arg
   const len = Math.round(r.seconds * ${SR})
   const ctx = new OfflineAudioContext(1, len, ${SR})
   await addModules(ctx)
-  const voices = r.voices || 1
-  for (let v = 0; v < voices; v++) {
-    let src
-    if (r.input === 'impulse' || r.input === 'kick') {
-      const b = ctx.createBuffer(1, len, ${SR}); b.getChannelData(0)[r.input === 'kick' ? 100 : 0] = r.amp
-      src = ctx.createBufferSource(); src.buffer = b
-    } else if (r.input === 'silence') {
-      src = ctx.createConstantSource(); src.offset.value = 0
-    } else {
-      const o = ctx.createOscillator(); o.type = r.input === 'saw' ? 'sawtooth' : 'sine'; o.frequency.value = r.freq * (1 + v * 0.0013)
-      const g = ctx.createGain(); g.gain.value = r.amp; o.connect(g); src = { connect: (n) => g.connect(n), start: (t) => o.start(t) }
-    }
-    let node, cutoff
-    if (r.biquad) {
-      const a = ctx.createBiquadFilter(), b = ctx.createBiquadFilter(); a.type = b.type = 'lowpass'; a.Q.value = b.Q.value = 6
-      a.connect(b); node = { input: a, output: b }; cutoff = [a.frequency, b.frequency]
-      for (const c of cutoff) c.value = r.fc
-    } else {
-      const w = new AudioWorkletNode(ctx, '${PROCESSOR}', { outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit',
-        processorOptions: { model: r.model, type: r.type || 'lp', t0: 0, end: 1e9, seed: 1 + v, noise: r.input === 'impulse' ? 0 : 1e-6, os: r.os } })
-      w.parameters.get('cutoff').value = r.fc
-      w.parameters.get('res').value = r.res
-      w.parameters.get('drive').value = r.drive || 0
-      w.parameters.get('rescomp').value = r.rescomp ?? 0
-      w.parameters.get('morph').value = r.morph || 0
-      node = { input: w, output: w }; cutoff = [w.parameters.get('cutoff')]
-    }
-    if (r.fm) {
-      const m = ctx.createOscillator(); m.frequency.value = r.fm.rate
-      const mg = ctx.createGain(); mg.gain.value = r.fm.depth; m.connect(mg); for (const c of cutoff) mg.connect(c); m.start(0)
-    }
-    src.connect(node.input); node.output.connect(ctx.destination)
-    src.start(0)
+  let src
+  if (r.input === 'impulse' || r.input === 'kick') {
+    const b = ctx.createBuffer(1, len, ${SR}); b.getChannelData(0)[r.input === 'kick' ? 100 : 0] = r.amp
+    src = ctx.createBufferSource(); src.buffer = b
+  } else {
+    const o = ctx.createOscillator(); o.type = r.input === 'saw' ? 'sawtooth' : 'sine'; o.frequency.value = r.freq
+    const g = ctx.createGain(); g.gain.value = r.amp; o.connect(g); src = { connect: (n) => g.connect(n), start: (t) => o.start(t) }
   }
-  const t = performance.now()
+  const w = new AudioWorkletNode(ctx, '${PROCESSOR}', { outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit',
+    processorOptions: { model: r.model, type: r.type || 'lp', t0: 0, end: 1e9, seed: 1, noise: r.input === 'impulse' ? 0 : 1e-6, os: r.os } })
+  w.parameters.get('cutoff').value = r.fc
+  w.parameters.get('res').value = r.res
+  w.parameters.get('drive').value = r.drive || 0
+  w.parameters.get('rescomp').value = r.rescomp ?? 0
+  w.parameters.get('morph').value = r.morph || 0
+  if (r.fm) {
+    const m = ctx.createOscillator(); m.frequency.value = r.fm.rate
+    const mg = ctx.createGain(); mg.gain.value = r.fm.depth; m.connect(mg); mg.connect(w.parameters.get('cutoff')); m.start(0)
+  }
+  src.connect(w); w.connect(ctx.destination)
+  src.start(0)
   const out = await ctx.startRendering()
-  return { out: [out.getChannelData(0)], info: { ms: performance.now() - t } }
+  return { out: [out.getChannelData(0)] }
 `
 async function run(r: Run) {
   r = { ...r, os: vcfOversample(r.drive ?? 0) }
   const res = await lab([VCF_MODULE], BODY, r)
-  return { y: res.out[0], ms: res.info.ms as number }
+  return { y: res.out[0] }
 }
 
 type C = [number, number]

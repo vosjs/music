@@ -10,10 +10,12 @@ import { afterAll, describe, test } from 'vitest'
 import { type Stereo, integratedLufs, truePeakDb } from '../src/master/loudness.ts'
 import { finishMaster } from '../src/master/master.ts'
 import { db, mono, powerSpectrum, rms } from '../src/node/measure.ts'
-import { BASE_VOICING, closeBrowser, renderCode, SOUNDS } from './helpers/render.ts'
+import { BASE_VOICING, closeBrowser, renderCode, renderCodeOnce, SOUNDS } from './helpers/render.ts'
 import { printRows, row } from './helpers/rows.ts'
 
 const render = (code: string, seconds: number) => renderCode(code, seconds, { voicing: BASE_VOICING })
+/** a dry or reference render that several probes are read against: made once (helpers/render.ts) */
+const renderOnce = (code: string, seconds: number) => renderCodeOnce(code, seconds, { voicing: BASE_VOICING })
 const SR = 48000
 
 const S = (t: number) => Math.round(t * SR)
@@ -67,13 +69,13 @@ describe.skipIf(!SOUNDS)('dubstep tools', () => {
   // a saw at C2 gated by a quarter-note sine LFO (20 dB of swing), 140 BPM
   const GATED = (fx: string, bus = '') => `setcpm(140 / 4)\n$: note("c2").s("sawtooth").gain(0.6).sustain(1).release(0.01).lfosync(4).lfogain(0.9)${fx}.orbit(2)\n${bus}`
   probe('ott', 'level swing of an LFO-gated saw: dry vs bus ott(1)', async () => {
-    const a = await render(GATED(''), 2), b = await render(GATED('', 'mix(2, {ott: 1})'), 2)
+    const a = await renderOnce(GATED(''), 2), b = await render(GATED('', 'mix(2, {ott: 1})'), 2)
     const sw = (x: Stereo) => { const t = track(x, 0.5, 1.7, 0.02); return Math.max(...t) - Math.min(...t) }
     const d = sw(a), w = sw(b)
     return [`swing ${f1(d)} -> ${f1(w)} dB`, 'reduced by >= 3 dB (preset times: 22 / 282 ms on the mid band)', d - w >= 3]
   })
   probe('ott', 'level swing with otttime(0.2) (faster attack and release)', async () => {
-    const a = await render(GATED(''), 2), b = await render(GATED('', 'mix(2, {ott: 1, otttime: 0.2})'), 2)
+    const a = await renderOnce(GATED(''), 2), b = await render(GATED('', 'mix(2, {ott: 1, otttime: 0.2})'), 2)
     const sw = (x: Stereo) => { const t = track(x, 0.5, 1.7, 0.02); return Math.max(...t) - Math.min(...t) }
     const d = sw(a), w = sw(b)
     return [`swing ${f1(d)} -> ${f1(w)} dB`, 'reduced by >= 8 dB', d - w >= 8]
@@ -87,7 +89,7 @@ describe.skipIf(!SOUNDS)('dubstep tools', () => {
     return [`quiet ${f1(up)} dB, loud ${f1(dn)} dB`, 'quiet > +10, loud < -6', up > 10 && dn < -6]
   })
   probe('ott', 'per voice ott(1) and ott(0.3) reduce the swing in step', async () => {
-    const a = await render(GATED(''), 2), b = await render(GATED('.ott(1)'), 2), c = await render(GATED('.ott(0.3)'), 2)
+    const a = await renderOnce(GATED(''), 2), b = await render(GATED('.ott(1)'), 2), c = await render(GATED('.ott(0.3)'), 2)
     const sw = (x: Stereo) => { const t = track(x, 0.5, 1.7, 0.02); return Math.max(...t) - Math.min(...t) }
     return [`dry ${f1(sw(a))}, 0.3: ${f1(sw(c))}, 1: ${f1(sw(b))} dB`, 'dry > 0.3 > 1', sw(a) > sw(c) && sw(c) > sw(b)]
   })
