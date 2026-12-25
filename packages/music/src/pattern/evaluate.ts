@@ -10,6 +10,7 @@ import { TimeSpan } from './span.ts'
 import { library } from './library.ts'
 import { instrumentsOf } from './instruments.ts'
 import { type Automation, Mixer, resolveLanes } from './automation.ts'
+import { type Cast, cast, hearingCasts } from './compose.ts'
 
 export type PatternEvent = { t: number; dur: number; value: any }
 export type Piece = {
@@ -27,6 +28,9 @@ export type Piece = {
   eventParts(seconds: number): number[]
   /** `events(seconds)` and `eventParts(seconds)` from one reading of the piece (each alone reads it again) */
   eventsByPart(seconds: number): { events: PatternEvent[]; parts: number[] }
+  /** the seats the piece declares with cast(), read over its first `seconds`: the parts each member is, and who is
+   *  heard in each bar. Empty, and read at no cost, for a piece that calls no cast(). */
+  seats(seconds: number): Seat[]
   /** resampling: patterns rendered to a buffer before the piece and played as sounds by name, in order */
   bounces(): Bounce[]
 }
@@ -38,6 +42,15 @@ export interface Bounce { name: string; seconds: number; root: number | string; 
 /** where a part (a `$:` statement) is in the code. `label` is the name a `// part: name` comment gives it, on
  *  the `$:` line or in the comment lines just above it; the same label on several parts makes them one element. */
 export type PartInfo = { line: number; label?: string }
+
+/** a job several parts take turns in, as cast() declares it */
+export interface Seat {
+  name: string
+  /** in the order the piece names them; `parts` are the indexes of the parts made of the member (none: no `$:` plays it) */
+  members: { name: string; parts: number[] }[]
+  /** for each bar of the piece, the members with a note that starts in it */
+  bars: string[][]
+}
 
 /** what samples() was called with: a pack by address, or a map of sound names written in the piece */
 export type PackRequest = { from: string } | { map: Record<string, unknown>; base?: string }
@@ -126,8 +139,14 @@ export function evaluate(code: string): Piece {
   const mixer = new Mixer()
   const packs: PackRequest[] = []
   const bounceDefs: { name: string; pat: Pattern; bars: number; at: number; root: number | string; tail: number; fx?: Record<string, any> }[] = []
+  const casts: Cast[] = []
   const scope: Record<string, any> = {
     ...library,
+    cast: (seat: string, members: Record<string, any>, plan: string) => {
+      const c = cast(seat, members, plan)
+      casts.push(c)
+      return c
+    },
     mix: (orbit: number, params: Record<string, any>) => mixer.mix(orbit, params ?? {}),
     bus: (orbit: number, params: Record<string, any>) => mixer.mix(orbit, params ?? {}),
     master: (params: Record<string, any>) => mixer.setMaster(params ?? {}),
@@ -184,6 +203,7 @@ export function evaluate(code: string): Piece {
       const tagged = queryTagged(parts, cps, seconds)
       return { events: tagged.map(({ t, dur, value }) => ({ t, dur, value })), parts: tagged.map((e) => e.part) }
     },
+    seats: (seconds: number) => seatsOf(casts, parts, cps, seconds),
     automation: (seconds: number) => (mixer.empty ? undefined : mixer.automation(seconds, cps, library.mini)),
     bounces: () => bounceDefs.map((b) => {
       const seconds = b.bars / cps + b.tail
@@ -195,6 +215,30 @@ export function evaluate(code: string): Piece {
       return { name: b.name, seconds, root: b.root, events, fx }
     }),
   }
+}
+
+/** The seats of a piece. Casts that name the same seat are one: a piece may cast its bass again for each section. */
+function seatsOf(casts: Cast[], parts: Pattern[], cps: number, seconds: number): Seat[] {
+  if (!casts.length) return []
+  setCps(cps)
+  const nBars = Math.max(1, Math.ceil(seconds * cps - 1e-6))
+  const byName = new Map<string, Seat>()
+  for (const c of casts) {
+    let seat = byName.get(c.seat)
+    if (!seat) byName.set(c.seat, (seat = { name: c.seat, members: [], bars: Array.from({ length: nBars }, () => []) }))
+    for (const name of Object.keys(c)) if (!seat.members.some((m) => m.name === name)) seat.members.push({ name, parts: [] })
+  }
+  for (const [part, p] of parts.entries()) for (let bar = 0; bar < nBars; bar++) {
+    hearingCasts((c, name, sounds) => {
+      const seat = byName.get(c.seat)
+      const member = seat?.members.find((m) => m.name === name)
+      if (!seat || !member) return
+      if (!member.parts.includes(part)) member.parts.push(part)
+      if (sounds && !seat.bars[bar].includes(name)) seat.bars[bar].push(name)
+    }, () => p.queryArc(bar, bar + 1))
+  }
+  for (const seat of byName.values()) seat.bars = seat.bars.map((who) => seat.members.map((m) => m.name).filter((n) => who.includes(n)))
+  return [...byName.values()]
 }
 
 /** Events with onsets in [0, seconds): t and dur in seconds; dur includes `clip` (legato). */

@@ -1,7 +1,8 @@
 // Renders that come out the same run to run. Chrome made the same graph render differently from page to page
 // in five ways; src/voice/junction.ts removes them. Each case below is a minimal repro of one, rendered 8 times,
-// each in a fresh page, with and without the patch: patched, every render must be bit-identical to the first
-// (unpatched, the worst difference is only reported, since it comes and goes).
+// each in a fresh page, with the patch: every render must be bit-identical to the first. Without the patch the
+// worst difference comes and goes, so it is held to nothing: it is rendered and reported only when the table is
+// asked for (VOS_MUSIC_ROWS=1), which is how to see that a case still shows what it was written to show.
 //
 //   sum:   8 oscillators into one GainNode (Chrome sums them in a pointer-hash order)
 //   mix:   30 stereo convolvers into a mono destination (the down-mix adds 0.5 L, 0.5 R per input)
@@ -72,7 +73,7 @@ describe('deterministic summing', () => {
       const browser = await launchBrowser()
       const worst: Record<string, number> = {}
       try {
-        for (const patched of [false, true]) {
+        for (const patched of process.env.VOS_MUSIC_ROWS ? [false, true] : [true]) {
           const outs: Float32Array[] = []
           for (let k = 0; k < RUNS; k++) {
             const context = await browser.newContext()
@@ -92,7 +93,7 @@ describe('deterministic summing', () => {
       } finally {
         await browser.close()
       }
-      row('junction', name, `patched ${dbfs(worst.patched)} (unpatched ${dbfs(worst.unpatched)})`, `patched bit-identical in ${RUNS} renders`, worst.patched === 0)
+      row('junction', name, `patched ${dbfs(worst.patched)}${'unpatched' in worst ? ` (unpatched ${dbfs(worst.unpatched)})` : ''}`, `patched bit-identical in ${RUNS} renders`, worst.patched === 0)
     })
   }
 })

@@ -11,12 +11,14 @@ import { afterAll, describe, test } from 'vitest'
 import { type Stereo, truePeakDb } from '../src/master/loudness.ts'
 import { finishMaster } from '../src/master/master.ts'
 import { centroidTrack, db, levelDb, mono, powerSpectrum, rms, widthDb } from '../src/node/measure.ts'
-import { BASE_VOICING, closeBrowser, renderCode, SOUNDS } from './helpers/render.ts'
+import { BASE_VOICING, closeBrowser, renderCode, renderCodeOnce, SOUNDS } from './helpers/render.ts'
 import { printRows, row } from './helpers/rows.ts'
 
 const SR = 48000
 
 const render = (code: string, seconds: number) => renderCode(code, seconds, { voicing: BASE_VOICING })
+/** a dry or reference render that several probes are read against: made once (helpers/render.ts) */
+const renderOnce = (code: string, seconds: number) => renderCodeOnce(code, seconds, { voicing: BASE_VOICING })
 const S = (t: number) => Math.round(t * SR)
 const lvl = (a: Stereo, t0: number, t1: number) => levelDb(a, S(t0), S(t1))
 const chLvl = (x: Float32Array, t0: number, t1: number) => db(rms(x, S(t0), S(t1)) * Math.SQRT2)
@@ -81,12 +83,12 @@ describe.skipIf(!SOUNDS)('engine controls', () => {
 
   // ------------------------------------------------------------------ 1. buses and master
   probe('bus', 'compressor gain reduction (sine -10.5 dBFS pk, thr -20, 4:1, hard knee)', async () => {
-    const a = await render(SINE, 2), b = await render(SINE + `\nmix(2, {comp: -20, ratio: 4, knee: 0, compattack: 0.005, comprelease: 0.2})`, 2)
+    const a = await renderOnce(SINE, 2), b = await render(SINE + `\nmix(2, {comp: -20, ratio: 4, knee: 0, compattack: 0.005, comprelease: 0.2})`, 2)
     const gr = lvl(a, 1, 1.9) - lvl(b, 1, 1.9), want = (20 * Math.log10(0.3) + 20) * 0.75
     return [`GR ${f1(gr, 2)} dB`, `${f1(want, 2)} dB ±0.5`, Math.abs(gr - want) < 0.5]
   })
   probe('bus', 'compressor makeup + parallel mix 0.5', async () => {
-    const a = await render(SINE, 2), b = await render(SINE + `\nmix(2, {comp: -20, ratio: 4, knee: 0, makeup: 3, compmix: 0.5, comprelease: 0.2})`, 2)
+    const a = await renderOnce(SINE, 2), b = await render(SINE + `\nmix(2, {comp: -20, ratio: 4, knee: 0, makeup: 3, compmix: 0.5, comprelease: 0.2})`, 2)
     const g = 10 ** ((-7.15 + 3) / 20), want = 20 * Math.log10(0.5 + 0.5 * g)
     const d = lvl(b, 1, 1.9) - lvl(a, 1, 1.9)
     return [`${f1(d, 2)} dB`, `${f1(want, 2)} dB ±0.5`, Math.abs(d - want) < 0.5]
@@ -115,22 +117,22 @@ describe.skipIf(!SOUNDS)('engine controls', () => {
     return [`H3 ${f1(h3)} dB`, '< -40 dB', h3 < -40]
   })
   probe('bus', 'EQ from a noise render: peak 1 kHz +6 / lshelf 200 -6 / hshelf 8k +4', async () => {
-    const a = await render(NOISE, 2), b = await render(NOISE + `\nmix(2, {peak: 1000, peakdb: 6, peakq: 1, lshelf: 200, lshelfdb: -6, hshelf: 8000, hshelfdb: 4})`, 2)
+    const a = await renderOnce(NOISE, 2), b = await render(NOISE + `\nmix(2, {peak: 1000, peakdb: 6, peakq: 1, lshelf: 200, lshelfdb: -6, hshelf: 8000, hshelfdb: 4})`, 2)
     const p = bandRatio(a, b, 1000), l = bandRatio(a, b, 50), h = bandRatio(a, b, 16000)
     return [`1k ${f1(p)}, 50 Hz ${f1(l)}, 16k ${f1(h)} dB`, '+6 / -6 / +4 (±1)', Math.abs(p - 6) < 1 && Math.abs(l + 6) < 1 && Math.abs(h - 4) < 1]
   })
   probe('bus', 'HPF 24 dB/oct at 500 Hz: level at 250 / 125 Hz', async () => {
-    const a = await render(NOISE, 2), b = await render(NOISE + `\nmix(2, {hpf: 500, hpslope: 24})`, 2)
+    const a = await renderOnce(NOISE, 2), b = await render(NOISE + `\nmix(2, {hpf: 500, hpslope: 24})`, 2)
     const x = bandRatio(a, b, 250), y = bandRatio(a, b, 125)
     return [`250 Hz ${f1(x)}, 125 Hz ${f1(y)} dB`, '~-24 per octave (-24, -48 ±4)', Math.abs(x + 24) < 4 && Math.abs(y + 48) < 4]
   })
   probe('bus', 'width 0 / 1 / 2 (side/mid)', async () => {
-    const a = await render(WIDE, 1.5), b = await render(WIDE + `\nmix(2, {width: 0})`, 1.5), c = await render(WIDE + `\nmix(2, {width: 2})`, 1.5)
+    const a = await renderOnce(WIDE, 1.5), b = await render(WIDE + `\nmix(2, {width: 0})`, 1.5), c = await render(WIDE + `\nmix(2, {width: 2})`, 1.5)
     const w1 = widthDb(a), w0 = widthDb(b), w2 = widthDb(c)
     return [`${f1(w0)} / ${f1(w1)} / ${f1(w2)} dB`, 'w0 < -60, w2 = w1 + 6 ±0.5', w0 < -60 && Math.abs(w2 - w1 - 6.02) < 0.5]
   })
   probe('bus', 'bass-mono below 200 Hz (monobass)', async () => {
-    const a = await render(WIDE, 1.5), b = await render(WIDE + `\nmix(2, {monobass: 200})`, 1.5)
+    const a = await renderOnce(WIDE, 1.5), b = await render(WIDE + `\nmix(2, {monobass: 200})`, 1.5)
     const lo0 = bandWidth(a, 20, 70), lo1 = bandWidth(b, 20, 70), hi0 = bandWidth(a, 1000, 4000), hi1 = bandWidth(b, 1000, 4000)
     return [`side/mid <70 Hz ${f1(lo0)} -> ${f1(lo1)}; 1-4k ${f1(hi0)} -> ${f1(hi1)} dB`, 'lows drop >= 20 dB, highs within 0.5', lo0 - lo1 >= 20 && Math.abs(hi0 - hi1) < 0.5]
   })
@@ -145,7 +147,7 @@ describe.skipIf(!SOUNDS)('engine controls', () => {
     return [`pre ${f1(pre)} dBTP -> ${f1(r.truePeak, 2)} dBTP, limiter GR ${f1(r.maxGrDb, 2)} dB, trim ${f1(r.trimDb)} dB`, 'GR <= 3.1, peak <= -1', r.maxGrDb <= 3.1 && r.truePeak <= -0.95]
   })
   probe('master', 'glue compressor on the master (master({comp}))', async () => {
-    const a = await render(SINE, 2), b = await render(SINE + `\nmaster({comp: -20, ratio: 2, knee: 0, comprelease: 0.2})`, 2)
+    const a = await renderOnce(SINE, 2), b = await render(SINE + `\nmaster({comp: -20, ratio: 2, knee: 0, comprelease: 0.2})`, 2)
     const gr = lvl(a, 1, 1.9) - lvl(b, 1, 1.9), want = (20 * Math.log10(0.3) + 20) * 0.5
     return [`GR ${f1(gr, 2)} dB`, `${f1(want, 2)} ±0.5`, Math.abs(gr - want) < 0.5]
   })
@@ -237,6 +239,11 @@ $: note("~ c4").s("sine").gain(0).duck(2).duckmode("wet").duckdepth(0.75).duckon
     const a = await render(code, 1.6), b = await render(code + `\nmix(3, {wet: "<1 0>"})`, 1.6)
     return [`tail 1.05-1.5 s: ${f1(lvl(a, 1.05, 1.5))} -> ${f1(lvl(b, 1.05, 1.5))} dBFS`, 'cut <= -100', lvl(b, 1.05, 1.5) <= -100]
   })
+  probe('sends', 'a mix wet that moves is heard on a reverb first used in bar 3', async () => {
+    const code = `setcps(1)\n$: note("<~ ~ a5 a5>").s("sine").attack(0.0005).decay(0.003).sustain(0).release(0.001).gain(2).dry(0).room(1).roomsize(4).orbit(3)`
+    const a = await render(code, 4), b = await render(code + `\nmix(3, {wet: "<1 1 1 0>"})`, 4)
+    return [`bar 3 ${f1(lvl(a, 2.1, 2.5))} -> ${f1(lvl(b, 2.1, 2.5))}, bar 4 ${f1(lvl(a, 3.1, 3.5))} -> ${f1(lvl(b, 3.1, 3.5))} dBFS`, 'bar 3 as it was, bar 4 <= -100', Math.abs(lvl(b, 2.1, 2.5) - lvl(a, 2.1, 2.5)) < 0.1 && lvl(b, 3.1, 3.5) <= -100]
+  })
   probe('sends', 'delay feedback low-pass delaylp(1500): repeats get darker', async () => {
     const a = await render(`setcps(1)\n$: s("white").decay(0.004).sustain(0).dry(0).delay(1).delaytime(0.2).delayfeedback(0.7).delaylp(1500)`, 1)
     const c = centroidTrack(a, SR, 0.2) // windows start at 0, 0.2, ...: repeat k lands in window k
@@ -262,19 +269,6 @@ $: note("~ c4").s("sine").gain(0).duck(2).duckmode("wet").duckdepth(0.75).duckon
     const tail = (x: Stereo) => { const pk = lvl(x, 0, 0.05); let t = 0.05; while (t < 1.9 && lvl(x, t, t + 0.02) > pk - 30) t += 0.01; return t }
     return [`centroid ${f1(ca, 0)} -> ${f1(cb, 0)} Hz; -30 dB at ${f1(tail(a), 2)} -> ${f1(tail(b), 2)} s`, 'darker and shorter', cb < ca * 0.7 && tail(b) < tail(a)]
   })
-  // Stale: the probe was written when this hat was one recording, the same on every hit until rr(1) varied
-  // it. The hat is now a kit sound with four takes that rotate by default, so it measures 4 -> 4.
-  probe('performance', 'round robin rr(1): 8 hits of a one-take hat all differ', async () => {
-    const hits = async (rr: string) => {
-      const a = await render(`setcps(4)\n$: s("hh").bank("RolandTR909")${rr}`, 2)
-      const h = Array.from({ length: 8 }, (_, i) => a[0].subarray(S(i / 4), S(i / 4) + 2000))
-      let distinct = 1
-      for (let i = 1; i < 8; i++) if (h.slice(0, i).every((p) => p.some((x, j) => Math.abs(x - h[i][j]) > 1e-4))) distinct++
-      return distinct
-    }
-    const off = await hits(''), on = await hits('.rr(1)')
-    return [`distinct hits ${off} -> ${on}`, '1 -> 8', off === 1 && on === 8]
-  }, { miss: 'stale probe: the hat has four takes that rotate by default' })
   probe('performance', 'round robin rr(1) through the takes of glitch (8 takes)', async () => {
     const a = await render(`setcps(1)\n$: s("glitch*4").rr(1)`, 1), b = await render(`setcps(1)\n$: s("glitch").n("<0 1 2 3>").fast(4)`, 1)
     let d = 0

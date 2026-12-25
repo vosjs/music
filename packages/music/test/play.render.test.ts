@@ -314,7 +314,7 @@ $: s("bd*4").bank("vosclean").gain(0.8)`
       return 10 * Math.log10(e / n + 1e-10)
     }, [from, loop, wait] as const)
     for (const code of [held('s("white").attack(0.2).sustain(1).release(0.05).gain(0.3)'), held('note("a2").s("supersaw").attack(0.05).release(0.05).gain(0.4)')]) {
-      const h = await play(code, { seconds: 4 }, 1.6)
+      const h = await play(code, { seconds: 4 }, 0.2)
       expect(h.started.failed).toEqual([])
       const whole = await level(0, null, 2), midway = await level(2, null, 0.3)
       expect(whole).toBeGreaterThan(-50)

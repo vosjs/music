@@ -9,7 +9,7 @@
 // `checkNotes` RUNS the piece's code (it is JavaScript). Call it only with code you would run yourself.
 
 import * as acorn from 'acorn'
-import { evaluate, library, noteToMidi, queryEvents, unknownChords, type Pattern, type PatternEvent } from '../pattern/index.ts'
+import { evaluate, library, noteToMidi, queryEvents, unknownChords, type Pattern, type PatternEvent, type Seat } from '../pattern/index.ts'
 
 const TOL = 1 / 32 // grid tolerance in bars (swing, humanised timing)
 const E8 = 1 / 8 // an 8th, in bars
@@ -17,7 +17,7 @@ const BEAT = 1 / 4
 
 export type Note = { t: number; d: number; m: number; s: string; v: number }
 export type PartRole = 'drums' | 'bass' | 'chords' | 'lead' | 'counter' | 'arp' | 'other' | 'ignore'
-export type Element = { label: string; parts: number[]; role: PartRole; notes: Note[]; hits: Note[]; doubles: string[] }
+export type Element = { label: string; parts: number[]; role: PartRole; notes: Note[]; hits: Note[]; doubles: string[]; seat?: string }
 /** one check: what was measured, what it is held to, and `source`, the heading of the composition notes the check comes from (melody, harmony, parts, genres) */
 export type NotesRow = { item: string; measured: string; target: string; source: string; result: 'PASS' | 'FAIL' | 'n/a' }
 export type NotesReport = { file: string; seconds: number; bars: number; cps: number; style: string; elements: { label: string; role: PartRole; notes: number; median: number; poly: number; firstBar: number; doubles: string[] }[]; rows: NotesRow[] }
@@ -66,6 +66,15 @@ export function partsOf(code: string, seconds: number, read?: PatternEvent[][]) 
   } finally {
     delete lib.__ncWrap
   }
+  const seats = piece.seats(seconds)
+  /** the seat a part takes turns in (the first, for a part made of two) and its members there */
+  const seatOf = (part: number): { name: string; members: string[] } | undefined => {
+    for (const s of seats) {
+      const members = s.members.filter((m) => m.parts.includes(part)).map((m) => m.name)
+      if (members.length) return { name: s.name, members }
+    }
+    return undefined
+  }
   const lines = code.split('\n')
   const labelOf = (st: any): string | undefined => {
     const L = st.loc.start.line
@@ -80,7 +89,7 @@ export function partsOf(code: string, seconds: number, read?: PatternEvent[][]) 
   }
   return piece.parts.map((p, i) => {
     const stmt = stmts[owner.get(p) ?? -1]
-    return { label: stmt ? labelOf(stmt) : undefined, ident: stmt ? identOf(stmt.body.expression) : undefined, events: read ? (read[i] ?? []) : queryEvents([p], piece.cps, seconds), cps: piece.cps }
+    return { label: stmt ? labelOf(stmt) : undefined, ident: stmt ? identOf(stmt.body.expression) : undefined, seat: seatOf(i), seats, events: read ? (read[i] ?? []) : queryEvents([p], piece.cps, seconds), cps: piece.cps }
   })
 }
 
@@ -194,6 +203,17 @@ function deEcho(notes: Note[]): Note[] | undefined {
 const LEAD_HINT = hint('lead|hook|melod|vocal|vox|voice|guitar|gtr|flute|whistle|sax|trumpet|horn|violin|mel')
 const DRUM_HINT = hint('kick|kpat|bd|drum|taiko|perc|o?hat|hh|oh|snare|spat|sd|clap|cp|rim|conga|shaker|crash|cr|ride|rd|tom|lt|fill|swell|riser|whoosh|impact|boom|white|noise|duck|side|vinyl|tape|crackle|hiss|breaks')
 const BASS_HINT = hint('bass|sub')
+/** what a seat's own name says its parts are: a role the piece states, where the notes would only be guessed at */
+const seatRole = (seat: string | undefined): PartRole | undefined => {
+  if (!seat) return undefined
+  if (BASS_HINT(seat)) return 'bass'
+  if (LEAD_HINT(seat)) return 'lead'
+  return DRUM_HINT(seat) || hint('top|cymbal')(seat) ? 'drums' : undefined
+}
+/** The members of a seat as one line: where two parts strike together an octave apart (a sub under the seat), the lower note is the line. */
+function oneLine(notes: Note[]): Note[] {
+  return groups(notes).flatMap((g) => (new Set(g.map((n) => pc(n.m))).size === 1 ? [g[0]] : g))
+}
 function isArp(notes: Note[]): boolean {
   const ds = notes.map((n) => Math.round(n.d * 64))
   const top = mostCommon(ds.map(String))
@@ -201,7 +221,7 @@ function isArp(notes: Note[]): boolean {
   return ds.filter((d) => String(d) === top).length / ds.length >= 0.75 && notes.length / bars >= 4
 }
 
-export function buildElements(parts: { label?: string; ident?: string; events: { t: number; dur: number; value: any }[]; cps: number }[], overrides: Record<string, PartRole>): Element[] {
+export function buildElements(parts: { label?: string; ident?: string; seat?: { name: string }; events: { t: number; dur: number; value: any }[]; cps: number }[], overrides: Record<string, PartRole>): Element[] {
   const raw: Element[] = []
   const used = new Map<string, number>()
   for (const [i, p] of parts.entries()) {
@@ -227,20 +247,23 @@ export function buildElements(parts: { label?: string; ident?: string; events: {
     const k = (used.get(label) ?? 0) + 1
     used.set(label, k)
     if (k > 1) label += '#' + k
-    raw.push({ label, parts: [i], role: 'other', notes, hits, doubles: [] })
+    raw.push({ label, parts: [i], role: 'other', notes, hits, doubles: [], ...(p.seat && { seat: p.seat.name }) })
   }
+  // a role the caller names, else the one the part's seat states
   const override = (el: Element): PartRole | undefined => {
     // a label matches itself, itself without the #n suffix, or its name before ':' (all `HOOK:...` parts)
     const base = el.label.split('#')[0]
     for (const [lab, role] of Object.entries(overrides)) if (el.label === lab || base === lab || base.split(':')[0] === lab) return role
-    return undefined
+    return seatRole(el.seat)
   }
   // drums: every part without pitches is one element
   const drums: Element = { label: 'drums', parts: [], role: 'drums', notes: [], hits: [], doubles: [] }
   const pitched: Element[] = []
   for (const el of raw) {
     if (override(el) === 'ignore') continue
-    if (!el.notes.length || override(el) === 'drums' || (!override(el) && DRUM_HINT(el.label))) {
+    // a member of a bass or lead seat that is all noise is still the seat's, not a drum
+    const seated = el.seat !== undefined && (override(el) === 'bass' || override(el) === 'lead') && raw.some((x) => x.seat === el.seat && x.notes.length > 0)
+    if ((!el.notes.length && !seated) || override(el) === 'drums' || (!override(el) && DRUM_HINT(el.label))) {
       drums.parts.push(...el.parts)
       drums.hits.push(...el.hits, ...el.notes)
       drums.doubles.push(el.label)
@@ -269,10 +292,12 @@ export function buildElements(parts: { label?: string; ident?: string; events: {
     const same = merged.filter((e) => e.role === r)
     for (const e of same.slice(1)) {
       same[0].notes.push(...e.notes)
+      same[0].hits.push(...e.hits)
       same[0].doubles.push(e.label, ...e.doubles)
       same[0].parts.push(...e.parts)
       merged.splice(merged.indexOf(e), 1)
     }
+    if (same.length > 1 && same.some((e) => e.seat)) same[0].notes = oneLine(same[0].notes)
   }
   const free = () => merged.filter((e) => !override(e))
   const med = (e: Element) => median(e.notes.map((n) => n.m))
@@ -451,6 +476,38 @@ const q16 = (x: number) => Math.round(x * 16)
 const barFp = (notes: Note[], b: number) =>
   notes.filter((n) => n.t >= b - TOL && n.t < b + 1 - TOL).map((n) => `${q16(n.t - b)}:${Math.round(n.m)}:${n.s}:${q16(n.d)}`).join(' ')
 
+/** A seat read as its plan is written (`name*3`, `~`, `a+b`, a `|` every eight bars; a phrase that comes round again is
+ *  counted), the most bars one holder keeps it, and the members no bar has. Bars before the seat is first held, and
+ *  after the phrase it is last held in, are left out. */
+function readSeat(seat: Seat): { plan: string; longest: number; unheard: string[] } {
+  const unheard = seat.members.map((m) => m.name).filter((n) => !seat.bars.some((who) => who.includes(n)))
+  const first = seat.bars.findIndex((who) => who.length)
+  if (first < 0) return { plan: 'nobody plays it', longest: 0, unheard }
+  // to the end of the phrase the seat is last held in, so a phrase that closes on nobody is read as written
+  const last = seat.bars.findLastIndex((who) => who.length)
+  const bars = seat.bars.slice(first, first + Math.ceil((last + 1 - first) / 8) * 8).map((who) => who.join('+') || '~')
+  let longest = 0
+  for (let k = 0, run = 0; k < bars.length; k++) {
+    run = bars[k] !== '~' && bars[k] === bars[k - 1] ? run + 1 : bars[k] === '~' ? 0 : 1
+    longest = Math.max(longest, run)
+  }
+  const phrases: { text: string; times: number }[] = []
+  for (let k = 0; k < bars.length; k += 8) {
+    const runs: { who: string; n: number }[] = []
+    for (const who of bars.slice(k, k + 8)) {
+      const at = runs[runs.length - 1]
+      if (at?.who === who) at.n++
+      else runs.push({ who, n: 1 })
+    }
+    const text = runs.map((r) => (r.n > 1 ? `${r.who}*${r.n}` : r.who)).join(' ')
+    const at = phrases[phrases.length - 1]
+    if (at?.text === text) at.times++
+    else phrases.push({ text, times: 1 })
+  }
+  const from = first > 0 ? `from bar ${first + 1}: ` : ''
+  return { plan: from + phrases.map((p) => (p.times > 1 ? `(${p.text}) x${p.times}` : p.text)).join(' | '), longest, unheard }
+}
+
 export interface NotesOptions {
   /** a role for a part, by its label (the script's --parts): `{ pluck: 'lead', pad: 'ignore' }` */
   overrides?: Record<string, PartRole>
@@ -469,6 +526,7 @@ export function checkNotes(file: string, code: string, seconds: number, opts: No
   const cps = parts[0]?.cps ?? 0.5
   const nBars = Math.ceil(seconds * cps - 0.02)
   const style = opts.style ?? (/ambient|cinematic|orchestral|underscore/i.test(code.split('\n').slice(0, 3).join(' ')) ? 'ambient' : 'groove')
+  const seats = parts[0]?.seats ?? []
   const els = buildElements(parts, opts.overrides ?? {})
   const byRole = (r: PartRole) => els.filter((e) => e.role === r)
   const bass = byRole('bass')[0]
@@ -688,16 +746,28 @@ export function checkNotes(file: string, code: string, seconds: number, opts: No
   const blockWins: string[] = []
   for (let w = 0; w < nBars; w += 16) {
     const end = Math.min(nBars, w + 16)
-    const rests = els.some((e) => { let r = 0, best = 0; for (let b = w; b < end; b++) { r = activeIn(e, b) ? 0 : r + 1; best = Math.max(best, r) } return best >= 2 && best < end - w })
+    const restsIn = (active: (b: number) => boolean) => { let r = 0, best = 0; for (let b = w; b < end; b++) { r = active(b) ? 0 : r + 1; best = Math.max(best, r) } return best >= 2 && best < end - w }
+    // the members of a seat are one line here, and each of them is a part that rests while another plays
+    const rests = els.some((e) => restsIn((b) => activeIn(e, b))) || seats.some((s) => s.members.some((m) => restsIn((b) => !!s.bars[b]?.includes(m.name))))
     blockWins.push(rests ? 'yes' : 'no')
   }
   row('parts in blocks', `16-bar windows where some part rests 2+ bars: ${blockWins.join(', ')}`, 'every window', 'parts F6', blockWins.every((x) => x === 'yes'))
+
+  // ---- seats: who holds each, bar by bar, as the piece casts it
+  for (const seat of seats) {
+    const { plan, longest: held, unheard } = readSeat(seat)
+    const says = [plan, `the same holder for ${held} bar${held === 1 ? '' : 's'} at most`]
+    if (unheard.length) says.push(`never heard: ${unheard.join(', ')}`)
+    row(`who plays: ${seat.name}`, says.join('; '), 'every member heard, and who plays changes within 8 bars', 'parts F6, G1', unheard.length === 0 && held <= 8)
+  }
 
   // ---- repeats
   const fpOf = (e: Element) => Array.from({ length: nBars }, (_, b) => barFp(e.role === 'drums' ? e.hits : e.notes, b))
   const longest: string[] = []
   let worst = 0
   for (const e of els) {
+    // a cast line is asked who plays it, above: its members come round by design
+    if (e.seat && e.role !== 'drums') continue
     const fp = fpOf(e)
     let best = 0
     for (const p of [1, 2, 4, 8]) {

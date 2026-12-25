@@ -76,7 +76,7 @@ test('lead: fixed voice count, common tones held, upper voices move by small ste
   for (let i = 1; i < vs.length; i++) {
     for (let k = 0; k < 4; k++) assert.ok(Math.abs(vs[i][k] - vs[i - 1][k]) <= 4, `voice ${k} leaps at chord ${i}: ${vs[i - 1]} -> ${vs[i]}`)
     const common = vs[i - 1].filter((m) => vs[i].some((x) => x % 12 === m % 12))
-    for (const m of common) assert.ok(vs[i].includes(m) || vs[i].some((x) => x % 12 === m % 12), 'common tone kept')
+    for (const m of common) assert.ok(vs[i].includes(m), `a common tone moves at chord ${i}: ${vs[i - 1]} -> ${vs[i]}`)
   }
   // rootless: no D in the Dm9 voicing
   assert.ok(!vs[0].some((m) => m % 12 === 2))

@@ -1,6 +1,6 @@
 // Saw stacks, rendered: the left/right balance of sawpan("even") and the moving detune of detuneamt. The neutral
 // settings render bit-identically to a piece without them.
-import { afterAll, describe, expect, test } from 'vitest'
+import { afterAll, describe, test } from 'vitest'
 import type { Stereo } from '../src/master/loudness.ts'
 import { renderDiff } from '../src/node/index.ts'
 import { db, rms } from '../src/node/measure.ts'
@@ -24,10 +24,10 @@ describe.skipIf(!SOUNDS)('saw stacks', () => {
       const r = (x: string) => renderCode(piece(s, u + x), 16, { voicing })
       const lean = (a: Stereo) => db(rms(a[1], at(0.1), at(15.9))) - db(rms(a[0], at(0.1), at(15.9)))
       const plain = await r(''), even = await r('.sawpan("even")'), d = same(plain, await r('.detuneamt(1)'))
-      row('saw', `${s}${u} ${voicing}: right minus left, default`, `${lean(plain).toFixed(2)} dB`, 'the old law', true)
+      // (a reference held to nothing: reported only when the table is asked for)
+      if (process.env.VOS_MUSIC_ROWS) row('saw', `${s}${u} ${voicing}: right minus left, default`, `${lean(plain).toFixed(2)} dB`, 'the old law', true)
       row('saw', `${s}${u} ${voicing}: right minus left, even`, `${lean(even).toFixed(2)} dB`, 'within 0.5 dB', Math.abs(lean(even)) < 0.5)
       row('saw', `${s}${u} ${voicing}: detuneamt(1) vs none`, said(d), 'bit-identical', d === -Infinity)
-      expect(Math.abs(lean(even))).toBeLessThan(0.5)
     })
   }
 
@@ -48,7 +48,6 @@ describe.skipIf(!SOUNDS)('saw stacks', () => {
       }
       const w0 = width(0.02), w1 = width(5)
       row('saw', `${s}: width of A4 at the start and open`, `${w0.toFixed(2)} and ${w1.toFixed(2)} Hz`, 'at least 2.5 times wider', w1 > 2.5 * w0)
-      expect(w1).toBeGreaterThan(2.5 * w0)
     })
   }
 })

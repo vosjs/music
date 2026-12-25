@@ -16,6 +16,10 @@ const render = async (mix: Record<string, unknown> | null, source = HITS) => {
   expect(r.missing).toEqual([])
   return r.audio[0]
 }
+/** the bus switched on with every stage at rest, which the tests of one stage are read against: rendered once, and a
+ *  copy for each */
+let rest: Promise<Float32Array> | undefined
+const atRest = async () => (await (rest ??= render({ drumbus: 0 }))).slice()
 const dB = (x: number) => 20 * Math.log10(x + 1e-12)
 const rms = (x: Float32Array, a: number, b: number) => { let s = 0; const i = Math.round(a * SR), j = Math.round(b * SR); for (let k = i; k < j; k++) s += x[k] * x[k]; return Math.sqrt(s / (j - i)) }
 const peak = (x: Float32Array) => x.reduce((m, y) => Math.max(m, Math.abs(y)), 0)
@@ -47,7 +51,7 @@ describe.skipIf(!process.env.VOS_MUSIC_SOUNDS)('drum bus', () => {
   }, 60_000)
 
   test('punch lifts the onset, body what follows it, and neither moves the low end', async () => {
-    const at = 0.5, dry = await render({ drumbus: 0 })
+    const at = 0.5, dry = await atRest()
     const change = (x: Float32Array, a: number, b: number) => dB(bright(x, at + a, at + b) / bright(dry, at + a, at + b))
     const punch = await render({ drumbus: 0, drumpunch: 6 }), body = await render({ drumbus: 0, drumbody: 6 }), tight = await render({ drumbus: 0, drumbody: -6 })
     expect(change(punch, 0, 0.01)).toBeGreaterThan(3)
@@ -72,14 +76,14 @@ describe.skipIf(!process.env.VOS_MUSIC_SOUNDS)('drum bus', () => {
   }, 60_000)
 
   test('crunch adds highs, damp takes them off', async () => {
-    const dry = await render({ drumbus: 0 }), crunch = await render({ drumbus: 0, drumcrunch: 0.6 }), damp = await render({ drumbus: 0, drumcrunch: 0.6, drumdamp: 4000 })
+    const dry = await atRest(), crunch = await render({ drumbus: 0, drumcrunch: 0.6 }), damp = await render({ drumbus: 0, drumcrunch: 0.6, drumdamp: 4000 })
     expect(dB(bright(crunch, 0.5, 2) / bright(dry, 0.5, 2))).toBeGreaterThan(2)
     expect(dB(bright(damp, 0.5, 2) / bright(crunch, 0.5, 2))).toBeLessThan(-6)
   }, 60_000)
 
   test('the boom rings at its own pitch, and longer when asked', async () => {
     const b = (drumboomdecay: number) => render({ drumbus: 0, drumboom: 1, drumboomhz: 55, drumboomdecay })
-    const dry = await render({ drumbus: 0 }), short = await b(0.2), long = await b(1.2)
+    const dry = await atRest(), short = await b(0.2), long = await b(1.2)
     const tail = (x: Float32Array, hz: number) => tone(x, hz, 0.8, 1)
     expect(tail(long, 55)).toBeGreaterThan(tail(dry, 55) + 20)
     expect(tail(long, 55)).toBeGreaterThan(tail(short, 55) + 10)

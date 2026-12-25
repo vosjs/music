@@ -42,3 +42,20 @@ describe('a piece read once', () => {
     expect(() => planLive('setcps(0.5)\n')).toThrow(PieceError)
   })
 })
+
+test('a row says the seat it takes turns in, and a row of no seat says nothing', () => {
+  const view = planLive(`setcps(0.5)
+const bass = cast('bass', { call: note("c2"), dirt: s("pink") }, 'call dirt')
+// part: Low
+$: bass.call.s("sine")
+// part: Dirt
+$: bass.dirt
+// part: Kick
+$: s("bd*4")`, { seconds: 8 }).view
+  expect(view.rows.map((r) => [r.name, r.role, r.seat])).toEqual([
+    ['Low', 'bass', { name: 'bass', members: ['call'] }],
+    ['Dirt', 'bass', { name: 'bass', members: ['dirt'] }],
+    ['Kick', 'drums', undefined],
+  ])
+  expect('seat' in view.rows[2]).toBe(false)
+})

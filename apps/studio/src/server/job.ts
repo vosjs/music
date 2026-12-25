@@ -170,7 +170,7 @@ async function run(job: JobInput): Promise<TakeMeta> {
     const info = piece.partInfo[p.index]
     const to = byLine.get(p.line)?.to ?? p.line
     const statement: Statement = { part: p.index, from: labelLine(lines, p.line), line: p.line, to }
-    return { label: info?.label, name: p.name, role: p.role, statement }
+    return { label: info?.label, name: p.name, role: p.role, ...(p.seat && { seat: p.seat }), statement }
   })
   const partOf = piece.eventParts(seconds)
   const view = buildView({ events: plan.events, partOf, parts, cps: piece.cps, seconds, pitchOf })

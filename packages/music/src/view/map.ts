@@ -12,6 +12,8 @@ export interface MapPart {
   /** the name to show when it has none: what the statement is built on, or its sound */
   name: string
   role: string
+  /** the seat the part is cast in, and the members it plays */
+  seat?: { name: string; members: string[] }
   statement: Statement
 }
 
@@ -46,6 +48,11 @@ export function rowsOf(parts: MapPart[]): { rows: Omit<Row, 'kind' | 'events' | 
       if (part.label !== undefined) byLabel.set(part.label, at)
     }
     rows[at].statements.push(part.statement)
+    if (part.seat) {
+      const seat = (rows[at].seat ??= { name: part.seat.name, members: [] })
+      // a label that covers two seats keeps the first one written
+      if (seat.name === part.seat.name) for (const m of part.seat.members) if (!seat.members.includes(m)) seat.members.push(m)
+    }
     rowOfPart.push(at)
   }
   return { rows, rowOfPart }
