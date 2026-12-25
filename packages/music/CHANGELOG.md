@@ -1,5 +1,17 @@
 # @vosjs/music
 
+## 0.27.0
+
+### Minor Changes
+
+- c7214ea: A render carries less finished work: its voices are built a quarter of a second at a time and let go a tenth of a second after they end. A piece with many overlapping notes renders in 70 to 85 percent of the time it took; a sparse one takes as long as before. The goldens hold.
+- 8082282: A piece played live keeps its notes in time in a tab nobody is looking at. A browser runs a hidden page's timers once a second, and the player built its notes a fifth of a second ahead on such a timer, so most of them were late or dropped. The audio thread now tells the player when to build. When the page's thread is held up, the player builds further ahead until it is on time again. A round of a loop that has finished is let go once it is silent, instead of always after twelve seconds.
+- f169d27: A live piece that is too heavy to be made in time is rendered ahead of the clock and played from memory. `playLive` turns to it by itself once the browser has dropped sound (`ahead: 'auto'`, the default), from the start with `ahead: true`, and never with `ahead: false`; `player.ahead` says which is heard. A short stretch that goes round is rendered once. A change by hand goes back to voices made live, and is heard within a fifth of a second or so while a render plays.
+
+### Patch Changes
+
+- c7214ea: A `mix` level that moves on a bus's `wet` or `dry` is heard when that path is first used later in the piece. It was ignored when the bus's first reverb came after the first second.
+
 ## 0.26.0
 
 ### Minor Changes
