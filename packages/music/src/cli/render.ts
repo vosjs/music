@@ -5,6 +5,7 @@ import { pieceFacts } from '../checks/facts.ts'
 import { soundingEvents } from '../checks/sounding.ts'
 import { encodeWav24, missedLoudness } from '../master/index.ts'
 import { adviceLine, barSpan, launchBrowser, lostFiles, parseBars, renderDiff, renderPiece, renderStems, SoundSetError, type RenderPieceResult, type RenderStemsResult } from '../node/index.ts'
+import { pcmWarning } from './pcmWarning.ts'
 import { SOUND_SETS, type SoundSet } from '../sounds/index.ts'
 import { typed, usage, type Command } from './command.ts'
 
@@ -124,6 +125,8 @@ render is refused, 3 when --determinism finds two renders that differ.`,
       writeFileSync(`${out}.events.json`, JSON.stringify(head, null, 2).replace(/\n}$/, `,\n  "events": [\n${events.map((e) => `    ${JSON.stringify(e)}`).join(',\n')}\n  ]\n}\n`))
     }
     writeFileSync(out, encodeWav24(r.audio, r.sampleRate))
+    const clipping = pcmWarning(r.audio, r.sampleRate)
+    if (clipping) console.warn(clipping)
     const m = r.master
     console.log(`${out}: ${r.events.length} events (${r.evaluateMs} ms), rendered ${r.renderMs} ms in ${p.browser}, ${m.lufs.toFixed(1)} LUFS, peak ${m.truePeak.toFixed(1)} dBTP (before master ${r.truePeakIn.toFixed(1)} dBTP, ${m.lufsIn.toFixed(1)} LUFS; trim ${m.trimDb.toFixed(1)} dB, limiter max GR ${m.maxGrDb.toFixed(1)} dB), ${p.files.length} sound files (${p.sounds.set ? `held to ${p.sounds.set}: ` : ''}${p.licenses.join(' + ') || 'synth sources only'})`)
     const missed = missedLoudness(m)
