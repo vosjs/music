@@ -2,7 +2,7 @@
 // composition helpers (lead, approach, line, parseChord): npx tsx --test src/pattern/*.test.ts
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { approachNotes, evaluate, lead, line, n, note, parseChord, s, unknownChords, type Pattern } from './index.ts'
+import { approachNotes, arrange, cast, evaluate, lead, line, n, note, parseChord, s, silence, unknownChords, type Pattern } from './index.ts'
 
 function ev(p: Pattern, cycles = 1): [number, number, any][] {
   return p
@@ -144,3 +144,64 @@ test('line stops on a note it cannot read, a double-quoted one included', () => 
   assert.throws(run('NaN'), /where a note belongs/)
   for (const ok of [`'c2'`, `'c2 eb3, f#4'`, `['Gs3', 60]`, '61.5', `'60'`, `'a'`]) assert.doesNotThrow(run(ok), ok)
 })
+
+// ---------------------------------------------------------------- cast
+
+// the bar (from 1) each note of a pattern starts in, over `bars` bars
+const barsOf = (p: Pattern, bars: number) => ev(p, bars).map((e) => Math.floor(e[0]) + 1)
+
+test('cast: each member is heard only in the bars the plan names it, and the plan loops', () => {
+  const c = cast('bass', { call: note('c1'), growl: note('c2'), turn: note('c3') }, 'call growl call turn')
+  assert.deepEqual(barsOf(c.call, 8), [1, 3, 5, 7])
+  assert.deepEqual(barsOf(c.growl, 8), [2, 6])
+  assert.deepEqual(barsOf(c.turn, 8), [4, 8])
+  assert.deepEqual(notes(c.turn, 8), ['c3', 'c3'])
+  assert.deepEqual(Object.keys(c), ['call', 'growl', 'turn'])
+  assert.equal(c.seat, 'bass')
+  assert.deepEqual(c.bars, [['call'], ['growl'], ['call'], ['turn']])
+})
+
+test('cast: name*3 holds bars, ~ is nobody, a+b share a bar, | is for the eye', () => {
+  const c = cast('tops', { hats: s('hh*2'), ride: s('rd') }, 'hats*3 ride | hats+ride ~*2 hats')
+  assert.deepEqual(c.bars, [['hats'], ['hats'], ['hats'], ['ride'], ['hats', 'ride'], [], [], ['hats']])
+  assert.deepEqual(barsOf(c.hats, 8), [1, 1, 2, 2, 3, 3, 5, 5, 8, 8])
+  assert.deepEqual(barsOf(c.ride, 8), [4, 5])
+})
+
+test('cast: a note that starts in a member\'s bar plays to its end, and one that starts outside is not heard', () => {
+  // a 2-bar cell: a note tied from bar 1 into bar 2, and a note that starts in bar 2
+  const cell = line([[1, 12, 8, 'c2'], [2, 8, 4, 'd2']], { bars: 2 })
+  const c = cast('bass', { a: cell, b: note('e2') }, 'a b')
+  assert.deepEqual(ev(c.a, 2).map(([b, e, v]) => [b, e, v.note]), [[0.75, 1.25, 'c2']])
+})
+
+test('cast: placed by arrange(), the plan starts where its section starts', () => {
+  const c = cast('bass', { call: note('c1'), turn: note('c3') }, 'call*3 turn')
+  assert.deepEqual(barsOf(arrange([2, silence], [8, c.turn]), 10), [6, 10])
+})
+
+test('cast: a piece calls it by name', () => {
+  const piece = evaluate(`
+    const bass = cast('bass', { call: note('c1'), growl: note('c2') }, 'call growl')
+    // part: Bass
+    $: bass.call.s('sine')
+    // part: Growl
+    $: bass.growl.s('sawtooth')
+  `)
+  const { events, parts } = piece.eventsByPart(8)          // 4 bars at the default tempo
+  assert.deepEqual(events.map((e, k) => [parts[k], e.value.note]), [[0, 'c1'], [1, 'c2'], [0, 'c1'], [1, 'c2']])
+})
+
+test('cast: what is wrong with a cast is said in words', () => {
+  const m = { call: note('c1'), growl: note('c2') }
+  assert.throws(() => cast('bass', m, 'call grwl'), /bar 2 of the plan names "grwl", which is not a member\. The members are call, growl/)
+  assert.throws(() => cast('bass', m, 'call growl*0'), /"growl\*0" in the plan is not a bar/)
+  assert.throws(() => cast('bass', m, ' | '), /the third argument is the plan/)
+  assert.throws(() => cast('bass', {}, 'call'), /it has no members/)
+  assert.throws(() => cast('bass', { bars: note('c1') }, 'bars'), /a member cannot be named "bars"/)
+  assert.throws(() => cast('bass', { 'a b': note('c1') }, 'a'), /"a b" cannot name a member/)
+  assert.throws(() => cast('', m, 'call'), /the first argument is the seat's name/)
+  assert.throws(() => evaluate('const c = cast("bass", { a: note("c1") }, \'a\')'), /the seat's name is in double quotes/)
+  assert.throws(() => evaluate('const c = cast(\'bass\', { a: note("c1") }, "a")'), /the plan is in double quotes/)
+})
+

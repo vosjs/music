@@ -8,12 +8,14 @@
 //                chord changes of a line, chosen per change by a pattern of kinds.
 //   line()       a line written as events [bar, 16th, length, notes, velocity]: ties over bar lines,
 //                pushed notes and per-note velocity without mini-notation weights.
+//   cast()       who holds a seat, a bar at a time: several parts that take turns in one job, each
+//                heard only in the bars a plan names it.
 //
 // Also parseChord(), used by lead() and scripts/notes-check.ts.
 
 import { F, Fraction } from './fraction.ts'
 import { Hap, TimeSpan } from './span.ts'
-import { Pattern, reify } from './pattern.ts'
+import { Pattern, reify, slowcat } from './pattern.ts'
 import { midiToFlatName, noteToMidi, scaleNote, toMidi } from './theory.ts'
 
 // ---------------------------------------------------------------- chord symbols
@@ -576,4 +578,57 @@ declare module './pattern.ts' {
 }
 ;(Pattern.prototype as any).approach = function (this: Pattern, kinds: any = 'chromatic', opts?: ApproachOptions) {
   return approachPattern(this, kinds, opts)
+}
+
+// ---------------------------------------------------------------- cast
+
+const CAST_NAME = /^[A-Za-z_][\w-]*$/
+const CAST_OWN = ['seat', 'bars']
+
+/** what cast() returns: each member, heard only in its bars, and the plan as it was read */
+export type Cast = Record<string, Pattern> & { readonly seat: string; readonly bars: readonly (readonly string[])[] }
+
+/**
+ * cast(seat, members, plan): who holds a seat, a bar at a time. A seat is one job in the piece (the bass,
+ * the tops) that several parts hold in turn. `members` names them: { call, growl, turn }. `plan` names who
+ * plays each bar, in single quotes: 'call growl call turn'. `name*3` holds three bars, `~` is a bar nobody
+ * holds, `a+b` is a bar two members share, and `|` between phrases is for the eye. The plan loops over its
+ * own length.
+ * Returns each member under its own name, heard only in its bars: a note that starts in one of them plays to
+ * its end. `seat` and `bars` (the names of each bar) come back with them.
+ */
+export function cast(seat: string, members: Record<string, any>, plan: string): Cast {
+  const quoted = (what: string) => `cast(): ${what} is in double quotes, which make a pattern. Write it in single quotes`
+  if ((seat as unknown) instanceof Pattern) throw new Error(quoted("the seat's name"))
+  if ((plan as unknown) instanceof Pattern) throw new Error(quoted('the plan'))
+  if (typeof seat !== 'string' || !seat.trim()) throw new Error("cast(): the first argument is the seat's name, such as 'bass'")
+  const at = `cast('${seat}')`
+  if (!members || typeof members !== 'object' || members instanceof Pattern || Array.isArray(members)) {
+    throw new Error(`${at}: the second argument names the members: { call, answer, turn }`)
+  }
+  const names = Object.keys(members)
+  if (names.length === 0) throw new Error(`${at}: it has no members`)
+  for (const n of names) {
+    if (!CAST_NAME.test(n)) throw new Error(`${at}: "${n}" cannot name a member. A name is letters, digits, _ and -, and starts with a letter`)
+    if (CAST_OWN.includes(n)) throw new Error(`${at}: a member cannot be named "${n}": that is where the cast keeps its own ${n}`)
+  }
+  if (typeof plan !== 'string' || !plan.replace(/\|/g, ' ').trim()) throw new Error(`${at}: the third argument is the plan: who plays each bar, such as 'call answer call turn'`)
+
+  const bars: string[][] = []
+  for (const token of plan.replace(/\|/g, ' ').trim().split(/\s+/)) {
+    const m = /^([^*]+)(?:\*(\d+))?$/.exec(token)
+    const count = m ? Number(m[2] ?? 1) : 0
+    if (!m || count < 1) throw new Error(`${at}: "${token}" in the plan is not a bar. Write a member's name, name*3 for three bars, a+b for two members, or ~ for nobody`)
+    const who = m[1] === '~' ? [] : m[1].split('+')
+    for (const w of who) {
+      if (!names.includes(w)) throw new Error(`${at}: bar ${bars.length + 1} of the plan names "${w}", which is not a member. The members are ${names.join(', ')}`)
+    }
+    for (let k = 0; k < count; k++) bars.push(who)
+  }
+
+  const out: Record<string, Pattern> = {}
+  for (const n of names) out[n] = reify(members[n]).mask(slowcat(...bars.map((who) => who.includes(n))))
+  Object.defineProperty(out, 'seat', { value: seat })
+  Object.defineProperty(out, 'bars', { value: bars.map((who) => Object.freeze([...who])) })
+  return out as Cast
 }

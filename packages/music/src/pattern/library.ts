@@ -9,7 +9,7 @@ import {
   stack, timecat, tri, tri2,
 } from './pattern.ts'
 import { chooseCycles, randcat, squeeze, wchoose, wchooseCycles, wrandcat } from './variation.ts'
-import { approachNotes, lead, line, parseChord } from './compose.ts'
+import { approachNotes, cast, lead, line, parseChord } from './compose.ts'
 
 /** Function forms of pattern methods: fast(2, pat) == pat.fast(2), with the pattern last. */
 const methodFns: Record<string, (...args: any[]) => Pattern> = {}
@@ -73,7 +73,7 @@ export const library: Record<string, any> = {
   rand, rand2, perlin, irand, choose,
   wchoose, chooseCycles, randcat, wchooseCycles, wrandcat, squeeze,
   // composition helpers (compose.ts)
-  lead, line, approachNotes, parseChord,
+  lead, line, cast, approachNotes, parseChord,
   ramp,
   euclid: (k: any, n: any, pat: any) => reify(pat).struct(euclidPattern(k, n, 0)),
 }
