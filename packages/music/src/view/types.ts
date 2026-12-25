@@ -1,5 +1,6 @@
 // The picture of a piece made from its exact events: rows (the parts), and a lane of notes or hits a row.
 // Shapes only.
+import type { Layout } from '../pattern/layout.ts'
 
 /** where a `$:` statement stands in the code: its part number and its lines, counted from 1 */
 export interface Statement {
@@ -62,4 +63,6 @@ export interface View {
   counts: number[][]
   /** one lane per row */
   lanes: Lane[]
+  /** the sections the piece names with sections(), where it names any: their bars count from 1 as the map's do */
+  layout?: Layout
 }

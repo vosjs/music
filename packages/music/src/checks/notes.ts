@@ -9,7 +9,7 @@
 // `checkNotes` RUNS the piece's code (it is JavaScript). Call it only with code you would run yourself.
 
 import * as acorn from 'acorn'
-import { evaluate, library, noteToMidi, queryEvents, unknownChords, type Pattern, type PatternEvent, type Seat } from '../pattern/index.ts'
+import { evaluate, layoutWords, library, noteToMidi, placeOf, queryEvents, sectionName, unknownChords, type Pattern, type PatternEvent, type Seat } from '../pattern/index.ts'
 
 const TOL = 1 / 32 // grid tolerance in bars (swing, humanised timing)
 const E8 = 1 / 8 // an 8th, in bars
@@ -89,7 +89,7 @@ export function partsOf(code: string, seconds: number, read?: PatternEvent[][]) 
   }
   return piece.parts.map((p, i) => {
     const stmt = stmts[owner.get(p) ?? -1]
-    return { label: stmt ? labelOf(stmt) : undefined, ident: stmt ? identOf(stmt.body.expression) : undefined, seat: seatOf(i), seats, events: read ? (read[i] ?? []) : queryEvents([p], piece.cps, seconds), cps: piece.cps }
+    return { label: stmt ? labelOf(stmt) : undefined, ident: stmt ? identOf(stmt.body.expression) : undefined, seat: seatOf(i), seats, layout: piece.layout, events: read ? (read[i] ?? []) : queryEvents([p], piece.cps, seconds), cps: piece.cps }
   })
 }
 
@@ -527,6 +527,7 @@ export function checkNotes(file: string, code: string, seconds: number, opts: No
   const nBars = Math.ceil(seconds * cps - 0.02)
   const style = opts.style ?? (/ambient|cinematic|orchestral|underscore/i.test(code.split('\n').slice(0, 3).join(' ')) ? 'ambient' : 'groove')
   const seats = parts[0]?.seats ?? []
+  const layout = parts[0]?.layout
   const els = buildElements(parts, opts.overrides ?? {})
   const byRole = (r: PartRole) => els.filter((e) => e.role === r)
   const bass = byRole('bass')[0]
@@ -779,6 +780,46 @@ export function checkNotes(file: string, code: string, seconds: number, opts: No
   }
   row('unchanged repeats', longest.length ? `parts repeating unchanged > 8 bars: ${longest.join(', ')}` : `longest unchanged run ${worst} bars`, 'no part > 8 bars without a change', 'parts G1, (b) Repeats', longest.length === 0)
   const all = Array.from({ length: nBars }, (_, b) => els.map((e) => fpOf(e)[b]).join('|'))
+
+  // ---- sections, where the piece names them with sections(): what it names, and whether each block turns and closes
+  if (layout) {
+    const fps = els.map(fpOf)
+    // whole bars only: a reading that ends a moment into a bar has not read that bar
+    const whole = Math.min(nBars, Math.floor(seconds * cps + 0.02))
+    const outside = all.map((x, b) => (b < whole && x.replace(/\|/g, '') && !placeOf(layout, b + 1) ? b : -1)).filter((b) => b >= 0)
+    const read = layout.bars > whole ? `; ${whole} of them read` : ''
+    const beyond = outside.length === 1 ? `; bar ${outside[0] + 1} sounds and has no section` : outside.length ? `; ${outside.length} bars that sound have no section, from bar ${outside[0] + 1}` : ''
+    row('sections', `${layoutWords(layout)}; ${layout.bars} bars named${read}${beyond}`, 'every bar that sounds is in a section', 'genres (b) Form', outside.length === 0)
+    // a block's edge (its last half phrase, or its first half's) differs when its bars are not the bars a phrase before
+    type Edge = { section: string; block: number; marked: boolean; by: string[] }
+    const turns: Edge[] = [], closes: Edge[] = []
+    for (const s of layout.sections) {
+      for (let at = 0, k = 1; at < s.bars; at += layout.block, k++) {
+        const first = s.bar - 1 + at
+        const size = Math.min(layout.block, s.bars - at)
+        if (first + size > whole) continue
+        const edge = (which: 'turn' | 'close'): Edge | undefined => {
+          const bars = Array.from({ length: size }, (_, i) => first + i).filter((b) => placeOf(layout, b + 1)?.[which])
+          if (!bars.length || bars[0] - layout.phrase < first) return undefined
+          const by = els.filter((_, e) => bars.some((b) => fps[e][b] !== fps[e][b - layout.phrase])).map((e) => e.label)
+          return { section: sectionName(s), block: k, marked: by.length > 0, by }
+        }
+        const t = edge('turn'), c = edge('close')
+        if (t) turns.push(t)
+        if (c) closes.push(c)
+      }
+    }
+    const say = (edges: Edge[]) => {
+      const flat = edges.filter((e) => !e.marked).map((e) => `${e.section} block ${e.block}`)
+      const by = [...new Set(edges.flatMap((e) => e.by))]
+      return `${edges.length - flat.length} of ${edges.length} blocks${flat.length ? `; the same as the phrase before in ${flat.join(', ')}` : ''}${by.length ? `; changed by ${by.slice(0, 6).join(', ')}${by.length > 6 ? ` and ${by.length - 6} more` : ''}` : ''}`
+    }
+    const half = Math.max(1, Math.floor(layout.phrase / 2))
+    const reads = `the last ${half} bar${half === 1 ? '' : 's'}`
+    if (closes.length) row('blocks that close', say(closes), `${reads} of every ${layout.block}-bar block differ in their notes from the phrase before (a change of level or filter alone is not read)`, 'parts F6, G1', closes.every((e) => e.marked))
+    else na('blocks that close', `no block of two ${layout.phrase}-bar phrases was read`, `${reads} of every block differ from the phrase before`, 'parts F6, G1')
+    if (turns.length) row('blocks that turn', say(turns), `${reads} of each block's first half differ in their notes from the phrase before`, 'parts F6, G1', turns.every((e) => e.marked))
+  }
   let texRep = 0
   for (let k = 0; k + 8 <= nBars; k++) if (all.slice(k, k + 4).join('#') === all.slice(k + 4, k + 8).join('#') && all.slice(k, k + 4).some((x) => x.replace(/\|/g, ''))) texRep++
   row('4 bars repeated in all parts', `${texRep} places`, '0', 'genres (b) Motif', texRep === 0)

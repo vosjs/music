@@ -1,6 +1,7 @@
 // The map of a take, from its exact events: rows (the parts), bars, how much each row fills each bar, and a
 // lane of notes or hits per row. Pure: events in, a picture's numbers out. Nothing here is estimated from audio.
 import { heardSpans } from '../pattern/swell.ts'
+import type { Layout } from '../pattern/layout.ts'
 import type { HitMark, Lane, NoteMark, Row, Statement, View } from './types.ts'
 
 export interface MapEvent { t: number; dur: number; value: Record<string, unknown> | null | undefined }
@@ -26,6 +27,8 @@ export interface MapInput {
   seconds: number
   /** the MIDI pitch of an event's value, or undefined when it has none (a drum hit) */
   pitchOf: (value: Record<string, unknown>) => number | undefined
+  /** the sections the piece names, when it names any */
+  layout?: Layout
 }
 
 /** sixteenths: the grid a drum row's fill is counted on */
@@ -130,7 +133,7 @@ export function buildView(input: MapInput): View {
     }
     rows.push({ ...bare[r], kind, events: ks.length, stem: null, peakDb: null })
   }
-  return { cps, bpm: cps * 240, bar, seconds, bars, rows, cells, counts, lanes }
+  return { cps, bpm: cps * 240, bar, seconds, bars, rows, cells, counts, lanes, ...(input.layout && { layout: input.layout }) }
 }
 
 /** the bar and the beat of a moment, both counted from 1 (a bar is four beats) */

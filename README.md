@@ -127,6 +127,7 @@ as they are needed.
 import { planLive, playLive } from '@vosjs/music/live'
 
 const plan = planLive(code) // its length, its rows, a lane of notes or hits a row
+plan.view.layout // the sections the piece names with sections('intro 16 | drop 32'), where it names any
 const player = await playLive(plan) // from a press: a browser starts sound only then
 
 player.hear([0]) // one row alone; null gives the whole piece back
