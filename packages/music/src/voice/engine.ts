@@ -139,6 +139,10 @@ export interface LiveRun {
 /** how long a stretch of a live pass is, and how far ahead of the clock a stretch is built, seconds */
 export const LIVE_WINDOW = 0.125
 export const LIVE_AHEAD = 0.2
+/** How long a window of an offline render is, and how long after its end a voice is let go, seconds. A voice that is
+ *  over is let go when the next window is built, so both say how much finished work the render still carries. */
+const RENDER_WINDOW = 0.25
+const RENDER_KEEP = 0.1
 /** how far ahead of the clock a note of a live pass is set when its own time has passed, seconds */
 export const LATE_LEAD = 0.02
 /** the oldest note a live pass picks up part way through, seconds, and how long it and a note let go take to open
@@ -922,8 +926,17 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
       orbits.set(id, o)
       const P = busP(n)
       if (P && Object.keys(P).length) {
-        if (P.wet !== undefined) setParam(wet.gain, P.wet, 0)
-        if (P.dry !== undefined) setParam(dry.gain, P.dry, 0)
+        // (Chrome does not run the automation of a gain nothing is connected to: a return or a dry path whose first
+        // sound comes later is fed silence until then, or a level that moves there would not move)
+        for (const [g, x] of [[wet, P.wet], [dry, P.dry]] as const) {
+          if (x === undefined) continue
+          setParam(g.gain, x, 0)
+          if (!isLane(x)) continue
+          const quiet = ctx.createConstantSource()
+          quiet.offset.value = 0
+          quiet.connect(g)
+          quiet.start()
+        }
         const sc = P.sidechain !== undefined && P.sidechain !== null ? Number(P.sidechain) : undefined
         // the vocoder's modulator: another bus's sum on the same layer (not this bus, not one that is being built)
         const modBus = (x: any) => { const src = vocoderSource(x); return src && 'orbit' in src && src.orbit !== n && !building.has(`${layer}|${src.orbit}`) ? orbit(src.orbit, layer).sum : null }
@@ -2027,14 +2040,14 @@ export async function renderEngine(input: EngineInput, buffers: (AudioBuffer | n
     // the whole piece instead of with what is sounding.
     if (!opts.windows) for (const e of evs) playEvent(e)
     else {
-      const WIN = run ? LIVE_WINDOW : 1
+      const WIN = run ? LIVE_WINDOW : RENDER_WINDOW, keep = run ? 0.5 : RENDER_KEEP
       const windows = new Map<number, Ev[]>()
       for (const e of evs) { const k = Math.floor(e.t / WIN); if (!windows.has(k)) windows.set(k, []); windows.get(k)!.push(e) }
       const live: { stopAt: number; outs: AudioNode[]; release: () => void }[] = []
       const build = (k: number, now: number) => {
         for (let i = live.length - 1; i >= 0; i--) {
           // (outs from the shared nodes first, so the voice is detached before its anchors go: src/voice/junction.ts)
-          if (live[i].stopAt + 0.5 < now) { for (const n of live[i].outs) n.disconnect(); run?.ungate?.(live[i].outs); live[i].release(); live.splice(i, 1) }
+          if (live[i].stopAt + keep < now) { for (const n of live[i].outs) n.disconnect(); run?.ungate?.(live[i].outs); live[i].release(); live.splice(i, 1) }
         }
         const batches = new Map<string, { batch: VoiceBatch; first: Ev; t0: number }>()
         for (const e of late.splice(0)) {
