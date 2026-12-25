@@ -239,6 +239,11 @@ $: note("~ c4").s("sine").gain(0).duck(2).duckmode("wet").duckdepth(0.75).duckon
     const a = await render(code, 1.6), b = await render(code + `\nmix(3, {wet: "<1 0>"})`, 1.6)
     return [`tail 1.05-1.5 s: ${f1(lvl(a, 1.05, 1.5))} -> ${f1(lvl(b, 1.05, 1.5))} dBFS`, 'cut <= -100', lvl(b, 1.05, 1.5) <= -100]
   })
+  probe('sends', 'a mix wet that moves is heard on a reverb first used in bar 3', async () => {
+    const code = `setcps(1)\n$: note("<~ ~ a5 a5>").s("sine").attack(0.0005).decay(0.003).sustain(0).release(0.001).gain(2).dry(0).room(1).roomsize(4).orbit(3)`
+    const a = await render(code, 4), b = await render(code + `\nmix(3, {wet: "<1 1 1 0>"})`, 4)
+    return [`bar 3 ${f1(lvl(a, 2.1, 2.5))} -> ${f1(lvl(b, 2.1, 2.5))}, bar 4 ${f1(lvl(a, 3.1, 3.5))} -> ${f1(lvl(b, 3.1, 3.5))} dBFS`, 'bar 3 as it was, bar 4 <= -100', Math.abs(lvl(b, 2.1, 2.5) - lvl(a, 2.1, 2.5)) < 0.1 && lvl(b, 3.1, 3.5) <= -100]
+  })
   probe('sends', 'delay feedback low-pass delaylp(1500): repeats get darker', async () => {
     const a = await render(`setcps(1)\n$: s("white").decay(0.004).sustain(0).dry(0).delay(1).delaytime(0.2).delayfeedback(0.7).delaylp(1500)`, 1)
     const c = centroidTrack(a, SR, 0.2) // windows start at 0, 0.2, ...: repeat k lands in window k
