@@ -42,7 +42,7 @@ import '../voice/worklets/pluck-synth.ts'
 import '../voice/worklets/fm.ts'
 import '../voice/worklets/voice.ts'
 import '../voice/worklets/wavetable.ts'
-import { aheadPass, blocksOf, giveWay, CROSS, replay } from './ahead.ts'
+import { type AheadPass, aheadPass, BLOCK, blocksOf, giveWay, CROSS, replay } from './ahead.ts'
 import { clockNode, leadAfter } from './clock.ts'
 import { limiterDelay, limiterNode, limiterSettings } from './limiter.ts'
 import { type LivePlan, PieceError } from './plan.ts'
@@ -168,8 +168,29 @@ const AHEAD_BEFORE = 1.5
  *  a round is played from it */
 const ROUND_KEPT = 30
 const ROUND_READY = 1
-/** how long a piece whose render did not keep up is played by voices in the context before a render is tried again, seconds */
-const AHEAD_AGAIN = 20
+/** A render is heard once this much of it is in hand past the clock, and gives way again when less than AHEAD_LEAST is
+ *  left, seconds: what is sounding never stops for a sound that is still to come. */
+const AHEAD_READY = 1.2
+const AHEAD_LEAST = 0.6
+/** a render that has not enough in hand is waited for as long as it gains on the clock: this much, in this many seconds */
+const AHEAD_GAIN = 0.1
+const AHEAD_GAIN_IN = 3
+/** The context has stopped keeping up when it misses this many buffers in BROKEN_IN seconds: nearly every one of them,
+ *  so next to nothing of the piece is heard. The player then holds its place, renders, and goes on once HOLD_READY
+ *  seconds are in hand (twice as many each time it runs low again, at most HOLD_READY_MOST). */
+const BROKEN = 12
+const BROKEN_IN = 0.5
+const HOLD_READY = 2
+const HOLD_READY_MOST = 5
+/** how much of a loop's own render may be missing before the place that is held for that render to be waited for, seconds */
+const HOLD_NEAR = 3
+/** how long before a round ends a render of the next one is begun, and how much of it past its start must be in hand
+ *  for it to be heard, seconds */
+const ROUND_AHEAD = 8
+/** how long a piece whose render did not keep up is played by voices in the context before a render is tried again,
+ *  seconds: twice as long each time, and at most AHEAD_AGAIN_MOST */
+const AHEAD_AGAIN = 8
+const AHEAD_AGAIN_MOST = 64
 /** how much of the wall clock a context may fall behind in AHEAD_WATCH seconds before its sound counts as dropped */
 const AHEAD_BEHIND = 0.05
 const AHEAD_WATCH = 2
@@ -181,7 +202,10 @@ const underruns = (ctx: AudioContext): number | undefined => {
   return typeof n === 'number' ? n : undefined
 }
 
-interface Pass { run: LiveRun; over?: Pass; ahead?: { halt: (room?: number) => number }; out: GainNode; at: number; from: number; seconds: number; until?: number }
+/** `at` and `from` say where a pass stands (that piece time, at that context time); `on` is when it is first heard, where
+ *  that is later: until then it is the pass in `over` that sounds. A pass the player holds its place for has no `at`
+ *  (Infinity) until it goes on, and `wait` holds it again. */
+interface Pass { run: LiveRun; over?: Pass; on?: number; wait?: () => void; ahead?: { halt: (room?: number) => number; held?: () => number }; out: GainNode; at: number; from: number; seconds: number; until?: number }
 type Take = 'over' | { from: number; at?: number }
 
 /** Play a planned piece. Resolves when its first notes are set (or, paused, when its sounds are in). */
@@ -249,20 +273,32 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
   let stopped = false
   let roundWait: (() => void) | undefined
   let endWait: (() => void) | undefined
-  const unfollow = () => { roundWait?.(); endWait?.(); roundWait = endWait = undefined }
-  // Rendered ahead: whether this piece is, how long a rendered pass took to have its first blocks in hand, and what
-  // waits to go over to one.
+  let nextWait: (() => void) | undefined
+  const unfollow = () => { roundWait?.(); endWait?.(); nextWait?.(); roundWait = endWait = nextWait = undefined }
+  // Rendered ahead: whether this piece is, how many seconds of it a render made in a second, the render that is being
+  // made beside the pass that sounds (`base`) until enough of it is in hand to be heard, and what waits to begin one.
   let heavy = opts.ahead === true
-  let rendering = 0.8
+  let rate = 1.2
+  let coming: { pass: Pass; base: Pass; made: AheadPass; out: GainNode; round: boolean } | null = null
+  const letGo = () => {
+    if (!coming) return
+    coming.made.halt()
+    coming.out.disconnect()
+    coming = null
+  }
   let settling: (() => void) | undefined
   /** the context time voices in the context were last started at (the rounds of a loop do not count) */
   let voicesFrom = 0
   /** no render before this context time: the last one did not keep up */
   let notBefore = 0
+  let again = AHEAD_AGAIN
+  let holding = false
+  /** a pass is being set up: what sounds is not judged until it stands */
+  let starting = false
   /** the passes of voices in the context that were taken over and still ring */
   const ringing = new Set<Pass>()
   /** a stretch that goes round, rendered once: the plan and the levels it is of, and its sound so far */
-  let round: { plan: LivePlan; from: number; until: number; mark: number; kept: AudioBuffer[]; count: number } | null = null
+  let round: { plan: LivePlan; from: number; until: number; mark: number; kept: AudioBuffer[]; count: number; halt?: () => void } | null = null
   /** moves when what is heard of the rows does */
   let mark = 0
   const roundOf = (): typeof round => {
@@ -359,6 +395,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
   /** what is sounding, cut: every pass stops building and is let go at once */
   const cut = () => {
     unfollow()
+    letGo()
     for (const p of [cur, ending]) {
       if (!p) continue
       halt(p)
@@ -371,8 +408,24 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
 
   // The context is watched while voices play in it: sound it had to leave out (where the browser counts it), or a clock
   // that falls behind the wall's. The first second of a pass is not held against it.
+  let missed: { wall: number; under: number } | null = null
   let seen: { wall: number; clock: number; under: number | undefined } | null = null
   const watch = (now: number) => {
+    // (a render that is running out hands back while there is still enough of it to play until voices stand built)
+    if (!starting && cur?.ahead?.held && ctx.currentTime >= (cur.on ?? cur.at)) {
+      const held = cur.ahead.held()
+      if (held < endOf(cur) && held - ctx.currentTime < AHEAD_LEAST + building * 1.5) tooSlow()
+    }
+    if (opts.ahead !== false && !holding && cur && !cur.ahead && ctx.currentTime > voicesFrom + 0.3) {
+      const under = underruns(ctx)
+      if (under === undefined) missed = null
+      else if (!missed || under < missed.under) missed = { wall: now, under }
+      else if (now - missed.wall >= BROKEN_IN) {
+        const broken = under - missed.under >= BROKEN * ((now - missed.wall) / BROKEN_IN)
+        missed = { wall: now, under }
+        if (broken) hold()
+      }
+    } else missed = null
     if (heavy || opts.ahead === false || !cur || cur.ahead || ctx.currentTime < voicesFrom + 1) { seen = null; return }
     const under = underruns(ctx)
     if (!seen) { seen = { wall: now, clock: ctx.currentTime, under }; return }
@@ -394,14 +447,24 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
         const short = r && cur.until === r[1] && r[1] - r[0] <= ROUND_KEPT
         if (short && !roundOf()) await keepRound(plans, r)
         // (a short stretch goes over to its render where a round begins; one with a while left does so now as well)
-        if (!short || endOf(ending ?? cur) - ctx.currentTime > rendering * 1.5 + 2.5) await start(plans, 'over', undefined, true)
+        await prepare()
       }).catch(() => {})
     })
+  }
+  /** a render that does not keep up: back to voices in the context for a while, a longer while each time */
+  const tooSlow = () => {
+    if (returning || holding) return
+    // (a piece that voices could not play is not given back to them)
+    if (cur?.wait) { cur.wait(); return }
+    notBefore = ctx.currentTime + again
+    again = Math.min(AHEAD_AGAIN_MOST, again * 2)
+    byHand()
   }
   /** a change by hand while a render is heard: back to voices in the context, which take it at once */
   let returning = false
   const byHand = () => {
     if (!heavy || !playing) return
+    letGo()
     if (!cur?.ahead) { settle(); return }
     if (returning) return
     returning = true
@@ -411,7 +474,10 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
   const inputOf = (plan: LivePlan, l: Awaited<ReturnType<typeof load>>): EngineInput => ({ seconds: plan.seconds, sampleRate: ctx.sampleRate, events: l.play, bounces: l.bounces, cps: plan.cps, seed, mix: plan.mix, rooms: l.rooms, voicing: 'vos', compiled: opts.compiled !== false })
 
   /** start a pass of `plan`: taking over from the pass playing now, or at a place of its own */
-  const start = async (plan: LivePlan, take: Take, cutRows?: Set<number>, rendered = false): Promise<LiveStarted> => {
+  const start = async (plan: LivePlan, take: Take, cutRows?: Set<number>): Promise<LiveStarted> => {
+    letGo()
+    // (a place that is held has no sound to take over from)
+    if (cur?.at === Infinity) { rest = position(); cut(); if (take === 'over') take = { from: rest } }
     const l = await load(plan)
     const t1 = performance.now()
     if (stopped) throw new DOMException('The player was stopped', 'AbortError')
@@ -419,11 +485,13 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     out.connect(master)
     const pass = { out, at: 0, from: 0, seconds: plan.seconds } as Pass
     let began = 0
-    let go: (() => void) | undefined
+    /** the render this pass takes over from, which sounds until this one's voices stand built */
+    let from_: Pass | undefined
+    const before = { cur, ending }
     const begin: LiveRun['begin'] = () => {
       const prev = cur
       began = performance.now()
-      const room = rendered ? rendering * 1.5 + 0.2 : building * 1.5 + 0.05
+      const room = building * 1.5 + 0.05
       // (a rendered pass is cut where it is taken over, so whoever takes over picks its held notes up)
       let picksUp = false
       if (take === 'over' && prev) {
@@ -436,10 +504,14 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
         const from = ending && lands(ending) < endOf(ending) - (lead + room + 0.12) ? ending : prev
         if (from !== prev) { halt(prev); prev.out.disconnect(); ending = null }
         picksUp = !!from.ahead
-        pass.at = halt(from, room)
-        // (until then the one it takes over is the one heard: a render is set well over a second off)
         pass.over = from
-        when(() => ctx.currentTime >= pass.at + 1 || stopped, () => { pass.over = undefined })
+        if (from.ahead) {
+          from_ = from
+          out.gain.value = 0
+          pass.on = Infinity
+          pass.at = Math.max(from.at, ctx.currentTime + room)
+        } else pass.at = halt(from, room)
+        when(() => ctx.currentTime >= (pass.on ?? pass.at) + 1 || stopped, () => { pass.over = undefined })
         pass.from = from.from + (pass.at - from.at)
         // (the round that was waiting was set for the loop as it stood: what follows the ending round now is
         // the stretch's start if the stretch still ends there, and otherwise the piece going on past it)
@@ -447,8 +519,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
           const r = range(plan), was = ending.until ?? ending.seconds
           pass.from = (r && Math.abs(was - r[1]) < 1e-6 ? r[0] : was) + (pass.at - endOf(ending))
         }
-        if (rendered) drop([from, ...ringing], pass.at)
-        else retire(from, pass.at)
+        if (!from.ahead) retire(from, pass.at)
       } else {
         const t = take === 'over' ? { from: rest } : take
         pass.at = t.at ?? ctx.currentTime + Math.max(LEAD, room)
@@ -472,45 +543,179 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
           gates.delete(g)
         }
       }
-      return { at: pass.at, from: pass.from, until: pass.until, chase: take !== 'over' || picksUp || rendered ? true : cutRows?.size ? cutRows : false }
+      return { at: pass.at, from: pass.from, until: pass.until, chase: take !== 'over' || picksUp ? true : cutRows?.size ? cutRows : false }
     }
-    if (rendered) {
-      // (the most it can have left to play, and the time its last notes ring)
-      const r = range(plan)
-      const from = take === 'over' ? position() : take.from
-      const left = (r && from < r[1] ? r[1] - Math.min(from, r[0]) : plan.seconds - Math.min(from, plan.seconds)) + 1
-      const made = await aheadPass({
-        ctx, out, seconds: left + RING, begin, before: take === 'over' ? AHEAD_BEFORE : 0,
-        // (its rows are heard as they stand when each voice is built: a change goes back to voices in the context)
-        gate: (row, g) => { g.gain.value = through(row) },
-        wait: (until, fn) => { when(() => ctx.currentTime >= until || stopped, fn) },
-        onReady: (s) => { rendering = s },
-        onLate: () => {
-          if (cur !== pass && ending !== pass) return
-          notBefore = ctx.currentTime + AHEAD_AGAIN
-          byHand()
-        },
-      })
-      if (stopped) throw new DOMException('The player was stopped', 'AbortError')
-      pass.ahead = made
-      pass.run = made.run
-      go = made.go
-    } else pass.run = {
+    pass.run = {
       ctx, out, modules, begin,
       every: (tick) => { ticks.add(tick); pump(); return () => { ticks.delete(tick); pump() } },
       ahead: () => lead,
       gate: (row, g) => { g.gain.value = through(row); gates.set(g, row) },
       ungate: (nodes) => { for (const n of nodes) gates.delete(n as GainNode) },
     }
-    const input = inputOf(plan, l)
-    await renderEngine(input, l.buffers, undefined, pass.run)
-    if (go) go()
-    else building = (performance.now() - began) / 1000
+    starting = true
+    try { await renderEngine(inputOf(plan, l), l.buffers, undefined, pass.run) } catch (e) {
+      // (the render it was to take over from plays on)
+      if (from_) { pass.run.halt?.(); out.disconnect(); cur = before.cur; ending = before.ending }
+      throw e
+    } finally { starting = false }
+    building = (performance.now() - began) / 1000
+    if (from_) {
+      const t = Math.max(pass.at, ctx.currentTime + 0.02)
+      halt(from_, t - ctx.currentTime)
+      out.gain.setValueAtTime(0, t)
+      out.gain.linearRampToValueAtTime(1, t + CROSS)
+      pass.on = t
+      retire(from_, t)
+    }
     plans = plan
     follow(pass)
     // (a short stretch going round must not put it off at every round)
-    if (!pass.ahead && !settling) settle()
+    if (!settling) settle()
     return { from: pass.from, at: pass.at, loadMs: l.loadMs, setupMs: Math.round(performance.now() - t1), missing: l.missing, failed: l.failed }
+  }
+
+  /** Begin a render beside the pass that sounds: of the same stretch of the piece, to take over from it, or (`end`) of the
+   *  round that follows it. Nothing that sounds is touched until enough of the render is in hand. */
+  const prepare = async (end?: { at: number; from: number }) => {
+    letGo()
+    const base = cur!, plan = plans
+    // (a pass about to end is played out: what follows it is another's)
+    const least = 2 * LOOP_AHEAD + AHEAD_READY + 2.5
+    if (!end && (ending || base.over || endOf(base) - ctx.currentTime < least)) { if (base.until !== undefined || ending || base.over) settle(base.over && !ending ? 1.5 : least); return }
+    const l = await load(plan)
+    const out = ctx.createGain()
+    out.connect(master)
+    const pass = { out, at: 0, from: 0, seconds: plan.seconds } as Pass
+    const r = range(plan)
+    const made = await aheadPass({
+      ctx, out, before: end ? 0 : AHEAD_BEFORE,
+      seconds: (end ? (r && end.from < r[1] ? r[1] : plan.seconds) - end.from : endOf(base) - ctx.currentTime) + 1 + RING,
+      begin: () => {
+        if (end) { pass.at = end.at; pass.from = end.from; pass.until = r && end.from < r[1] - 1e-6 ? r[1] : undefined }
+        else {
+          // (as far off as a render of this speed needs to have AHEAD_READY in hand by then)
+          pass.at = ctx.currentTime + Math.max(0.8, Math.min(3, (AHEAD_READY + AHEAD_BEFORE + 0.25) / rate))
+          pass.from = base.from + (pass.at - base.at)
+          pass.until = base.until
+        }
+        return { at: pass.at, from: pass.from, until: pass.until, chase: true }
+      },
+      // (its rows are heard as they stand when each voice is built: a change goes back to voices in the context)
+      gate: (row, g) => { g.gain.value = through(row) },
+      wait: (due, fn) => { when(() => stopped || due(), fn) },
+    })
+    pass.ahead = made
+    pass.run = made.run
+    await renderEngine(inputOf(plan, l), l.buffers, undefined, made.run)
+    if (stopped || cur !== base) { made.halt(); out.disconnect(); return }
+    const c = (coming = { pass, base, made, out, round: !!end })
+    made.go()
+    if (end) return
+    const ready = () => ctx.currentTime >= pass.at - 0.1 && made.held() - Math.max(pass.at, ctx.currentTime) >= AHEAD_READY + building * 1.5
+    let looked = pass.at, had = -Infinity
+    const losing = () => {
+      const now = ctx.currentTime
+      if (now < looked) return false
+      const has = made.held() - now, gains = has - had >= AHEAD_GAIN
+      looked = now + AHEAD_GAIN_IN
+      had = has
+      return !gains
+    }
+    when(() => coming !== c || ready() || losing(), () => {
+      queue = queue.then(() => {
+        if (coming !== c) return
+        if (ctx.currentTime > endOf(base) - 2 * LOOP_AHEAD && base.until !== undefined) { letGo(); settle(least); return }
+        if (cur !== base || ending || !ready()) { letGo(); tooSlow(); return }
+        coming = null
+        rate = made.rate()
+        const t = Math.max(pass.at, ctx.currentTime + 0.05)
+        halt(base, t - ctx.currentTime)
+        made.enter(t)
+        drop([base, ...ringing], t)
+        pass.over = base
+        pass.on = t
+        when(() => ctx.currentTime >= t + 1 || stopped, () => { pass.over = undefined })
+        cur = pass
+        follow(pass)
+      }).catch(() => {})
+    })
+  }
+
+  /** Hold the piece where it is, render it from there, and go on once enough is in hand: for a piece that voices in the
+   *  context cannot play in time, where what would be heard is mostly silence. */
+  const hold = () => {
+    holding = true
+    heavy = true
+    queue = queue.then(async () => {
+      if (stopped || !playing || !cur) return
+      const plan = plans, from = position(), until = cur.until, seconds = endOf(cur) - cur.at + cur.from - from + 1 + RING
+      cut()
+      rest = from
+      // (a short stretch that goes round has a render of its own, which is the one to wait for if it is nearly there)
+      const r = range(plan)
+      const short = !!r && until === r[1] && from >= r[0] && r[1] - r[0] <= ROUND_KEPT
+      if (short && !roundOf() && from - r[0] < HOLD_NEAR) await keepRound(plan, r)
+      const has = short ? roundOf() : null
+      const of = has && has.kept.length >= blocksOf(Math.max(0, from - has.from - HOLD_NEAR), ctx.sampleRate) - 2 ? has : null
+      if (!of) { round?.halt?.(); round = null }
+      const kept: AudioBuffer[] = of?.kept ?? [], before = of ? from - of.from : Math.min(AHEAD_BEFORE, from), count = of?.count ?? blocksOf(before + seconds, ctx.sampleRate)
+      const pass = { out: ctx.createGain(), at: Infinity, from, until, seconds: plan.seconds, ahead: { halt: () => 0 } } as unknown as Pass
+      cur = pass
+      let need = HOLD_READY
+      const l = await load(plan)
+      const gone = () => stopped || cur !== pass
+      pass.run = { ctx, out: pass.out, modules, begin: () => ({ at: 0, from }) }
+      let made: AheadPass | undefined
+      const resting = (room = 0) => { made?.halt(); return ctx.currentTime + room }
+      pass.ahead = { halt: resting }
+      if (!of) {
+        made = await aheadPass({
+          ctx, out: ctx.createGain(), seconds, before: AHEAD_BEFORE,
+          begin: () => ({ at: 0, from, until, chase: true }),
+          gate: (row, g) => { g.gain.value = through(row) },
+          wait: (_, fn) => fn(), keep: (b) => { kept.push(b) },
+        })
+        await renderEngine(inputOf(plan, l), l.buffers, undefined, made.run)
+        if (gone()) { made.halt(); return }
+        made.go()
+      }
+      let quit: ((room?: number) => number) | undefined
+      /** play what is in hand from `from` once there are `need` seconds of it past there */
+      const resume = () => {
+        const past = before + pass.from - from
+        const ready = Math.min(count, blocksOf(past + need, ctx.sampleRate))
+        const look = () => {
+          if (gone()) { made?.halt(); return }
+          if (kept.length < ready) { setTimeout(look, 20); return }
+          const at = ctx.currentTime + 0.05
+          const out = ctx.createGain()
+          out.gain.value = 0
+          out.connect(master)
+          const halt = replay(ctx, out, kept, count, at, when, past)
+          out.gain.setValueAtTime(0, at)
+          out.gain.linearRampToValueAtTime(1, at + CROSS)
+          pass.out = out
+          pass.at = at
+          quit = halt
+          pass.ahead = { halt: (room) => { made?.halt(); return halt(room) }, held: () => (kept.length >= count ? Infinity : at - past + ((kept.length - 1) * BLOCK) / ctx.sampleRate) }
+          follow(pass)
+        }
+        look()
+      }
+      // (its render ran low: the place is held again until there is more of the same render in hand)
+      pass.wait = () => {
+        const was = pass.out, at = position()
+        unfollow()
+        quit?.()
+        setTimeout(() => was.disconnect(), 200)
+        pass.from = at
+        pass.at = Infinity
+        pass.ahead = { halt: resting }
+        need = Math.min(HOLD_READY_MOST, need * 2)
+        resume()
+      }
+      resume()
+    }).catch(() => {}).then(() => { holding = false })
   }
 
   /** render a stretch that goes round, once, to be played at every round (see follow) */
@@ -518,14 +723,16 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     const l = await load(plan)
     const seconds = r[1] - r[0] + RING
     const kept: AudioBuffer[] = []
-    round = { plan, from: r[0], until: r[1], mark, kept, count: blocksOf(seconds, ctx.sampleRate) }
+    round?.halt?.()
+    const of: NonNullable<typeof round> = (round = { plan, from: r[0], until: r[1], mark, kept, count: blocksOf(seconds, ctx.sampleRate) })
     const pass = await aheadPass({
       ctx, out: ctx.createGain(), seconds, before: 0,
       begin: () => ({ at: 0, from: r[0], until: r[1], chase: true }),
       gate: (row, g) => { g.gain.value = through(row) },
-      wait: (_, fn) => fn(), onReady: () => {}, keep: (b) => { kept.push(b) },
+      wait: (_, fn) => fn(), keep: (b) => { kept.push(b) },
     })
     await renderEngine(inputOf(plan, l), l.buffers, undefined, pass.run)
+    of.halt = () => { pass.halt() }
     pass.go()
   }
   /** the next round, from its render */
@@ -545,8 +752,15 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
     const end = endOf(pass)
     const r = range(plans)
     if (r && pass.until !== undefined) {
+      // (a render of the next round is begun well before: it is heard only if enough of it is in hand by then)
+      if (pass.ahead) nextWait = when(() => ctx.currentTime >= end - ROUND_AHEAD, () => {
+        nextWait = undefined
+        const now = range(plans)
+        const from = now && Math.abs(pass.until! - now[1]) < 1e-6 ? now[0] : pass.until!
+        queue = queue.then(() => (stopped || cur !== pass || roundReady() ? undefined : prepare({ at: end, from }))).catch(() => {})
+      })
       // (the next round is made ready a second before this one ends, and sooner while the player builds far ahead)
-      roundWait = when(() => ctx.currentTime >= end - Math.max(LOOP_AHEAD, lead + 0.5, pass.ahead && !roundReady() ? rendering * 1.5 + 0.7 : 0), () => {
+      roundWait = when(() => ctx.currentTime >= end - Math.max(LOOP_AHEAD, lead + 0.5), () => {
         roundWait = undefined
         if (stopped || cur !== pass) return
         // (read again when it comes due: the stretch may have been let go since)
@@ -556,6 +770,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
           const kept = roundReady()
           if (!kept || stopped || cur !== pass || from !== kept.from) return
           const at = Math.max(end, ctx.currentTime + 0.05), fresh = !pass.ahead
+          letGo()
           playRound(kept, at)
           if (!fresh) { retire(pass, end); return }
           // (the first round from the render: the rounds before it ring from the render too)
@@ -570,7 +785,20 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
             replay(ctx, echo, kept.kept, kept.count, at - back, when)
             when(() => ctx.currentTime >= at - back + length + RING || stopped || cur === null, () => echo.disconnect())
           }
-        }).then(() => (stopped || cur !== pass ? undefined : start(plans, { from, at: Math.max(end, ctx.currentTime + LIVE_AHEAD) }, undefined, !!pass.ahead).then(() => retire(pass, end)))).catch(() => {})
+        }).then(() => {
+          if (stopped || cur !== pass) return
+          const c = coming
+          if (c?.round && c.base === pass && c.pass.from === from && ctx.currentTime < end && c.made.held() - end >= AHEAD_READY) {
+            coming = null
+            c.made.enter(end, true)
+            ending = pass
+            cur = c.pass
+            follow(c.pass)
+            retire(pass, end)
+            return
+          }
+          return start(plans, { from, at: Math.max(end, ctx.currentTime + LIVE_AHEAD) }).then(() => retire(pass, end))
+        }).catch(() => {})
       })
       return
     }
@@ -613,7 +841,7 @@ export async function playLive(plan: LivePlan, opts: PlayOptions = {}): Promise<
   /** the pass that is heard at the context time `now`: one that is set to begin later has another before it */
   const sounding = (now: number): Pass | null => {
     let p = cur && now < cur.at && ending ? ending : cur
-    while (p?.over && now < p.at) p = p.over
+    while (p?.over && now < (p.on ?? p.at)) p = p.over
     return p
   }
   const position = (): number => {
