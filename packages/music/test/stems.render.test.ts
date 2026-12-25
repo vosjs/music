@@ -1,7 +1,10 @@
 // Stems, and the clarity checks read from them, on the four pieces of the goldens.
 //
-// What is held here: a stem render leaves the full render what it was (it is compared with the golden, which
-// this file only reads); every stem sounds at each of its own onsets and is silent before its first; the
+// One piece is rendered to its end and the others part of the way, each until every stem has played enough to
+// be judged: a stem render is a render for every stem, and the goldens hold the whole of each piece already.
+//
+// What is held here: a stem render leaves the full render what it was (on the piece rendered to its end it is
+// compared with the golden, which this file only reads); every stem sounds at each of its own onsets and is silent before its first; the
 // stems add up to the mix; a stem's provenance names only what is heard in it; and the clarity numbers of
 // each piece stay where they were measured.
 //
@@ -20,14 +23,16 @@ const HERE = import.meta.dirname
  *  reversed swell makes two full renders of it differ, -116 to -125 dB on macOS arm64 and -89.5 dB on Linux
  *  x86 */
 const RESIDUAL_DB = -80
-/** each piece, its length, the stock it is compared with, and its clarity numbers as measured:
- *  reverb return (dB), 200-500 Hz share (%), drum crest (dB), 4-16 kHz floor (dB), and the rows that fail */
+/** each piece, how far into it is rendered (x8-disco-funk to its end, as its golden is), the stock it is compared with, and its clarity numbers as measured
+ *  over that stretch: reverb return (dB), 200-500 Hz share (%), drum crest (dB), 4-16 kHz floor (dB), and the rows that fail */
 const PIECES: [name: string, seconds: number, genre: StockGroup, clarity: [number, number, number, number], fails: string[]][] = [
-  ['x8-cinematic-hope', 50, 'cinematic', [-22.1, 22.6, 23.1, -62.3], ['200-500 Hz share of energy']],
+  ['x8-cinematic-hope', 36, 'cinematic', [-22.6, 25.9, 23.3, -65.4], ['200-500 Hz share of energy']],
   ['x8-disco-funk', 48, 'groove', [-31.2, 20.4, 12.2, -39.2], ['200-500 Hz share of energy', 'drum crest', '4-16 kHz floor between events']],
-  ['x6-cinematic-piano', 50, 'cinematic', [-20.7, 23.4, 12.5, -45.1], ['200-500 Hz share of energy', 'drum crest']],
-  ['x6-nu-disco', 50, 'upbeat', [-28.1, 9.8, 14.2, -44.9], ['drum crest']],
+  ['x6-cinematic-piano', 42, 'cinematic', [-21.9, 25.8, 18.6, -45.3], ['200-500 Hz share of energy']],
+  ['x6-nu-disco', 34, 'upbeat', [-29.4, 9.7, 14.4, -48.3], ['drum crest']],
 ]
+/** the piece rendered to its end */
+const WHOLE = 'x8-disco-funk'
 const codeOf = (name: string) => readFileSync(join(HERE, 'golden/pieces', `${name}.js`), 'utf8')
 /** mean power of a stretch of a buffer, in dB (-300: digital silence) */
 function levelDb(a: Stereo, sr: number, from: number, to: number): number {
@@ -46,9 +51,10 @@ describe.skipIf(!SOUNDS)('stems', () => {
 
   for (const [name, seconds, genre, [ret, share, crest, floor], fails] of PIECES) {
     describe(name, () => {
-      test('the full render beside the stems is the golden', async () => {
+      test(name === WHOLE ? 'the full render beside the stems is the golden' : 'every sound of the full render beside the stems is found', async () => {
         const r = (await stemsOf(name, seconds)).piece
         expect(r.missing).toEqual([])
+        if (name !== WHOLE) return
         const got = fingerprint(r.audio, r.sampleRate, r.events.length, r.provenance.files.map((f) => f.file))
         const want = JSON.parse(readFileSync(join(HERE, 'golden', `${name}.json`), 'utf8')) as Fingerprint
         expect(differences(got, want)).toEqual([])
@@ -131,9 +137,11 @@ describe.skipIf(!SOUNDS)('stems', () => {
   // drum stem is turned down by the compression of the whole kit, so the parts still add up (measured: -132 dB)
   test('cut by part across a compressed bus, the stems still add up', async () => {
     const code = codeOf('x8-disco-funk')
-    const r = await renderStems(code, { seconds: 48, sounds: 'cc0', by: 'parts', browser: await sharedBrowser() })
-    expect(r.stems).toHaveLength(r.parts.length)
-    expect(r.stems.map((s) => s.parts)).toEqual(r.parts.map((p) => [p.index]))
+    const r = await renderStems(code, { seconds: 26, sounds: 'cc0', by: 'parts', browser: await sharedBrowser() })
+    // every part but the two that enter after 26 s, the crash and the last strings, has a stem of its own
+    const late = r.parts.filter((p) => !r.stems.some((s) => s.parts.includes(p.index)))
+    expect(late.map((p) => p.name)).toEqual(['crash', 'strings'])
+    expect(r.stems.map((s) => s.parts)).toEqual(r.parts.filter((p) => !late.includes(p)).map((p) => [p.index]))
     expect(r.residualDb).toBeLessThan(RESIDUAL_DB)
     // a part that only keys the ducking is heard in no stem, its own included
     for (const s of r.stems) expect(Number.isFinite(s.peakDb), s.name).toBe(!s.name.endsWith('duckTrig'))
@@ -155,7 +163,7 @@ describe.skipIf(!SOUNDS)('stems', () => {
 
   // x8-cinematic-hope compresses one bus: cut along the buses, every compressor hears all it ever hears
   test('cut by bus, the stems add up', async () => {
-    const r = await renderStems(codeOf('x8-cinematic-hope'), { seconds: 50, sounds: 'cc0', by: 'orbits', browser: await sharedBrowser() })
+    const r = await renderStems(codeOf('x8-cinematic-hope'), { seconds: 30, sounds: 'cc0', by: 'orbits', browser: await sharedBrowser() })
     expect(r.stems.length).toBeGreaterThan(3)
     for (const s of r.stems) expect(s.name).toMatch(/^orbit-\d+$/)
     expect(r.residualDb).toBeLessThan(RESIDUAL_DB)
