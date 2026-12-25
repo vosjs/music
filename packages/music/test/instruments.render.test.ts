@@ -8,6 +8,7 @@ const SR = 48000
 /** a phrase in the range each was made for */
 const PHRASE: Record<string, string> = {
   'round-bass': `note("a1 ~ a1 a2 f1 ~ c2 g1")`, 'warm-strings': `note("<[d3,a3,c4,f4] [b2,a3,d4,f4]>")`, 'glass-keys': `note("[c4,e4,b4] g4 [a3,c4,g4] e5")`,
+  'brass-stab': `note("[g3,b3,d4,f#4] ~ [g3,c4,e4,b4] [a3,c4,e4,g4]")`,
   'chord-stab': `note("~ [c4,e4,g4,b4] ~ [a3,c4,f4,g4]")`, pluck: `note("e4 c5 b4 g4 a4 e5 d5 c5")`, lead: `note("a4 c5 e5 d5")`,
 }
 const rms = (x: Float32Array, a: number, b: number) => { let s = 0; for (let i = a * SR; i < b * SR; i++) s += x[i] * x[i]; return 10 * Math.log10(s / ((b - a) * SR) + 1e-14) }

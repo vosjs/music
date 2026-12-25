@@ -124,6 +124,18 @@ const INSTRUMENTS: Record<string, Instrument> = {
     bus: { sat: 0.3, sattype: 'tape', satmix: 0.6, comp: -22, ratio: 2.5, compattack: 0.02, comprelease: 0.18, hpf: 200, peak: 450, peakdb: -2.5, peakq: 1, peak2: 2600, peak2db: 1.5, chorus: 0.12, chorusrate: 0.4, makeup: 2.2 },
     hall: 0.2, echo: 0.26,
   },
+  // recorded short trumpets, trombones an octave down and a baritone sax, with a quiet saw for the edge
+  'brass-stab': {
+    layers: (N, ms) => [
+      N.s('trumpet_stac').clip(1).release(0.08).veltone(0.4).hpf(200).pan(0.6).gain(0.6),
+      N.add(note(-12)).s('trombone_short').late(ms(6)).clip(1).release(0.08).veltone(0.4).hpf(110).pan(0.36).gain(0.7),
+      N.s('sax_bari_stac').late(ms(4)).clip(1).release(0.08).hpf(160).pan(0.5).gain(0.3),
+      N.s('sawtooth').attack(0.018).decay(0.2).sustain(0.5).release(0.07).clip(0.95)
+        .ftype('ladder').lpf(900).res(0.12).lpenv(1.9).lpattack(0.03).lpdecay(0.16).lpsustain(0.4).lpkey(0.5).lpenvvel(0.9).drive(0.25).hpf(220).pan(0.5).gain(0.12),
+    ],
+    bus: { sat: 0.3, sattype: 'tape', satsub: 150, satmix: 0.6, comp: -22, ratio: 3, compattack: 0.012, comprelease: 0.1, peak: 420, peakdb: -2, peakq: 0.9, hshelf: 5500, hshelfdb: 2, width: 1.15, makeup: 1.4 },
+    plate: 0.26,
+  },
 }
 export const INSTRUMENT_NAMES: readonly string[] = Object.keys(INSTRUMENTS)
 
