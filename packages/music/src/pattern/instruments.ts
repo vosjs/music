@@ -136,6 +136,16 @@ const INSTRUMENTS: Record<string, Instrument> = {
     bus: { sat: 0.3, sattype: 'tape', satsub: 150, satmix: 0.6, comp: -22, ratio: 3, compattack: 0.012, comprelease: 0.1, peak: 420, peakdb: -2, peakq: 0.9, hshelf: 5500, hshelfdb: 2, width: 1.15, makeup: 1.4 },
     plate: 0.26,
   },
+  // one soft supersaw a note that opens slowly, its filter breathing over eight bars, wide above 250 Hz in a long hall
+  'wide-pad': {
+    layers: (N) => [
+      N.s('jpsaw').detune(0.24).ssmix(0.42).spread(1).attack(0.7).decay(2).sustain(0.78).release(1.7)
+        .ftype('ota').lpf((sine as any).rangex(700, 1900).slow(8).cont()).res(0.08).lpkey(0.45).hpf(210).chorus(0.6).chorustype('juno1').gain(0.28),
+    ],
+    // as in warm-strings, no compression until the piece asks for some
+    bus: { peak: 420, peakdb: -2.5, peakq: 0.7, peak2: 900, peak2db: -1.5, peak2q: 0.8, hshelf: 6000, hshelfdb: 2.5, monobelow: 250, widthabove: 250, width: 1.3, comp: 0, ratio: 1, makeup: 7.5 },
+    hall: 0.4,
+  },
 }
 export const INSTRUMENT_NAMES: readonly string[] = Object.keys(INSTRUMENTS)
 

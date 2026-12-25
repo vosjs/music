@@ -9,9 +9,10 @@ const piece = (code: string) => evaluate(`setcpm(120 / 4)\n${code}`)
 const buses = (code: string) => piece(code).automation(2)!.buses as Record<number, Record<string, any>>
 
 describe('instrument()', () => {
-  test.each(INSTRUMENT_NAMES)("%s: several layers on its own bus, CC0 sounds, and nothing the engine does not read", (name) => {
+  test.each(INSTRUMENT_NAMES)("%s: its layers on its own bus, CC0 sounds, and nothing the engine does not read", (name) => {
     const p = piece(`$: instrument('${name}', note('c3 e3'), { orbit: 5 })`), events = p.events(2), mix = p.automation(2) as MixInput
-    expect(new Set(events.map((e) => e.value.s)).size).toBeGreaterThan(1)
+    // the pad is one voice: a listener left the layered one out
+    expect(new Set(events.map((e) => e.value.s)).size).toBeGreaterThan(name === 'wide-pad' ? 0 : 1)
     expect(new Set(events.map((e) => e.value.orbit))).toEqual(new Set([5]))
     const map = new SampleMap(() => true).init()
     for (const e of events) if (!SYNTHS.has(e.value.s)) expect(map.resolve(e.value)?.license, e.value.s).toBe('CC0 1.0')
