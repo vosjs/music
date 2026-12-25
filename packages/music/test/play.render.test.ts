@@ -55,7 +55,7 @@ describe.skipIf(!SOUNDS)('a piece played live in a page', () => {
   afterAll(async () => { await page.evaluate(() => (window as any).__player?.stop()).catch(() => {}); await closeBrowser() })
 
   /** start a player from a press (a context made without one does not run), and listen to it for `listen` seconds */
-  const play = async (code: string, opts: { seconds: number; from?: number; loop?: boolean; compiled?: boolean }, listen: number): Promise<Heard> => {
+  const play = async (code: string, opts: { seconds: number; from?: number; loop?: boolean; compiled?: boolean; ahead?: boolean }, listen: number): Promise<Heard> => {
     await page.evaluate(([code, opts, listen]) => {
       const w = window as any
       document.getElementById('go')!.onclick = () => {
@@ -68,7 +68,7 @@ describe.skipIf(!SOUNDS)('a piece played live in a page', () => {
           an.fftSize = 2048
           an.connect(ctx.destination)
           const asked = performance.now()
-          const player = (w.__player = await live.playLive(plan, { context: ctx, destination: an, from: opts.from, loop: opts.loop, compiled: opts.compiled }))
+          const player = (w.__player = await live.playLive(plan, { context: ctx, destination: an, from: opts.from, loop: opts.loop, compiled: opts.compiled, ahead: opts.ahead }))
           w.__plan = plan
           const x = new Float32Array(2048)
           const peak = () => { an.getFloatTimeDomainData(x); let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); return m }
@@ -536,6 +536,26 @@ $: note("a2*8").s("triangle").decay(0.08).sustain(0).gain(0.5)`
       expect(r.quietMs).toBeLessThan(60)
       expect(r.ends, 'corners where the notes end').toBeGreaterThan(3)
       expect(r.seam, 'the largest corner anywhere else').toBe(0)
+    }, 60_000)
+
+    test('a row silenced while a render waits to take over is not heard from it', async () => {
+      await play(held, { seconds: 60, ahead: true }, 0.3)
+      const heard = await page.evaluate(async () => {
+        const w = window as any, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+        const heard: number[] = []
+        // (a change sends the player to its voices; a render is asked for a second later, and takes over when it is ready)
+        for (let after = 1000; after <= 1400; after += 50) {
+          w.__player.hear(null)
+          await wait(after)
+          w.__player.hear([])
+          await wait(170)
+          let top = 0
+          for (const end = performance.now() + 700; performance.now() < end; await wait(10)) top = Math.max(top, w.__peak())
+          heard.push(top)
+        }
+        return heard
+      })
+      for (const top of heard) expect(top, `heard after it: ${heard.map((v) => v.toFixed(3))}`).toBeLessThan(1e-3)
     }, 60_000)
 
     test('a render that does not keep up gives way to voices', async () => {

@@ -60,10 +60,20 @@ export function replay(ctx: AudioContext, out: GainNode, kept: AudioBuffer[], co
     if (k < count && zero + (k * BLOCK) / sr < end) when(() => k < kept.length && zero + (k * BLOCK) / sr < ctx.currentTime + 1, feed)
   }
   feed()
-  return (room = 0) => giveWay(ctx, out, end = Math.max(at, ctx.currentTime + room))
+  return (room = 0) => {
+    end = Math.max(at, ctx.currentTime + room)
+    return end > at ? giveWay(ctx, out, end) : neverHeard(out, at)
+  }
 }
 /** how many blocks a render of `seconds` hands over, and how many of them hold its first `seconds` */
 export const blocksOf = (seconds: number, sr: number) => Math.ceil((PRE + seconds * sr) / BLOCK) + 1
+
+/** a pass that is let go before its first moment: none of it is heard, since what it holds is no longer what is asked */
+const neverHeard = (out: GainNode, at: number) => {
+  out.gain.cancelScheduledValues(0)
+  out.gain.value = 0
+  return at
+}
 
 /** a pass's level taken to nothing from the context time `t`, which it answers */
 export const giveWay = (ctx: BaseAudioContext, out: GainNode, t: number) => {
@@ -166,6 +176,7 @@ export async function aheadPass(o: {
     halt(room = 0) {
       const t = Math.max(at, ctx.currentTime + room)
       end = t + CROSS
+      if (t <= at) return neverHeard(out, at)
       return giveWay(ctx, out, t)
     },
   }
