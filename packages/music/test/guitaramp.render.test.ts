@@ -43,9 +43,10 @@ describe.skipIf(!process.env.VOS_MUSIC_SOUNDS)('guitar amplifier', () => {
   test('the speaker takes the top off, closed more than open', async () => {
     const hiss = `$: s("white").attack(0.002).sustain(1).gain(0.05).orbit(1)\n`
     const top = async (cab: string) => { const x = await render({ guitaramp: 'clean', cab }, hiss); let n = 0; for (const f of [9000, 9700, 10400, 11100, 11900]) n += 10 ** (tone(x, f, 0.2, 1.8) / 10); return 10 * Math.log10(n) }
-    const none = await top('none'), open = await top('open'), closed = await top('closed')
+    const none = await top('none'), open = await top('open'), closed = await top('closed'), vintage = await top('vintage')
     expect(open).toBeLessThan(none - 2)
     expect(closed).toBeLessThan(open - 8)
+    expect(vintage).toBeLessThan(closed - 3)
   }, 60_000)
   test('the electric guitar plays every touch, and each repeat is another take', async () => {
     for (const s of ['guitar_electric', 'guitar_palm', 'guitar_nylon', 'guitar_harmonic']) {
@@ -54,5 +55,20 @@ describe.skipIf(!process.env.VOS_MUSIC_SOUNDS)('guitar amplifier', () => {
       expect(rms(a, 0, 0.2), s).toBeGreaterThan(0.005)
       expect(rms(a.map((y, i) => y - b[i]), 0, 0.2), s).toBeGreaterThan(rms(a, 0, 0.2) * 0.05)
     }
+  }, 60_000)
+  test('each multisampled guitar and bass sounds at the pitch written, over its range', async () => {
+    const at: Record<string, [string, number][]> = {
+      guitar_steel: [['e2', 82.41], ['d5', 587.33]], guitar_twang: [['f3', 174.61], ['d6', 1174.66]], guitar_legato: [['e2', 82.41], ['a#5', 932.33]],
+      guitar_banjo: [['a2', 110], ['b4', 493.88]], bass_electric: [['e1', 41.2], ['f#3', 185]], bass_pick: [['a1', 55], ['e3', 164.81]], bass_vintage: [['a1', 55], ['e3', 164.81]],
+    }
+    for (const [s, notes] of Object.entries(at)) for (const [n, hz] of notes) {
+      const x = await render(null, `$: note("${n}").s("${s}").clip(1).orbit(1)\n`)
+      // the note's harmonics hold more than those of the notes a semitone either side
+      const comb = (f: number) => { let e = 0; for (const h of [1, 2, 3, 4]) e += 10 ** (tone(x, f * h, 0.05, 0.55) / 10); return 10 * Math.log10(e) }
+      expect(comb(hz), `${s} ${n}`).toBeGreaterThan(Math.max(comb(hz * 2 ** (1 / 12)), comb(hz / 2 ** (1 / 12))) + 3)
+    }
+  }, 60_000)
+  test('every guitar_slide plays', async () => {
+    for (let n = 0; n < 9; n++) expect(rms(await render(null, `$: n("${n}").s("guitar_slide").orbit(1)\n`), 0, 1), String(n)).toBeGreaterThan(0.003)
   }, 60_000)
 })

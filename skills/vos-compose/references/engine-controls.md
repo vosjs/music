@@ -1006,7 +1006,7 @@ controls and a speaker. It distorts the sum of the strings, so it is a bus stage
 | `guitaramp` | the amplifier: "clean", "crunch", "lead" | a word | off |
 | `ampgain` | more or less into it | dB, -12 to 12 | 0 |
 | `ampbass`, `ampmid`, `amptreble` | its tone controls (180, 700 and 2200 Hz) | dB | 0 |
-| `cab` | the speaker: "open" (a bright combo), "closed" (a dark 4x12), "none" | a word | "open" on clean, "closed" on the others |
+| `cab` | the speaker: "open" (a bright combo), "closed" (a 4x12), "vintage" (fitted to a measured 4x12: the least fizz, for distorted guitars), "none" | a word | "open" on clean, "closed" on the others |
 | `ampout` | output | dB | 0 |
 
 Play one string at a time through "lead"; for chords use roots, fifths and octaves (a third turns to mud).

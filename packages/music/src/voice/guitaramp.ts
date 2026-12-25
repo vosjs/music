@@ -25,10 +25,12 @@ export const GUITAR_AMPS: Record<string, Model> = {
   crunch: { stages: [20], bias: 0.3, tight: 110, push: 4, out: -11 },
   lead: { stages: [22, 12], bias: 0.3, tight: 140, push: 6, out: -17 },
 }
-/** speaker cabinets: [type, Hz, dB or Q, Q] in series. `open` a bright combo, `closed` a 4x12 miked close */
+/** speaker cabinets: [type, Hz, dB or Q, Q] in series. `open` a bright combo, `closed` a 4x12 miked close, `vintage`
+ *  fitted (1.4 dB rms, 70 Hz to 8 kHz) to CC0 responses of a real 4x12 with two Vintage 30s: far less above 6 kHz */
 const CABS: Record<string, [BiquadFilterType, number, number, number][]> = {
   open: [['highpass', 80, 0, 0.8], ['peaking', 650, -5, 0.6], ['peaking', 3800, 7, 0.6], ['lowpass', 9500, 0, 0.8]],
   closed: [['highpass', 75, 0, 0.9], ['peaking', 115, 3, 1.1], ['peaking', 450, -2, 0.9], ['peaking', 2400, 3, 1], ['peaking', 3600, 4, 2], ['lowpass', 5600, 0, 1.1], ['lowpass', 6500, 0, 0.7]],
+  vintage: [['highpass', 110, 0, 0.5], ['peaking', 141, 8.1, 1.12], ['peaking', 1530, -5, 3], ['peaking', 2570, 4.8, 0.83], ['peaking', 4990, 10.9, 2], ['lowpass', 4960, 0, 0.5], ['lowpass', 5430, 0, 0.5]],
   none: [],
 }
 const RANGE = 8, N = 8193
@@ -51,7 +53,7 @@ export const guitarampModel = (P: Params): Model => GUITAR_AMPS[String(P.guitara
 export const guitarampLatency = (P?: Params) => (usesGuitaramp(P) ? guitarampModel(P!).stages.length * OS_LATENCY['4x'] : 0)
 
 /** `guitaramp` clean | crunch | lead; `ampgain` dB more (or less) into it; `ampbass`, `ampmid`, `amptreble` dB of its
- *  tone controls; `ampout` dB of output; `cab` open | closed | none (default open for clean, closed for the others) */
+ *  tone controls; `ampout` dB of output; `cab` open | closed | vintage | none (default open for clean, closed for the others) */
 export function guitaramp(ctx: BaseAudioContext, input: AudioNode, P: Params, t0 = 0): AudioNode {
   const m = GUITAR_AMPS[String(P.guitaramp)] ?? GUITAR_AMPS.clean
   let h = input
