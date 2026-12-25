@@ -15,6 +15,7 @@ import type { CAL, MixInput, SwellHeard } from '../voice/engine.ts'
 import type { VoicingName } from '../voice/params.ts'
 import { resolveEvents, type BounceRequest, type VoiceEvent } from '../voice/resolve.ts'
 import { voiceBundle } from './bundle.ts'
+import { keepPage } from './lost.ts'
 import { launchBrowser } from './launch.ts'
 
 export { DEFAULT_IR, type BounceRequest, type VoiceEvent } from '../voice/resolve.ts'
@@ -162,68 +163,76 @@ export async function renderEvents(events: VoiceEvent[], opts: RenderEventsOptio
   const bundle = await voiceBundle()
   dbg('bundled')
   const browser = opts.browser ?? (await launchBrowser())
-  const context = await browser.newContext()
-  const page = await context.newPage()
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  // VOICE_FLAT_SUM=1 renders without the deterministic summing (src/voice/junction.ts), to reproduce Chrome's
-  // run-to-run differences
-  if (process.env.VOICE_FLAT_SUM) await page.addInitScript('globalThis.__voiceFlatSum = true')
-  await page.route(`${ORIGIN}/**`, async (route) => {
-    const url = new URL(route.request().url())
-    if (url.pathname === '/voice.html') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><script src="/voice.js"></script>' })
-    if (url.pathname === '/voice.js') return route.fulfill({ path: bundle, contentType: 'text/javascript' })
-    // a sound file: only a path inside the sounds directory, only a file this render asked for
-    const path = decodeURIComponent(url.pathname)
-    if (path.startsWith(PACKS_PATH) && packBytes.has(path)) return route.fulfill({ body: packBytes.get(path) })
-    if (!path.startsWith(SOUNDS_PATH) || !urlIndex.has(path)) return route.fulfill({ status: 404, body: 'not found' })
-    const file = normalize(join(dir, path.slice(SOUNDS_PATH.length)))
-    if (!file.startsWith(dir + sep) || !existsSync(file) || !statSync(file).isFile()) return route.fulfill({ status: 404, body: 'not found' })
-    return route.fulfill({ path: file })
-  })
-  const fileName = (address: string) => {
-    const path = decodeURIComponent(new URL(address, ORIGIN).pathname)
-    return map.packFile(path)?.file ?? (path.startsWith(SOUNDS_PATH) ? path.slice(SOUNDS_PATH.length) : address)
+  // (the browser may drop a page: the render is run again in a new one)
+  const inPage = async (): Promise<RenderEventsResult> => {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    // VOICE_FLAT_SUM=1 renders without the deterministic summing (src/voice/junction.ts), to reproduce Chrome's
+    // run-to-run differences
+    if (process.env.VOICE_FLAT_SUM) await page.addInitScript('globalThis.__voiceFlatSum = true')
+    await page.route(`${ORIGIN}/**`, async (route) => {
+      const url = new URL(route.request().url())
+      if (url.pathname === '/voice.html') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><script src="/voice.js"></script>' })
+      if (url.pathname === '/voice.js') return route.fulfill({ path: bundle, contentType: 'text/javascript' })
+      // a sound file: only a path inside the sounds directory, only a file this render asked for
+      const path = decodeURIComponent(url.pathname)
+      if (path.startsWith(PACKS_PATH) && packBytes.has(path)) return route.fulfill({ body: packBytes.get(path) })
+      if (!path.startsWith(SOUNDS_PATH) || !urlIndex.has(path)) return route.fulfill({ status: 404, body: 'not found' })
+      const file = normalize(join(dir, path.slice(SOUNDS_PATH.length)))
+      if (!file.startsWith(dir + sep) || !existsSync(file) || !statSync(file).isFile()) return route.fulfill({ status: 404, body: 'not found' })
+      return route.fulfill({ path: file })
+    })
+    const fileName = (address: string) => {
+      const path = decodeURIComponent(new URL(address, ORIGIN).pathname)
+      return map.packFile(path)?.file ?? (path.startsWith(SOUNDS_PATH) ? path.slice(SOUNDS_PATH.length) : address)
+    }
+    try {
+      await page.goto(`${ORIGIN}/voice.html`)
+      const stemCount = opts.split ? Math.max(0, ...opts.split.map((x) => (typeof x === 'number' ? x + 1 : 0))) : 0
+      const input = { seconds: opts.seconds, sampleRate: sr, events: play, bounces: bounces.length ? bounces : undefined, cps: opts.cps ?? 0.5, seed: opts.seed ?? 1, cal: opts.cal, mix: opts.mix, rooms, voicing: opts.voicing ?? 'vos', compiled: opts.compiled ?? !!process.env.VOICE_COMPILED, quietBefore: opts.quietBefore ?? !!process.env.VOICE_QUIET_BEFORE, urls: urls.map((u) => ORIGIN + u), split: stemCount || undefined }
+      dbg('page ready')
+      const info = await page.evaluate((inp) => (window as any).__voice.render(inp), input as any)
+      dbg(`rendered (${info.renderMs} ms in page)`)
+      const chunk = 1 << 20
+      const audio = [new Float32Array(info.frames), new Float32Array(info.frames)] as Stereo
+      for (let ch = 0; ch < 2; ch++) {
+        for (let start = 0; start < info.frames; start += chunk) {
+          const b64: string = await page.evaluate(([c, s, l]) => (window as any).__voice.readChunk(c, s, l), [ch, start, chunk])
+          const bytes = Buffer.from(b64, 'base64')
+          audio[ch].set(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4), start)
+        }
+      }
+      dbg('read back')
+      // a split render: every stem (silence where nothing sounded), and the mix as it was read out beside them
+      let stems: Stereo[] | undefined, mixRead: Stereo | undefined
+      if (stemCount) {
+        const layer = async (L: number): Promise<Stereo> => {
+          const a = [new Float32Array(info.frames), new Float32Array(info.frames)] as Stereo
+          if (!(info.layers as number[] | undefined)?.includes(L)) return a
+          for (let ch = 0; ch < 2; ch++) for (let start = 0; start < info.frames; start += chunk) {
+            const b64: string = await page.evaluate(([c, s, l, y]) => (window as any).__voice.readChunk(c, s, l, y), [ch, start, chunk, L])
+            const bytes = Buffer.from(b64, 'base64')
+            a[ch].set(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4), start)
+          }
+          return a
+        }
+        mixRead = await layer(0)
+        stems = []
+        for (let k = 0; k < stemCount; k++) stems.push(await layer(k + 1))
+      }
+      return { stems, mixRead, audio, sampleRate: sr, renderMs: info.renderMs, missing: [...missing], sampleWarnings: [...sampleWarnings], swells: (info.swells as SwellHeard[] | undefined) ?? [], failedUrls: info.failed, failedFiles: (info.failed as string[]).map(fileName), played, sounds: { set: opts.sounds ?? null, version: SOUNDS_VERSION }, browser: browser.version() }
+    } catch (e) {
+      throw new Error(`voice render failed: ${(e as Error).message}${errors.length ? `\npage errors:\n${errors.join('\n')}` : ''}`)
+    } finally {
+      // (a page that is gone cannot be closed, and its error must not take the place of the render's own)
+      await context.close().catch(() => {})
+    }
   }
   try {
-    await page.goto(`${ORIGIN}/voice.html`)
-    const stemCount = opts.split ? Math.max(0, ...opts.split.map((x) => (typeof x === 'number' ? x + 1 : 0))) : 0
-    const input = { seconds: opts.seconds, sampleRate: sr, events: play, bounces: bounces.length ? bounces : undefined, cps: opts.cps ?? 0.5, seed: opts.seed ?? 1, cal: opts.cal, mix: opts.mix, rooms, voicing: opts.voicing ?? 'vos', compiled: opts.compiled ?? !!process.env.VOICE_COMPILED, quietBefore: opts.quietBefore ?? !!process.env.VOICE_QUIET_BEFORE, urls: urls.map((u) => ORIGIN + u), split: stemCount || undefined }
-    dbg('page ready')
-    const info = await page.evaluate((inp) => (window as any).__voice.render(inp), input as any)
-    dbg(`rendered (${info.renderMs} ms in page)`)
-    const chunk = 1 << 20
-    const audio = [new Float32Array(info.frames), new Float32Array(info.frames)] as Stereo
-    for (let ch = 0; ch < 2; ch++) {
-      for (let start = 0; start < info.frames; start += chunk) {
-        const b64: string = await page.evaluate(([c, s, l]) => (window as any).__voice.readChunk(c, s, l), [ch, start, chunk])
-        const bytes = Buffer.from(b64, 'base64')
-        audio[ch].set(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4), start)
-      }
-    }
-    dbg('read back')
-    // a split render: every stem (silence where nothing sounded), and the mix as it was read out beside them
-    let stems: Stereo[] | undefined, mixRead: Stereo | undefined
-    if (stemCount) {
-      const layer = async (L: number): Promise<Stereo> => {
-        const a = [new Float32Array(info.frames), new Float32Array(info.frames)] as Stereo
-        if (!(info.layers as number[] | undefined)?.includes(L)) return a
-        for (let ch = 0; ch < 2; ch++) for (let start = 0; start < info.frames; start += chunk) {
-          const b64: string = await page.evaluate(([c, s, l, y]) => (window as any).__voice.readChunk(c, s, l, y), [ch, start, chunk, L])
-          const bytes = Buffer.from(b64, 'base64')
-          a[ch].set(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4), start)
-        }
-        return a
-      }
-      mixRead = await layer(0)
-      stems = []
-      for (let k = 0; k < stemCount; k++) stems.push(await layer(k + 1))
-    }
-    return { stems, mixRead, audio, sampleRate: sr, renderMs: info.renderMs, missing: [...missing], sampleWarnings: [...sampleWarnings], swells: (info.swells as SwellHeard[] | undefined) ?? [], failedUrls: info.failed, failedFiles: (info.failed as string[]).map(fileName), played, sounds: { set: opts.sounds ?? null, version: SOUNDS_VERSION }, browser: browser.version() }
-  } catch (e) {
-    throw new Error(`voice render failed: ${(e as Error).message}${errors.length ? `\npage errors:\n${errors.join('\n')}` : ''}`)
+    return await keepPage(inPage, () => browser.isConnected())
   } finally {
-    await context.close()
     if (!opts.browser) await browser.close()
   }
 }

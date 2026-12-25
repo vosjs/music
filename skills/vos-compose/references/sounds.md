@@ -97,6 +97,10 @@ Names in brackets are aliases that play the same sound.
 | | `bass_scrape` | 4 pick scrapes along the wound strings by `n`. A fill into a section |
 | | `bass_upright` (`gm_acoustic_bass`, `gm_contrabass`) | upright bass, plucked, F#1 to A3. `.vlayers(1)`: 3 layers x 2 takes |
 | guitar | `guitar_clean` (`gm_electric_guitar_clean`) | clean electric, direct, E2 to C6. `.vlayers(1)`: 3 layers x 2 takes |
+| | `guitar_electric` | electric guitar on the bridge pickup, the raw signal with no amplifier, C2 to C#6, 2 touches x 3 takes. Put it through `guitaramp` on its bus |
+| | `guitar_palm` | the same guitar palm muted, C2 to B4, 3 takes |
+| | `guitar_harmonic` | the same guitar's natural harmonics, E3 to C6 (the note you hear), 2 takes |
+| | `guitar_nylon` | nylon-string guitar, E2 to B5, 3 touches x 2 takes |
 | | `guitar_jazz`, `guitar_jazz_soft` | archtop on the pickup, E2 to C6; the soft one is the thumb layer |
 | | `guitar_hammer` | hammer-ons, no pick attack, E2 to E5. Place one after a picked note |
 | | `guitar_stac` | picked and damped, E2 to E5 |

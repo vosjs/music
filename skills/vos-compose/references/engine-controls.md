@@ -115,6 +115,7 @@ the filters. The slopes are bus keys only.
 | `monobelow`, `widthabove` (+ `width`) | phase-matched mid/side: mono below a frequency, width only above one (section 12) | Hz | off |
 | `tattack`, `tsustain` | transient shaper, after OTT, before the compressor (section 12) | dB | 0 |
 | `drumbus` and its partners | drum bus: drive, crunch, damping, punch, body and boom for a group of drums, after the transient shaper, before the compressor (section 12) | see section 12 | off |
+| `guitaramp` and its partners | bus: a guitar amplifier and speaker, after the waveshaper (section 12) | see section 12 | off |
 | `wshape` and its partners | waveshaper menu (fold, diode, asym, ...), after `sat` (section 12) | see section 12 | off |
 | `comb`, `flanger`, `phaserstages`, `phaserfb` and partners | comb filter, flanger, multi-stage phaser, after the phaser stage (section 12) | see section 12 | off |
 | `autowah`, `wah`, `rotary`, `rotaryspeed`, `vocoder` and their partners | envelope filter / wah pedal, rotary speaker, vocoder (another bus the modulator) on the whole bus (section 14) | see section 14 | off |
@@ -995,6 +996,26 @@ $: s("bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~").bank("RolandTR909").orbit(1)
 $: s("~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~").bank("RolandTR909").orbit(2)
 mix(1, { drumbus: 0.2, drumpunch: 4, drumboom: 0.3, drumboomhz: 52 })
 mix(2, { drumbus: 0.2, drumpunch: 4, drumbody: 4, drumcrunch: 0.15, drumdamp: 12000 })
+```
+
+**Guitar amplifier** (`mix()` and `master()`): the raw signal of an electric guitar through gain stages, tone
+controls and a speaker. It distorts the sum of the strings, so it is a bus stage; give each player a bus.
+
+| setting | what it does | range | default |
+|---|---|---|---|
+| `guitaramp` | the amplifier: "clean", "crunch", "lead" | a word | off |
+| `ampgain` | more or less into it | dB, -12 to 12 | 0 |
+| `ampbass`, `ampmid`, `amptreble` | its tone controls (180, 700 and 2200 Hz) | dB | 0 |
+| `cab` | the speaker: "open" (a bright combo), "closed" (a dark 4x12), "none" | a word | "open" on clean, "closed" on the others |
+| `ampout` | output | dB | 0 |
+
+Play one string at a time through "lead"; for chords use roots, fifths and octaves (a third turns to mud).
+
+```js
+$: note("e2 ~ b3 e4").s("guitar_electric").clip(1.5).release(0.12).orbit(2)
+$: note("b4@3 d5 e5@4").s("guitar_electric").clip(1).release(0.1).bend(ramp(-2, 0, 'exp', 0.08)).vib(5.3).vibmod(0.3).vibdelay(0.2).orbit(3)
+mix(2, { guitaramp: 'clean', ampmid: -7, amptreble: 6 })
+mix(3, { guitaramp: 'lead' })
 ```
 
 ### Wavetable oscillator: `s("wt")` (per note)
