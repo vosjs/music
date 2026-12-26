@@ -193,6 +193,86 @@ mixed for vos music."
 | `vox_cc0_f` | library/vox_cc0/ (25: n 0-24 of `vox_cc0`) | CC0 vocal one-shots, female voice: sung ad-libs ("ah", "oh", "yeah", "hey", "woo"...) at several pitches and a held vibrato note | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Soulful%20House%20Vocals/SHV%20-%20Ab%20minor%20-%20124%20BPM%20-%20Ahh.wav (+24 more, see "CC0 vocal one-shots" below) | CC0 1.0 | 2026-12-12 |
 | `vox_cc0_m` | library/vox_cc0/ (21: n 25-45 of `vox_cc0`) | CC0 vocal one-shots, male voice: three sung held notes and shouted or spoken tags ("hey", "yeah", "go", "here comes the drop"...) | https://upload.wikimedia.org/wikipedia/commons/a/a8/Tuvan_Internationale_Vocal%2C_Self_Recorded.wav (+20 more, see below) | CC0 1.0 | 2026-12-12 |
 | `vox_cc0_breath` | library/vox_cc0/ (7: n 46-52 of `vox_cc0`) | CC0 vocal one-shots: breaths, sighs, a gasp and two vocal hits | https://opengameart.org/sites/default/files/Free%20Voice%20Clips%20Pack%20-%20Mature%20Female.zip member Free Voice Clips Pack - Mature Female/noises/sigh1.wav (+6 more, see below) | CC0 1.0 | 2026-12-12 |
+| `vox_spoken` | library/vox_spoken/ (69) | CC0 spoken lines, one cool low female voice (plus vocal percussion): fashion and film lines, single words, four whispers, breaths and clicks; Producer Space CC0 sample library; mono, trimmed, high-passed at 90 Hz, evenly levelled, faded | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Im%20a%20Limited%20Edition.wav (+68 more, see "CC0 spoken lines" below) | CC0 1.0 | 2026-12-25 |
+
+### CC0 spoken lines
+
+The files of `vox_spoken`, one row per file, in the order of `n`. All from the **Producer Space** CC0 sample library (Creative Nevada
+Limited), https://producerspace.com/license, read 2026-12-25: "All Producer Space samples are released to the public domain under the
+Creative Commons CC0 1.0 Universal". The packs name no speaker. Each file was trimmed, high-passed at 90 Hz, set to one level (its
+loudest 60 ms), faded (3 ms in, 30 ms out) and written as 48 kHz, 16-bit, mono.
+
+| n | File | Says | Length | Source file | License |
+|---|---|---|---|---|---|
+| 0 | library/vox_spoken/access_denied.wav | access denied | 1.20 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Computer%20World/CW%20-%20Access%20Denied.wav | CC0 1.0 |
+| 1 | library/vox_spoken/ah_5.wav | ah | 0.11 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Ah%205.wav | CC0 1.0 |
+| 2 | library/vox_spoken/and_were_rolling.wav | and were rolling | 1.20 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20And%20Were%20Rolling.wav | CC0 1.0 |
+| 3 | library/vox_spoken/are_you_jealous.wav | are you jealous | 0.83 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Are%20You%20Jealous.wav | CC0 1.0 |
+| 4 | library/vox_spoken/breath_2.wav | breath | 0.31 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Breath%202.wav | CC0 1.0 |
+| 5 | library/vox_spoken/breath_4.wav | breath | 0.56 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Breath%204.wav | CC0 1.0 |
+| 6 | library/vox_spoken/breathe_w.wav | breathe | 0.83 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Provocative%20Whispers/PW%20-%20Breathe.wav | CC0 1.0 |
+| 7 | library/vox_spoken/call_my_agent.wav | call my agent | 0.98 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Call%20My%20Agent.wav | CC0 1.0 |
+| 8 | library/vox_spoken/catwalk.wav | catwalk | 0.78 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Catwalk.wav | CC0 1.0 |
+| 9 | library/vox_spoken/chic.wav | chic | 0.49 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Chic.wav | CC0 1.0 |
+| 10 | library/vox_spoken/class.wav | class | 0.71 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Class.wav | CC0 1.0 |
+| 11 | library/vox_spoken/classy.wav | classy | 0.75 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Classy.wav | CC0 1.0 |
+| 12 | library/vox_spoken/click_1.wav | click | 0.12 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Click%201.wav | CC0 1.0 |
+| 13 | library/vox_spoken/cut_1.wav | cut | 0.23 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Cut%201.wav | CC0 1.0 |
+| 14 | library/vox_spoken/cut_2.wav | cut | 0.26 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Cut%202.wav | CC0 1.0 |
+| 15 | library/vox_spoken/deeper_w.wav | deeper | 0.73 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Provocative%20Whispers/PW%20-%20Deeper.wav | CC0 1.0 |
+| 16 | library/vox_spoken/do_you_feel_beautiful.wav | do you feel beautiful | 1.14 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Do%20You%20Feel%20Beautiful.wav | CC0 1.0 |
+| 17 | library/vox_spoken/do_you_know_who_i_am.wav | do you know who i am | 1.11 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Do%20You%20Know%20Who%20I%20Am.wav | CC0 1.0 |
+| 18 | library/vox_spoken/elite.wav | elite | 0.48 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Elite.wav | CC0 1.0 |
+| 19 | library/vox_spoken/error.wav | error | 0.51 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Computer%20World/CW%20-%20Error.wav | CC0 1.0 |
+| 20 | library/vox_spoken/express_yourself.wav | express yourself | 0.98 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Express%20Yourself.wav | CC0 1.0 |
+| 21 | library/vox_spoken/fabulous_1.wav | fabulous | 0.82 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Fabulous%201.wav | CC0 1.0 |
+| 22 | library/vox_spoken/fabulous_2.wav | fabulous | 0.85 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Fabulous%202.wav | CC0 1.0 |
+| 23 | library/vox_spoken/fashion.wav | fashion | 0.78 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Fashion.wav | CC0 1.0 |
+| 24 | library/vox_spoken/forget_the_rules.wav | forget the rules | 1.12 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Forget%20the%20Rules.wav | CC0 1.0 |
+| 25 | library/vox_spoken/glam.wav | glam | 0.58 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Glam.wav | CC0 1.0 |
+| 26 | library/vox_spoken/good_evening.wav | good evening | 0.68 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Good%20Evening.wav | CC0 1.0 |
+| 27 | library/vox_spoken/goodnight.wav | goodnight | 0.53 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Goodnight.wav | CC0 1.0 |
+| 28 | library/vox_spoken/ha_1.wav | ha | 0.20 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Ha%201.wav | CC0 1.0 |
+| 29 | library/vox_spoken/ha_2.wav | ha | 0.19 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Ha%202.wav | CC0 1.0 |
+| 30 | library/vox_spoken/hello_1.wav | hello | 0.52 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Computer%20World/CW%20-%20Hello%201.wav | CC0 1.0 |
+| 31 | library/vox_spoken/hit_3.wav | hit | 0.26 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Hit%203.wav | CC0 1.0 |
+| 32 | library/vox_spoken/hot_w.wav | hot | 0.60 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Provocative%20Whispers/PW%20-%20Hot.wav | CC0 1.0 |
+| 33 | library/vox_spoken/huh_1.wav | huh | 0.21 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Huh%201.wav | CC0 1.0 |
+| 34 | library/vox_spoken/huh_5.wav | huh | 0.22 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Huh%205.wav | CC0 1.0 |
+| 35 | library/vox_spoken/i_dont_do_fashion_1.wav | i dont do fashion | 1.30 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20I%20Dont%20Do%20Fashion%201.wav | CC0 1.0 |
+| 36 | library/vox_spoken/i_dont_do_fashion_2.wav | i dont do fashion | 1.22 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20I%20Dont%20Do%20Fashion%202.wav | CC0 1.0 |
+| 37 | library/vox_spoken/im_a_limited_edition.wav | im a limited edition | 1.20 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Im%20a%20Limited%20Edition.wav | CC0 1.0 |
+| 38 | library/vox_spoken/im_ready_for_my_closeup.wav | im ready for my closeup | 1.11 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Im%20Ready%20for%20My%20Closeup.wav | CC0 1.0 |
+| 39 | library/vox_spoken/irreplaceable.wav | irreplaceable | 0.93 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Irreplaceable.wav | CC0 1.0 |
+| 40 | library/vox_spoken/lights_camera_action_1.wav | lights camera action | 0.46 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Lights%20Camera%20Action%201.wav | CC0 1.0 |
+| 41 | library/vox_spoken/lights_camera_action_2.wav | lights camera action | 0.46 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Lights%20Camera%20Action%202.wav | CC0 1.0 |
+| 42 | library/vox_spoken/lights_camera_action_3.wav | lights camera action | 0.70 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Lights%20Camera%20Action%203.wav | CC0 1.0 |
+| 43 | library/vox_spoken/limited_edition.wav | limited edition | 1.44 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Limited%20Edition.wav | CC0 1.0 |
+| 44 | library/vox_spoken/never_before_seen.wav | never before seen | 1.27 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Never%20Before%20Seen.wav | CC0 1.0 |
+| 45 | library/vox_spoken/on_the_catwalk.wav | on the catwalk | 0.99 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20On%20the%20Catwalk.wav | CC0 1.0 |
+| 46 | library/vox_spoken/pop_2.wav | pop | 0.06 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Pop%202.wav | CC0 1.0 |
+| 47 | library/vox_spoken/rolling.wav | rolling | 0.51 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Rolling.wav | CC0 1.0 |
+| 48 | library/vox_spoken/sexy.wav | sexy | 0.69 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Sexy.wav | CC0 1.0 |
+| 49 | library/vox_spoken/silhouette.wav | silhouette | 0.78 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Silhouette.wav | CC0 1.0 |
+| 50 | library/vox_spoken/simplicity.wav | simplicity | 0.97 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Simplicity.wav | CC0 1.0 |
+| 51 | library/vox_spoken/smile_for_the_camera.wav | smile for the camera | 1.13 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Smile%20for%20the%20Camera.wav | CC0 1.0 |
+| 52 | library/vox_spoken/sophisticated.wav | sophisticated | 0.95 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Sophisticated.wav | CC0 1.0 |
+| 53 | library/vox_spoken/style_1.wav | style | 0.72 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Style%201.wav | CC0 1.0 |
+| 54 | library/vox_spoken/style_2.wav | style | 0.70 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Style%202.wav | CC0 1.0 |
+| 55 | library/vox_spoken/style_3.wav | style | 0.71 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Style%203.wav | CC0 1.0 |
+| 56 | library/vox_spoken/style_is_eternal.wav | style is eternal | 1.30 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Style%20is%20Eternal.wav | CC0 1.0 |
+| 57 | library/vox_spoken/take_my_picture_1.wav | take my picture | 0.88 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Take%20My%20Picture%201.wav | CC0 1.0 |
+| 58 | library/vox_spoken/take_my_picture_2.wav | take my picture | 0.77 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Take%20My%20Picture%202.wav | CC0 1.0 |
+| 59 | library/vox_spoken/talk_to_my_agent.wav | talk to my agent | 1.05 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Talk%20to%20My%20Agent.wav | CC0 1.0 |
+| 60 | library/vox_spoken/thats_a_wrap.wav | thats a wrap | 0.82 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20Thats%20a%20Wrap.wav | CC0 1.0 |
+| 61 | library/vox_spoken/the_world_is_your_runway.wav | the world is your runway | 1.38 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20The%20World%20is%20Your%20Runway.wav | CC0 1.0 |
+| 62 | library/vox_spoken/twisted_w.wav | twisted | 0.83 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Provocative%20Whispers/PW%20-%20Twisted.wav | CC0 1.0 |
+| 63 | library/vox_spoken/uh_1.wav | uh | 0.14 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Uh%201.wav | CC0 1.0 |
+| 64 | library/vox_spoken/uh_2.wav | uh | 0.28 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Vocal%20Percussion%20FX/VPFX%20-%20Uh%202.wav | CC0 1.0 |
+| 65 | library/vox_spoken/vip.wav | vip | 0.81 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Hollywood%20Words/HW%20-%20VIP.wav | CC0 1.0 |
+| 66 | library/vox_spoken/welcome_to_the_fashion_show.wav | welcome to the fashion show | 1.60 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Welcome%20to%20the%20Fashion%20Show.wav | CC0 1.0 |
+| 67 | library/vox_spoken/youve_got_it_1.wav | youve got it | 0.86 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Youve%20Got%20It%201.wav | CC0 1.0 |
+| 68 | library/vox_spoken/youve_got_it_2.wav | youve got it | 0.93 s | https://archive.org/download/producer-space-cc0-sample-library/Producer%20Space/Packs/Fashion%20Words/FW%20-%20Youve%20Got%20It%202.wav | CC0 1.0 |
 
 ### CC0 vocal one-shots
 
