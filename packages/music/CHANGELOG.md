@@ -1,5 +1,11 @@
 # @vosjs/music
 
+## 0.32.1
+
+### Patch Changes
+
+- 24e8bdf: `sounds fetch --help`, the command's own help and the README say the sound set is about 2.6 GB, the size the fetch itself prints. They said 1.1 GB, which the set outgrew. The package's homepage is `vos.so/music/create`.
+
 ## 0.32.0
 
 ### Minor Changes
