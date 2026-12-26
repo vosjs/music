@@ -17,7 +17,7 @@ $: chord("<Cm7 Fm7>").voicing().s("triangle").room(0.3)
 
 ```bash
 npm i @vosjs/music playwright
-npx vos-music sounds fetch ~/vos-music-sounds    # once, about 1.1 GB
+npx vos-music sounds fetch ~/vos-music-sounds    # once, about 2.6 GB
 export VOS_MUSIC_SOUNDS=~/vos-music-sounds
 npx vos-music render piece.js 48 out.wav         # 48 seconds, as a mastered WAV
 ```
@@ -51,7 +51,7 @@ npx playwright install chromium
 ```
 
 The sound files are in neither git nor the package. Download them once (about
-1.1 GB), then point `VOS_MUSIC_SOUNDS` at the folder:
+2.6 GB), then point `VOS_MUSIC_SOUNDS` at the folder:
 
 ```bash
 npx vos-music sounds fetch ~/vos-music-sounds
