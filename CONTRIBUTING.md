@@ -32,7 +32,7 @@ pnpm test:render     # renders: needs a browser and the sounds directory
 ```
 
 A render needs the sound files, which are not in git. Download them once
-with `pnpm --filter @vosjs/music sounds fetch <dir>` (about 1.1 GB, each file
+with `pnpm --filter @vosjs/music sounds fetch <dir>` (about 2.6 GB, each file
 held to its hash) and point `VOS_MUSIC_SOUNDS` at that folder.
 
 The commands the package installs as `vos-music` (`render`, `check`, `sounds`,

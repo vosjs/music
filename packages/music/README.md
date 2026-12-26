@@ -17,7 +17,7 @@ $: chord("<Cm7 Fm7>").voicing().s("triangle").room(0.3)
 ```bash
 npm i @vosjs/music playwright
 npx playwright install chromium                  # once: the browser a render runs in
-npx vos-music sounds fetch ~/vos-music-sounds    # once, about 1.1 GB
+npx vos-music sounds fetch ~/vos-music-sounds    # once, about 2.6 GB
 export VOS_MUSIC_SOUNDS=~/vos-music-sounds
 npx vos-music render piece.js 48 out.wav         # 48 seconds, as a mastered WAV
 npx vos-music render piece.js bars.wav --bars 9..12 --times 4   # only those bars, four times over

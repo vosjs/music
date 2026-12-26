@@ -25,7 +25,7 @@ ${COMMANDS.map((c) => `  ${c.name.padEnd(18)} ${c.summary}`).join('\n')}
   ${name} --version          the version of the engine
 
 A render needs two things beside this package. The sound files: \`${name} sounds fetch <dir>\` downloads them
-once (about 1.1 GB), and VOS_MUSIC_SOUNDS names that folder. A browser, through the playwright package: the
+once (about 2.6 GB), and VOS_MUSIC_SOUNDS names that folder. A browser, through the playwright package: the
 Chromium that \`playwright install chromium\` downloads, or the installed Google Chrome where that is missing
 (VOS_MUSIC_BROWSER=chrome asks for it).
 

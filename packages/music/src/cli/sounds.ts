@@ -16,7 +16,7 @@ export const sounds: Command = {
   help: `fetch downloads the set this version of the engine names into <dir>, with the licence and credit lists
 that travel with it (LICENSES.md, CREDITS.md). Every file is held to its SHA-256 before it is kept: one
 that does not match is reported and not written. A file already there with the right bytes is left alone,
-so a stopped run resumes. Afterwards point VOS_MUSIC_SOUNDS at <dir>. The whole set is about 1.1 GB.
+so a stopped run resumes. Afterwards point VOS_MUSIC_SOUNDS at <dir>. The whole set is about 2.6 GB.
 
 verify downloads every file and compares it with the list, keeping nothing: a check that an address (the
 public one, or a mirror named with --base) serves exactly the sounds this engine was tested on.

@@ -10,7 +10,7 @@
     "url": "git+https://github.com/vosjs/music.git",
     "directory": "packages/music"
   },
-  "homepage": "https://github.com/vosjs/music#readme",
+  "homepage": "https://vos.so/music/create",
   "bugs": {
     "url": "https://github.com/vosjs/music/issues"
   },

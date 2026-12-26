@@ -27,7 +27,7 @@ command in; an absolute path always works.
 
 ```bash
 npx playwright install chromium                                  # once: the browser a render runs in
-npx vos-music sounds fetch ~/vos-music-sounds                    # once: downloads the sound files, about 1.1 GB
+npx vos-music sounds fetch ~/vos-music-sounds                    # once: downloads the sound files, about 2.6 GB
 export VOS_MUSIC_SOUNDS=~/vos-music-sounds
 npx vos-music render /abs/piece.js 45 /abs/piece.wav --set cc0 --stems groups   # render; stops at a sound that is not CC0 (or Unlicense)
 npx vos-music render /abs/piece.js /abs/bars.wav --bars 9..12 --times 4 --set cc0  # some bars of the piece, looped
